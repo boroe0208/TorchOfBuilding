@@ -1,6 +1,19 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.0-alpha
+------------
+Summary tab
+- A new Summary tab, first among the editing tabs, shows the whole build at a glance and is where every build opens.
+  It edits nothing; hover any picture for the same card its own tab shows (with the DPS lines on gear, slates,
+  talents and Pactspirits), and click a section's title to open that tab.
+- Hero: the trait tree with its shorthand (e.g. "RO2 · Unsullied Blade"), each trait's level and the memory that
+  levels it, on its rarity's colour. Skills: each skill with its supports in a linked chain. Follower: its innate
+  skill beside it, the equipped skills under it. Config: the settings the build changes, in the Config tab's blue and
+  gold. Gear in the Gear tab's slot order. Talents with their core talents. The slate board, small and still. Each
+  Pactspirit's whole chain, Micro to major node, with its Fates in their slots.
+- Up to four columns as the window allows, and on a big screen everything scales up to fill it.
+
 0.11.4-alpha
 ------------
 Damage
