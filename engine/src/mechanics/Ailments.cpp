@@ -1064,14 +1064,18 @@ TOB_NOINLINE void CalcContext::addDeterioration(double erosionHitDps, double hit
     const double active = hitRate * stacksPerHit * duration * enhanced;
     // Ruinous Star (owner, 2026-11-05): instead of paying out at the end, a stack deals its 60% once per tick while it lasts,
     // each tick's increment adding: 1, 1.3, 1.6, 1.9 and 2.2 times at +30%. 1 s is 3 ticks; Duration lines reach the rest.
+    // It keeps ticking until it expires; the increment grows 5 times, then holds (owner, 2026-12-05: +45%, +90%, +135%,
+    // +180%, +225%, +225% ... at 45%), so ticks of x1, 1.45, 1.9, 2.35, 2.8, 3.25, 3.25 ...
     double ticks = 1.0;
+    int tickCount = 0;
     for (const Mod& m : db.mods())
         if (m.stat == "DeteriorationTicks" && db.applies(m, ctx)) {
             const auto bar = m.group.find('|');
-            const int count = std::min(static_cast<int>(std::floor(duration / std::stod(m.group.substr(0, bar)) + 1e-9)),
-                                       std::stoi(m.group.substr(bar + 1)));
+            const int count = static_cast<int>(std::floor(duration / std::stod(m.group.substr(0, bar)) + 1e-9));
+            const int growing = std::stoi(m.group.substr(bar + 1));
             ticks = 0.0;
-            for (int k = 0; k < count; ++k) ticks += 1.0 + m.value / 100.0 * k;
+            tickCount = count;
+            for (int k = 0; k < count; ++k) ticks += 1.0 + m.value / 100.0 * std::min(k, growing);
         }
     const double capFactor = active > 99.0 ? 99.0 / active : 1.0;   // stacks beyond 99 are not applied
     // "+10% additional Deterioration Damage taken per stack of Deterioration the enemy has": the stacks on it.
@@ -1092,6 +1096,9 @@ TOB_NOINLINE void CalcContext::addDeterioration(double erosionHitDps, double hit
     r.breakdown.add("Deterioration", std::format("{:.4g} erosion hit DPS x {:.3f} stacks/hit x 60% x {:.3f} = {:.4g} DPS ({:.1f} active stacks)",
                                                  erosionHitDps, stacksPerHit * capFactor, scale, r.deteriorationDps,
                                                  std::min(active, 99.0)));
+    r.breakdown.add("Deterioration", std::format("each stack lasts {:.3f} s, {:.0f}% chance and {:.3g} stacks a hit, {:.3g} hits a second{}",
+                                                 duration, chance * 100.0, stacksPerHit, hitRate,
+                                                 tickCount > 0 ? std::format(", {} ticks worth x{:.3g}", tickCount, ticks) : std::string()));
 }
 
 } // namespace tob::calc
