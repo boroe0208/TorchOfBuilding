@@ -65,6 +65,8 @@ moment, so a site can show a shared build's DPS without running the engine:
 - A loadout with no main skill, or whose calculation failed, has no `dps`, `main_skill_dps` or `summary`.
 - Numbers are rounded to 0.1, and to whole numbers from 1,000 up.
 
+A walkthrough for other tools' developers, with a real example and reading code: [share-code-reported.md](share-code-reported.md).
+
 ### `summary`
 
 A poe.ninja-style stat summary of the loadout, as the app works it out. Percentages are 0-100.
