@@ -878,8 +878,10 @@ SkillDpsResult calculateFiring(const BuildState& build) {
         again.config.vars.try_emplace("shadow hits per second", prev.shadowHitsPerSecond);   // Thunder Spike: Numb
         // Double Damage hits of the last 4 s, and Deterioration stacks inflicted over "Lasts for N s" (owner, 2026-11-03).
         again.config.vars.try_emplace("double damage hits recently", hits * prev.doubleDamageChance * constants::kRecentlySeconds);
-        // Critical Strikes of the last 4 s (issue #11: Aeterna Martyr's "for each Critical Strike dealt recently" read none).
-        again.config.vars.try_emplace("critical strike dealt recently", hits * prev.critChance * constants::kRecentlySeconds);
+        // Critical Strikes of the last 4 s (issue #11: Aeterna Martyr's "for each Critical Strike dealt recently" read none),
+        // a Beam's at-max part's crits too (owner, 2026-12-05: Immolate's explosions count).
+        again.config.vars.try_emplace("critical strike dealt recently",
+                                      (hits + prev.atMaxPartHitsPerSecond) * prev.critChance * constants::kRecentlySeconds);
         for (const Mod& m : build.mods.mods())
             for (const Condition& c : m.conditions)
                 if (c.var.starts_with("deterioration stacks in ") && !build.config.var(c.var))

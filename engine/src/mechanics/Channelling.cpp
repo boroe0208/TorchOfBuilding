@@ -197,6 +197,7 @@ void CalcContext::channelledSpell() {
             extraDamage += trips * ratio * hits;
             extraHits += trips * blades;
             extraAilmentHits += trips * hits;
+            r.atMaxPartHitsPerSecond += trips * blades;
             r.breakdown.add("Channelling", std::format("{}: {:.3f} per s at max, {:.3g}x the {} hit, {:.2f} hits each",
                                                        p.name, trips, ratio, s.spellParts[0].name, hits));
         }
