@@ -321,6 +321,8 @@ void CalcContext::ferocity() {
 // (owner, 2026-10-31: the player keeps everything up). "when having Feline Stimulant" lines hold with it.
 // Config "pure heart stacks" sets Pure Heart's stacks, max by default (owner, 2026-12-04); "feline stimulant stacks" sets
 // Feline Stimulant's (owner, 2026-12-05: 0 for a build with no way to trigger its main skill, as GRosa2_Mana).
+// Escapist's Firepower Coverage throws bombs on its own: those throws trigger the Main Skill for Kitty Express (owner,
+// 2026-12-05, FUNKIE's Hammer of Ash), so its stacks stay at max.
 void CalcContext::stackBuffs() {
     struct StackBuff {
         const char* source;
