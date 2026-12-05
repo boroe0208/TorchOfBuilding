@@ -162,7 +162,7 @@ double skillLevelDamage(const MainSkill& s);   // Hit.cpp
 std::pair<double, double> trinityHit(const DamageByType& raw, const std::array<double, kDamageTypeCount>& typeHit,
                                      const std::array<double, kDamageTypeCount>& typeCrit, double mult);   // Hit.cpp
 double nourishedShare(double usesPerSecond, double interval, int gain, int maxStacks, double loss, double perStack, double* averageStacks = nullptr);   // Magi.cpp
-double demolisherShare(double restore, double cycle, bool checkAtRelease);   // Sentries.cpp
+double demolisherShare(double restore, double cycle, bool checkAtRelease, double gainEvery = 0.0);   // Sentries.cpp
 std::vector<Mod> elixirEffects(const BuildState& build, Config& cfg, Breakdown& breakdown);   // Elixirs.cpp
 
 inline constexpr auto characterOnly = [](const Mod& m) { return m.skillScope.empty(); };

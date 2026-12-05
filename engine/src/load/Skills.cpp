@@ -1698,6 +1698,39 @@ void LoadContext::fullDpsNumbed() {
     }
 }
 
+// Another skill's Sentries (owner, 2026-12-05: FUNKIE's Flame Core, cast all the time by Activation Medium: Motionless,
+// beside Hammer of Ash): their casts are uses of a Sentry Skill (Formation Breaker's Demolisher Charges for the main
+// skill) and the Sentries stand by the dummy ("enemies in proximity to Sentries"). Each used Sentry skill (ticked for
+// Full DPS or on an Activation Medium) is worked out as its own build; Config "other sentry casts per second" holds the
+// sum. Only when the build has a line that reads it; not in other skills' passes.
+void LoadContext::otherSentries() {
+    if (skills.value("debuffs_only", false) || skills.value("uses_only", false) || skills.contains("real_main") ||
+        (b.main.tags & bit(SkillTag::Sentry)) || b.config.var("other sentry casts per second"))
+        return;
+    const bool reads = std::ranges::any_of(b.mods.mods(), [](const Mod& m) {
+        return m.stat == "SentryDemolisherInterval" ||
+               std::ranges::any_of(m.conditions, [](const Condition& c) { return c.flag == "sentries near the enemy"; });
+    });
+    if (!reads) return;
+    double casts = 0.0;
+    for (const auto& slot : skills.value("active", nlohmann::json::array())) {
+        if (!slot.is_object() || !slot.value("enabled", true)) continue;
+        const std::string name = slot.value("name", "");
+        const nlohmann::json* card = name.empty() || name == b.main.name ? nullptr : data.skill(name);
+        if (!card || !(cardTags(*card) & bit(SkillTag::Sentry))) continue;
+        const nlohmann::json supports = slot.value("supports", nlohmann::json::array());
+        const bool medium = supports.is_array() && !supports.empty() && supports[0].is_object() &&
+                            supports[0].value("name", "").starts_with("Activation Medium");
+        if (!slot.value("full_dps", false) && !medium) continue;
+        nlohmann::json other = build;
+        other["skills"] = skills;
+        other["skills"]["main"] = name;
+        other["skills"]["real_main"] = realMain.empty() ? b.main.name : realMain;
+        casts += calculateMainSkillDps(loadBuild(data, other)).castsPerSecond;
+    }
+    if (casts > 0.0) b.config.vars["other sentry casts per second"] = casts;
+}
+
 // The main skill's "Cast by hand" box off with a Mobility skill cast by hand (owner, 2026-12-04): you cast only that, all the
 // time (Groundshaker: Wrathful Vault's jumps), and the main skill only by what its casts trigger (Banishment: Shadow Strike's
 // "Triggers the Main Shadow Strike Skill 2 time(s) when casting an Attack Mobility Skill"). The Mobility skill is worked out

@@ -856,7 +856,15 @@ void CalcContext::attackParts() {
         const double restore = interval / demolisherSpeed();
         r.demolisherEvery = restore;
         // Escapist bombs: a throw consumes the charge and all its bombs take it (owner, 2026-12-05).
-        demoShare = demolisherShare(restore, cycleAttacks * usesPerThrow / attacksPerSecond, released);
+        // Formation Breaker with another skill's Sentries (LoadContext::otherSentries): a charge on each of their casts, at
+        // most one an interval. ASSUMED: the casts come evenly spaced and a charge held is not stacked.
+        double gainEvery = 0.0;
+        if (const double every = base("SentryDemolisherInterval"), others = cfg.varOr("other sentry casts per second", 0.0);
+            !sentry && every > 0.0 && others > 0.0)
+            gainEvery = std::max(every / demolisherSpeed(), 1.0 / others);
+        demoShare = demolisherShare(restore, cycleAttacks * usesPerThrow / attacksPerSecond, released, gainEvery);
+        if (gainEvery > 0.0)
+            r.breakdown.add("DPS", std::format("Demolisher Charge from other Sentry casts every {:.2f} s", gainEvery));
         Config demoCfg = cfg;
         demoCfg.flags["consuming demolisher charge"] = true;
         EvalContext demoCtx = ctx;

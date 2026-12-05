@@ -286,6 +286,7 @@ void load::LoadContext::run() {
     focusStrikeSkills();   // Skills.cpp
     spellBurstSkillUses();   // Skills.cpp
     fullDpsNumbed();   // Skills.cpp
+    otherSentries();   // Skills.cpp
     instructions();   // Skills.cpp
     recentlyLines();   // Config.cpp
     dualWielding();   // Config.cpp

@@ -8,21 +8,26 @@ namespace tob::calc {
 // Demolisher Charge (tlidb manual, owner 2026-10-27): a charge restores in `restore` seconds, counted only while the
 // skill has none. Each cycle (a cast, or a channel and its release) can consume one at its start; a release-checked
 // channel that found none at its start checks again when released. Share of cycles that consume a charge.
-double demolisherShare(double restore, double cycle, bool checkAtRelease) {
+// `gainEvery` > 0: a charge also comes every that many seconds from elsewhere (Formation Breaker's Sentry casts), wasted
+// while one is held.
+double demolisherShare(double restore, double cycle, bool checkAtRelease, double gainEvery) {
     if (restore <= 0.0) return 1.0;
     if (cycle <= 0.0) return 0.0;
     // Counted after a warm-up, so the charge the fight starts with does not count.
     constexpr int kWarmup = 1000, kCycles = 12000;
-    double readyAt = 0.0;
+    double readyAt = 0.0, lastUse = -1.0;
     int used = 0;
     for (int k = 0; k < kWarmup + kCycles; ++k) {
         const double start = k * cycle;
         bool consumed = false;
-        if (start >= readyAt - 1e-9) {
+        const bool gained = gainEvery > 0.0 && std::floor(start / gainEvery + 1e-9) * gainEvery > lastUse + 1e-9;
+        if (start >= readyAt - 1e-9 || gained) {
             readyAt = start + restore;
+            lastUse = start;
             consumed = true;
         } else if (checkAtRelease && start + cycle >= readyAt - 1e-9) {
             readyAt = start + cycle + restore;
+            lastUse = start + cycle;
             consumed = true;
         }
         if (consumed && k >= kWarmup) ++used;

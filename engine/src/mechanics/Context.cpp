@@ -209,6 +209,9 @@ void CalcContext::movementAndStacks() {
     // "+N Penetration(s)" lines (Stasis Vault's "always Penetrate" is not one of them, owner).
     if (!cfg.var("projectile penetrations")) cfg.vars["projectile penetrations"] = std::max(0.0, base("ProjectilePenetrations"));
     if (!cfg.flags.contains("non-sentry main skill")) cfg.flags["non-sentry main skill"] = !(s.tags & bit(SkillTag::Sentry));
+    // Sentries by the dummy: the main skill's, or another skill's that is used (LoadContext::otherSentries).
+    if (!cfg.flags.contains("sentries near the enemy"))
+        cfg.flags["sentries near the enemy"] = (s.tags & bit(SkillTag::Sentry)) || cfg.varOr("other sentry casts per second", 0.0) > 0.0;
     // Spacetime Elapse's "while Twisted Spacetime lasts": kept up by the Damage Over Time it is cast by (owner, 2026-10-30).
     if (!cfg.flags.contains("twisted spacetime lasts")) cfg.flags["twisted spacetime lasts"] = flagSet("TwistedSpacetime");
     // Erika's Electrify is held at max (owner, 2026-11-10): 3, + "Max Electrify Stacks".

@@ -492,12 +492,12 @@ TOB_NOINLINE void addSkillRules(std::vector<Rule>& r) {
                          out.push_back(std::move(mod));
                          return true;
                      }});
-    // Formation Breaker: "+30% additional damage taken by enemies in proximity to Sentries": the dummy, when the
-    // main skill places them.
+    // Formation Breaker: "+30% additional damage taken by enemies in proximity to Sentries": the dummy, when the main
+    // skill places them or another skill's Sentries are up (owner, 2026-12-05: FUNKIE's Flame Core on Motionless).
     r.push_back(Rule{re(R"(^([+-]?[\d.]+)% additional damage taken by enemies in proximity to sentries$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
                          Mod mod = make("DamageTaken", ModType::Additional, std::stod(m[1].str()));
-                         mod.conditions.push_back({"non-sentry main skill", true});
+                         mod.conditions.push_back({"sentries near the enemy", false});
                          out.push_back(std::move(mod));
                          return true;
                      }});
