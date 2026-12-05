@@ -78,14 +78,8 @@ void CalcContext::projectileCount() {
     // with Glaciate they hit it too, all of them. Config "icy blades hitting the dummy" sets the count. Later blades
     // fall off only with a Shotgun Effect (Glaciate). The thrust stays one hit.
     if (s.projectiles.embersOnTarget) {
-        // Hammer of Ash's Embers: all fired (Quantity bonuses count), the Config sets how many land, later ones at the
-        // falloff; the pummel stays one hit.
-        const double landing = std::clamp(cfg.varOr("hammer of ash embers hitting the dummy", fired), 0.0, fired);
-        const double later = shotgun ? (1.0 - falloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx) : 1.0;
-        partProjectileHits = landing < 1.0 ? landing : 1.0 + (landing - 1.0) * later;
+        hammerOfAshHits(fired, shotgun, falloffPct);
         projectiles = 1.0;
-        r.breakdown.add("Speed", std::format("{:g} Embers a use, {:g} hit the dummy, {:.3g} hits' worth", fired, landing,
-                                             partProjectileHits));
     } else if (!s.projectiles.component.empty()) {
         const double own = std::max(0.0, base("OwnProjectileQuantity"));
         cfg.vars["own projectile quantity"] = own;
@@ -243,6 +237,24 @@ double CalcContext::multipleDamageNow() {
     const double quadruple =
         flagSet("QuadrupleFromOverflow") ? std::clamp(base("DoubleDamageChance") / 100.0 - 1.0, 0.0, 1.0) : 0.0;
     return triple * 3.0 + (1.0 - triple) * (1.0 + dbl * (1.0 + 2.0 * quadruple));
+}
+
+// Hammer of Ash on one enemy (owner's clips and tests, 2026-12-05). A use hits it once unless it consumes a Demolisher
+// Charge: with the pummel in range only the pummel lands, out of range one Ember (its Embers never shotgun, and the
+// pummel keeps them off the enemy it hits). A charged use's Embers deal nothing themselves; each fired Ember explodes,
+// and the explosions shotgun with the pummel: after the pummel every explosion is a later hit (the falloff), with no
+// pummel the first explodes in full. Config "out of hammer of ash pummel range"; "hammer of ash embers hitting the
+// dummy" sets how many explosions land (all fired by default, Quantity bonuses counted).
+TOB_NOINLINE void CalcContext::hammerOfAshHits(double fired, bool shotgun, double falloffPct) {
+    const bool inRange = !cfg.flag("out of hammer of ash pummel range");
+    const double landing = std::clamp(cfg.varOr("hammer of ash embers hitting the dummy", fired), 0.0, fired);
+    const double later = shotgun ? (1.0 - falloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx) : 1.0;
+    pummelHits = inRange ? 1.0 : 0.0;
+    partProjectileHits = inRange ? 0.0 : std::min(1.0, fired);
+    explosionHits = inRange ? landing * later : landing < 1.0 ? landing : 1.0 + (landing - 1.0) * later;
+    r.breakdown.add("Speed", std::format("{:g} Embers a use; uncharged: {}; charged: {}{:g} explosions, {:.3g} hits' worth", fired,
+                                         inRange ? "the pummel" : "1 Ember", inRange ? "the pummel and " : "", landing,
+                                         explosionHits));
 }
 
 } // namespace tob::calc

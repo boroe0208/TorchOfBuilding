@@ -87,7 +87,7 @@ void CalcContext::attackStrike() {
         }
         double hitsPerAttack = 0.0;   // each Shadow's hits per attack: every part, all landing blades
         for (const auto& c : s.attackComponents)
-            hitsPerAttack += c.hits * (c.name == s.projectiles.component || emberExplosionPart(c.name) ? partProjectileHits : 1.0);
+            hitsPerAttack += c.hits * partHits(c.name);
         if (hitsPerAttack <= 0.0) hitsPerAttack = 1.0;
         for (Proc& p : procs) {
             p.index = db.mods().size();
@@ -905,6 +905,9 @@ void CalcContext::attackParts() {
         // Hammer of Ash (owner, 2026-12-05): "When the skill consumes Demolisher Charge, Embers cause explosion on hit":
         // the explosion only on the uses that consume one.
         if (s.explosionOnDemolisher && name == "explosion") return demoShare * demoScale * sentryDemolisher(attacksPerSecond);
+        // Its Embers hit only on the uses that consume none (owner's clips, 2026-12-05: on a charged use only the pummel
+        // and the explosions land), without the charge's bonus.
+        if (s.projectiles.embersOnTarget && name == s.projectiles.component) return 1.0 - demoShare;
         if (!slashStrike) return charged;
         if (name == "sweep slash") return sweepShare * charged;
         if (name == "steep strike" || name == "explosion") return steepShare * charged;
@@ -943,8 +946,7 @@ void CalcContext::attackParts() {
     double includedPct = 0.0;
     for (const auto& part : parts) {
         const bool included = !cfg.flag("exclude " + part.name);
-        const double share = partShare(part.name) * part.hits *
-                             (part.name == s.projectiles.component || emberExplosionPart(part.name) ? partProjectileHits : 1.0);
+        const double share = partShare(part.name) * part.hits * partHits(part.name);
         const double scale = partScale(part.name);
         const double dps = dpsAt100 * part.weaponDamagePct / 100.0 * share * scale;
         r.components.push_back({part.name, dps, included});

@@ -1938,17 +1938,34 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     for (auto& support : build["skills"]["active"][0]["supports"])
         if (support.is_object() && support.value("name", "") == "Hammer of Ash: Upheaval (Magnificent)") support["lines"].erase(1);
     const SkillDpsResult plain = calculateMainSkillDps(loadBuild(gameData(), build));
-    // Every throw takes a charge here, so each landing Ember explodes: the explosion matches the Embers without Upheaval.
-    CHECK(part(plain, "explosion") == Approx(part(plain, "ember projectile")));
+    // Hammer of Ash on one enemy (owner's clips and tests, 2026-12-05): every throw takes a charge here, so the Embers
+    // deal nothing themselves; each of the 7 a bomb (1 + 2 on the card, +2 Multiple Projectiles, +2 Blast Nova)
+    // explodes, and the explosions shotgun with the pummel: after it all 7 are later hits at 30%, 2.1 pummels' worth.
+    CHECK(part(plain, "ember projectile") == 0.0);
+    CHECK(part(plain, "explosion") == Approx(part(plain, "pummel") * 2.1));
     CHECK(part(held, "explosion") / part(held, "pummel") == Approx(part(plain, "explosion") / part(plain, "pummel") * 1.46));
-    // Every Ember lands by default (owner, 2026-12-05): 7 a bomb (1 + 2 on the card, +2 Multiple Projectiles, +2 Blast
-    // Nova), later ones at 30%, so 1 + 6 x 0.3 = 2.8 hits' worth to the pummel's 1; each landing Ember explodes. Config
-    // "hammer of ash embers hitting the dummy" sets the count.
-    CHECK(part(held, "ember projectile") == Approx(part(held, "pummel") * 2.8));
+    // Out of the pummel's range the first explosion lands in full: 1 + 6 x 0.3 = 2.8.
+    build["config"]["flags"].push_back("out of hammer of ash pummel range");
+    const SkillDpsResult far = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(far, "pummel") == 0.0);
+    CHECK(part(far, "ember projectile") == 0.0);
+    CHECK(part(far, "explosion") == Approx(part(plain, "pummel") * 2.8));
+    // Config "hammer of ash embers hitting the dummy" sets how many explode on it.
+    build["config"]["flags"].erase(build["config"]["flags"].size() - 1);
     build["config"]["vars"]["hammer of ash embers hitting the dummy"] = 1;
     const SkillDpsResult one = calculateMainSkillDps(loadBuild(gameData(), build));
-    CHECK(part(one, "ember projectile") == Approx(part(one, "pummel")));
-    CHECK(part(one, "explosion") == Approx(part(plain, "explosion") / 2.8));
+    CHECK(part(one, "explosion") == Approx(part(plain, "pummel") * 0.3));
+    // Without Flame Core's Sentries the charge comes every 3 s, so most throws take none: their Embers land, one a use,
+    // only out of the pummel's range, without the charge's bonus.
+    build["config"]["vars"].erase("hammer of ash embers hitting the dummy");
+    for (auto& skill : build["skills"]["active"])
+        if (skill.is_object() && skill.value("name", "") == "Flame Core") skill = nullptr;
+    const SkillDpsResult rare = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(rare, "ember projectile") == 0.0);
+    build["config"]["flags"].push_back("out of hammer of ash pummel range");
+    const SkillDpsResult rareFar = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(rareFar, "ember projectile") > 0.0);
+    CHECK(part(rareFar, "ember projectile") < part(rare, "pummel"));
 }
 
 TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the skill leaves (owner, 2026-12-05)") {
