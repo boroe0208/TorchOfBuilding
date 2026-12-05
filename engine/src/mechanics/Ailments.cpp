@@ -1059,8 +1059,11 @@ TOB_NOINLINE void CalcContext::addDeterioration(double erosionHitDps, double hit
     }
     const double stacksPerHit = chance * (1.0 + base("DeteriorationExtraStacks"));
     r.deteriorationStacksPerSecond = hitRate * stacksPerHit;
+    // "Additional" Deterioration Duration lines add into one multiplier (owner's Rosa2 clips, 2026-12-05: Ruinous Star's
+    // 16% and the tree's 5% read 74-75 frames, with a +28% ring 90-91, i.e. 1 + 0.16 + 0.05 + 0.28 = 1.49 s, not
+    // 1.16 x 1.05 x 1.28 = 1.56 s).
     const double duration = 1.0 * (1.0 + db.sum(ModType::Increased, {"DeteriorationDuration"}, ctx) / 100.0) *
-                            db.more({"DeteriorationDuration"}, ctx);
+                            std::max(0.0, 1.0 + db.sum(ModType::Additional, {"DeteriorationDuration"}, ctx) / 100.0);
     const double active = hitRate * stacksPerHit * duration * enhanced;
     // Ruinous Star (owner, 2026-11-05): instead of paying out at the end, a stack deals its 60% once per tick while it lasts,
     // each tick's increment adding: 1, 1.3, 1.6, 1.9 and 2.2 times at +30%. 1 s is 3 ticks; Duration lines reach the rest.

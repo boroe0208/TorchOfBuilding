@@ -435,6 +435,7 @@ void blendResults(SkillDpsResult& r, const SkillDpsResult& other, double share) 
     mix(r.explosionDps, other.explosionDps);
     mix(r.rippleDps, other.rippleDps);
     mix(r.deteriorationDps, other.deteriorationDps);
+    mix(r.deteriorationStacksPerSecond, other.deteriorationStacksPerSecond);
     mix(r.averageHit, other.averageHit);
     mix(r.critChance, other.critChance);
     mix(r.critChanceUncapped, other.critChanceUncapped);
