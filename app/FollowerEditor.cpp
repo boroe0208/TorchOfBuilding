@@ -126,6 +126,11 @@ double cooldownSeconds(const nlohmann::json& card, const QStringList& modLines) 
 } // namespace
 
 double FollowerEditor::skillUptime(const nlohmann::json& card, const QStringList& modLines) {
+    const Timing t = skillTiming(card, modLines);
+    return t.cooldown > 0.0 && t.duration > 0.0 ? std::clamp(t.duration / t.cooldown, 0.0, 1.0) : 1.0;
+}
+
+FollowerEditor::Timing FollowerEditor::skillTiming(const nlohmann::json& card, const QStringList& modLines) {
     double duration = 0.0;
     static const QRegularExpression lasts("\\b(?:lasts|for) (\\d+(?:\\.\\d+)?) ?s\\b", QRegularExpression::CaseInsensitiveOption);
     for (const QString& l : skillLines(card))
@@ -146,7 +151,7 @@ double FollowerEditor::skillUptime(const nlohmann::json& card, const QStringList
     }
     if (lasting > 0.0 && renewed > 0.0) duration = lasting;
     const double cycle = cooldownSeconds(card, modLines);
-    if (cycle <= 0.0 || duration <= 0.0) return 1.0;
+    if (cycle <= 0.0 || duration <= 0.0) return {};
     static const QRegularExpression durationMod("([+-]\\d+(?:\\.\\d+)?)% (additional )?Duration for this skill",
                                                 QRegularExpression::CaseInsensitiveOption);
     double durInc = 0.0, durMore = 1.0;
@@ -155,7 +160,7 @@ double FollowerEditor::skillUptime(const nlohmann::json& card, const QStringList
             m.captured(2).isEmpty() ? void(durInc += m.captured(1).toDouble()) : void(durMore *= 1.0 + m.captured(1).toDouble() / 100.0);
     duration *= (1.0 + durInc / 100.0) * durMore;
     if (lasting > 0.0 && renewed > 0.0) duration += renewed;
-    return std::clamp(duration / cycle, 0.0, 1.0);
+    return {duration, cycle};
 }
 
 namespace {
@@ -261,8 +266,12 @@ std::vector<FollowerEditor::Candidate> FollowerEditor::candidates(const nlohmann
                 }
         }
         // The skill's lines and its mods' lines are up while its buff or debuff is.
+        const Timing timing = skillTiming(*c, modLines);
         const double uptime = skillUptime(*c, modLines);
-        for (std::size_t i = first; i < out.size(); ++i) out[i].uptime = uptime;
+        for (std::size_t i = first; i < out.size(); ++i) {
+            out[i].uptime = uptime;
+            if (uptime < 1.0) out[i].duration = timing.duration, out[i].cooldown = timing.cooldown;
+        }
     }
     // A buff "for N s when this skill launches a Steep Strike" is up while one came in the last N s:
     // 1 - (1 - chance)^(uses in N s), each use its own chance.
@@ -277,6 +286,7 @@ std::vector<FollowerEditor::Candidate> FollowerEditor::candidates(const nlohmann
         if (!c) continue;
         const auto lines = std::find_if(bySkill.begin(), bySkill.end(), [&](const auto& s) { return s.first == skill; })->second;
         cand.uptime = 1.0 - std::pow(1.0 - steepChance(*c, lines), rates.at(skill) * m.captured(1).toDouble());
+        cand.duration = cand.cooldown = 0.0;   // by chance: averaged, not on a cycle
     }
     return out;
 }
@@ -360,8 +370,11 @@ void FollowerEditor::writeLines(nlohmann::json& build, const nlohmann::json& fol
         if (!(choices.contains(key) ? choices[key].get<bool>() : c.preset)) continue;
         // A follower's reap is its own, not the player's: written "Follower reaps ..." for the engine.
         const std::string text = c.text.startsWith("Reaps ") ? "Follower reaps " + c.text.mid(6).toStdString() : c.text.toStdString();
-        if (c.uptime < 1.0) lines.push_back({{"text", text}, {"uptime", c.uptime}});
-        else lines.push_back(text);
+        if (c.uptime >= 1.0) lines.push_back(text);
+        else if (c.cooldown > 0.0)
+            lines.push_back({{"text", text}, {"uptime", c.uptime}, {"skill", c.source.section(" / ", 0, 0).toStdString()},
+                             {"duration", c.duration}, {"cooldown", c.cooldown}});
+        else lines.push_back({{"text", text}, {"uptime", c.uptime}});
     }
     for (const auto& l : f.value("custom_lines", nlohmann::json::array())) lines.push_back(l);
     f["player_lines"] = lines;

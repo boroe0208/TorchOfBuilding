@@ -5788,9 +5788,9 @@ int main(int argc, char* argv[]) {
             const auto& shoutLines = shout["follower"]["player_lines"];
             const bool scaled = std::any_of(shoutLines.begin(), shoutLines.end(), [](const nlohmann::json& l) {
                 return l.is_object() && l.value("text", "") == "+160% Attack Critical Strike Rating for allies" &&
-                       std::abs(l.value("uptime", 0.0) - 0.75) < 1e-9;
+                       std::abs(l.value("uptime", 0.0) - 0.75) < 1e-9 && l.value("skill", "") == "Tartarus: Fearless Warcry III" && l.value("duration", 0.0) == 3.0 && l.value("cooldown", 0.0) == 4.0;
             });
-            check(scaled, "the warcry's ally buff is written with its uptime");
+            check(scaled, "the warcry's ally buff is written with its uptime and its skill's cycle (the Dummy's)");
             const tob::BuildState state = tob::loadBuild(game, shout);
             const bool counted = std::any_of(state.mods.mods().begin(), state.mods.mods().end(), [](const tob::Mod& m) {
                 return m.source.starts_with("Follower") && std::abs(m.value - 120.0) < 1e-9;

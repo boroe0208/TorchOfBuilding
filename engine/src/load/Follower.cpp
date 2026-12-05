@@ -9,11 +9,24 @@ void LoadContext::followerLines() {
     if (build.contains("follower")) {
         const auto& f = build["follower"];
         // A line with an uptime (a follower skill's buff or debuff that is not always up, owner) counts at that
-        // share of its value: the time-averaged effect of an independent multiplier.
+        // share of its value: the time-averaged effect of an independent multiplier. One on its skill's cycle (skill,
+        // duration, cooldown) is a timed buff of that skill: the Dummy turns it on and off on the cycle (owner,
+        // 2026-12-05) through Config "<skill> uptime", which sets the share for all of the skill's lines.
         for (const auto& l : f.value("player_lines", nlohmann::json::array())) {
-            if (l.is_string()) addLine(b, l.get<std::string>(), "Follower: " + f.value("name", ""));
-            else if (l.is_object())
-                addLine(b, l.value("text", ""), "Follower: " + f.value("name", ""), {.multiplier = l.value("uptime", 1.0)});
+            if (l.is_string()) {
+                addLine(b, l.get<std::string>(), "Follower: " + f.value("name", ""));
+                continue;
+            }
+            if (!l.is_object()) continue;
+            double uptime = l.value("uptime", 1.0);
+            const std::string skill = l.value("skill", "");
+            const double duration = l.value("duration", 0.0), cooldown = l.value("cooldown", 0.0);
+            if (!skill.empty() && duration > 0.0 && cooldown > 0.0) {
+                uptime = std::clamp(b.config.varOr(normalizeText(skill) + " uptime", uptime), 0.0, 1.0);
+                if (std::ranges::none_of(b.buffUptimes, [&](const BuildState::BuffUptime& u) { return u.follower && u.name == skill; }))
+                    b.buffUptimes.push_back({skill, uptime, duration, cooldown, false, 0.0, "", true});
+            }
+            addLine(b, l.value("text", ""), "Follower: " + f.value("name", ""), {.multiplier = uptime});
         }
         if (f.contains("projectile_amplification_stacks"))
             b.config.vars["projectile amplification"] = f["projectile_amplification_stacks"].get<double>();
