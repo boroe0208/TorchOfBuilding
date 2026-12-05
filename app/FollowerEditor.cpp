@@ -234,6 +234,42 @@ std::map<QString, double> useRates(const std::vector<std::pair<QString, QStringL
 
 } // namespace
 
+namespace {
+
+// A stacking debuff a follower skill inflicts on enemies (Origin Tartarus: Shadow Dash III, "Inflicts 1 stack of debuff on
+// enemies ... when casting this skill: +10% additional damage taken. Lasts 4s. Stacks up to 5 times."): the stacks
+// refresh together on each cast (owner, 2026-12-05, tested in game), so a skill cast again before they run out holds the
+// most; otherwise each cast's stacks, for its share of the time (the skill's uptime). Written as the engine reads it.
+QString stackedDebuff(const QString& line, double cooldown) {
+    static const QRegularExpression debuff(
+        R"(^Inflicts (\d+) stacks? of debuff on enemies[^:]*: \+(\d+(?:\.\d+)?)% additional damage taken\. Lasts (\d+(?:\.\d+)?) ?s\. Stacks up to (\d+) times?\.?$)",
+        QRegularExpression::CaseInsensitiveOption);
+    const auto m = debuff.match(line.trimmed());
+    if (!m.hasMatch()) return line;
+    const double perCast = m.captured(1).toDouble(), value = m.captured(2).toDouble(), lasts = m.captured(3).toDouble();
+    const double most = m.captured(4).toDouble();
+    const double stacks = cooldown > 0.0 && cooldown < lasts ? most : std::min(perCast, most);
+    return QString("Enemies take +%1% additional damage").arg(value * stacks);
+}
+
+// The same buff from more than one follower skill (Tactical Synergy on two of them) does not stack: it is written once,
+// up while any of them has it. ASSUMED: at the largest of their uptimes (their cycles are not lined up).
+std::vector<FollowerEditor::Candidate> mergeSameLines(const std::vector<FollowerEditor::Candidate>& chosen) {
+    std::vector<FollowerEditor::Candidate> out;
+    std::map<QString, std::size_t> at;
+    for (const FollowerEditor::Candidate& c : chosen) {
+        if (const auto it = at.find(c.text); it != at.end()) {
+            if (c.uptime > out[it->second].uptime) out[it->second] = c;
+            continue;
+        }
+        at[c.text] = out.size();
+        out.push_back(c);
+    }
+    return out;
+}
+
+} // namespace
+
 std::vector<FollowerEditor::Candidate> FollowerEditor::candidates(const nlohmann::json& f, const nlohmann::json& followers,
                                                                   const nlohmann::json& skills) {
     std::vector<Candidate> out;
@@ -268,7 +304,10 @@ std::vector<FollowerEditor::Candidate> FollowerEditor::candidates(const nlohmann
         // The skill's lines and its mods' lines are up while its buff or debuff is.
         const Timing timing = skillTiming(*c, modLines);
         const double uptime = skillUptime(*c, modLines);
+        const double cooldown = cooldownSeconds(*c, modLines);
         for (std::size_t i = first; i < out.size(); ++i) {
+            if (const QString held = stackedDebuff(out[i].text, cooldown); held != out[i].text)
+                out[i] = {out[i].source, held, reachesPlayer(held)};
             out[i].uptime = uptime;
             if (uptime < 1.0) out[i].duration = timing.duration, out[i].cooldown = timing.cooldown;
         }
@@ -365,9 +404,12 @@ void FollowerEditor::writeLines(nlohmann::json& build, const nlohmann::json& fol
     }
     nlohmann::json lines = nlohmann::json::array();
     const auto choices = f.value("line_choices", nlohmann::json::object());
+    std::vector<Candidate> chosen;
     for (const Candidate& c : candidates(f, followers, skills)) {
         const std::string key = (c.source + "|" + c.text).toStdString();
-        if (!(choices.contains(key) ? choices[key].get<bool>() : c.preset)) continue;
+        if (choices.contains(key) ? choices[key].get<bool>() : c.preset) chosen.push_back(c);
+    }
+    for (const Candidate& c : mergeSameLines(chosen)) {
         // A follower's reap is its own, not the player's: written "Follower reaps ..." for the engine.
         const std::string text = c.text.startsWith("Reaps ") ? "Follower reaps " + c.text.mid(6).toStdString() : c.text.toStdString();
         if (c.uptime >= 1.0) lines.push_back(text);

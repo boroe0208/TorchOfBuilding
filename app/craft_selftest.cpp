@@ -587,6 +587,28 @@ void checkFollowerLines(const nlohmann::json& followers, const nlohmann::json& s
                     "Follower reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time "
                     "against the same target") != wl.end(),
           "a follower's Reaping Agony is written as the follower's own reap");
+    // GRosa2_Mana's Selene (owner, 2026-12-05): Tactical Synergy on both Charging Warcry (3 s of 4 s) and Shadow Dash
+    // (3 s cooldown) is one buff, always up; Shadow Dash's debuff stacks refresh on each cast, so its 5 stacks hold.
+    nlohmann::json selene = {
+        {"follower",
+         {{"letter", {{"title", "Selene Blade of the Silver Moon"}, {"rarity", "ULT"}, {"slots", 2}}},
+          {"innate", {{"name", "Tartarus: Charging Warcry III"}, {"supports", {"Evasive Maneuver", "Tactical Synergy"}}}},
+          {"skills", {{{"name", "Origin Tartarus: Shadow Dash III"}, {"supports", {"Tactical Synergy", "Amplification"}}},
+                      {{"name", "Tartarus: Shockwave Warcry II"}, {"supports", {"Extended Duration"}}}}}}}};
+    FollowerEditor::writeLines(selene, followers, skills);
+    const auto& sl = selene["follower"]["player_lines"];
+    const auto count = [&](const std::string& text) {
+        return std::count_if(sl.begin(), sl.end(), [&](const nlohmann::json& l) { return (l.is_string() ? l.get<std::string>() : l.value("text", "")) == text; });
+    };
+    const std::string synergy = "+30% Damage for this unit and nearby allies for 3s when this skill is used";
+    check(count(synergy) == 1 && std::find(sl.begin(), sl.end(), synergy) != sl.end(),
+          "a buff from two follower skills is written once, at the larger uptime (Tactical Synergy, always up)");
+    check(std::find(sl.begin(), sl.end(), "Enemies take +50% additional damage") != sl.end(),
+          "Shadow Dash III's debuff holds its 5 stacks: cast every 3 s, they last 4 s");
+    const bool attackSpeed = std::any_of(sl.begin(), sl.end(), [](const nlohmann::json& l) {
+        return l.is_object() && l.value("text", "") == "+32% Attack Speed for allies" && l.value("skill", "") == "Tartarus: Charging Warcry III";
+    });
+    check(attackSpeed, "Charging Warcry's Attack Speed stays timed, 3 s of every 4 s");
 }
 
 // A game-log page with a replacement core prism and no core id the board knows (owner, 2026-12-05, issue #11): the
