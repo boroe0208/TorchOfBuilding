@@ -81,6 +81,22 @@ TEST_CASE("Reaping deals seconds of final DoT, limited by each source's cooldown
     CHECK(r.reapingDps == Approx(0.5 * wilt * 0.5));
     CHECK(r.dps == Approx(r.hitDps + wilt + 0.5 * wilt * 0.5));
 
+    // Blur on Reaping (owner, 2026-12-05), run on the reaps' own timing: each reap gains Blur at the chance (back to 100
+    // if it is down, or through Valerie's refresh a second or more after the last), then deals its damage with it.
+    // Every 2 s with the refresh: 100 -> 80 between reaps, 90 on average, 100 when each lands. Every 3 s without it:
+    // gained at 0, ends at 10, back at 12, 500 / 12 on average; 100, 70, 40 and 10 when they land.
+    const char* onReap = "+100% chance to gain Blur when Reaping";
+    const char* reap2s = "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 2 s Recovery Time against the same target";
+    const char* reap3s = "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 3 s Recovery Time against the same target";
+    SkillDpsResult blurred = withLines({wiltLines[0], wiltLines[1], reap2s, onReap, "Refreshes Blur upon gaining Blur. Interval: 1s"});
+    CHECK(blurred.reapsPerSecond == Approx(0.5));
+    CHECK(blurred.blurRating == Approx(90.0).epsilon(0.002));
+    CHECK(blurred.blurAtReaps == Approx(100.0).epsilon(0.002));
+    CHECK(blurred.blurCycle == Approx(2.0).epsilon(0.002));
+    SkillDpsResult lapsing = withLines({wiltLines[0], wiltLines[1], reap3s, onReap});
+    CHECK(lapsing.blurRating == Approx(500.0 / 12.0).epsilon(0.002));
+    CHECK(lapsing.blurAtReaps == Approx(55.0).epsilon(0.002));
+
     // Reaping Duration lengthens the seconds reaped; Reaping Recovery Speed shortens the cooldown.
     SkillDpsResult scaled = withLines({wiltLines[0], wiltLines[1],
                                        "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 2 s Recovery Time against the same target",
@@ -127,6 +143,21 @@ TEST_CASE("Reaping when inflicting an ailment, typed reaps and Trauma Reaping Du
     // No Ignite inflicted, so it never triggers.
     CHECK(reap({"Reaps 0.2 s of Damage Over Time when inflicting Ignite. The effect has a 1 s Recovery Time against the "
                 "same target"}) == 0.0);
+    // Trauma is one instance at a time: a new one is inflicted only by a higher roll or once the current one (4 s) has
+    // run out (owner's clips, 2026-12-05). So more than once a Trauma (a few higher rolls follow each fresh one), and the
+    // 1 s Recovery Time swallows those too close together: at most one a second.
+    {
+        const double hits = base.castsPerSecond * base.hitsPerCast;
+        REQUIRE(hits > 0.25);
+        const double perSecond = reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s Recovery "
+                                       "Time against the same target"}) / (0.2 * (w + t));
+        CHECK(perSecond > 1.0 / (4.0 + 1.0 / hits));
+        CHECK(perSecond < 1.0);
+        // The same every time (a fixed-seed run).
+        CHECK(reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s Recovery Time against the "
+                    "same target"}) == reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s "
+                                             "Recovery Time against the same target"}));
+    }
     // "Reaps 0.16 s of Trauma Damage when dealing Damage Over Time": only the Trauma part, once a second.
     const char* typed = "Reaps 0.16 s of Trauma Damage when dealing Damage Over Time. The effect has a 1 s Recovery Time "
                         "against the same target";
@@ -143,6 +174,72 @@ TEST_CASE("Reaping when inflicting an ailment, typed reaps and Trauma Reaping Du
     CHECK(reap({typed, "+100% Reaping Recovery Speed", "Reaping Recovery Speed is fixed at 375% of the default value"}) ==
           Approx(0.16 * t * 3.75));
     CHECK(reap({onWilt, typed, "Cannot inflict Reap"}) == 0.0);
+}
+
+TEST_CASE("Recent Reapings and Critical Strikes dealt recently are counted from the rates (issue #11)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const char* onDot = "Reaps 0.2 s of Damage Over Time when dealing Damage Over Time. The effect has a 1 s Recovery Time "
+                        "against the same target";
+    const char* slow = "Reaps 0.2 s of Damage Over Time when dealing Damage Over Time. The effect has a 4 s Recovery Time "
+                       "against the same target";
+    const char* recent = "+4% Reaping Duration for each recent Reaping. Stacks up to 4 time(s)";
+    const char* dealt = "+7% Reaping Duration for each Reap dealt, stacking up to 4 times.";
+    const double t = ailmentDps(withLines({traumaLines[0], traumaLines[1]}), "trauma");
+    REQUIRE(t > 0.0);
+    // One reap a second: 4 in the last 4 s, both lines at their 4 stacks (+16% and +28% Reaping Duration).
+    CHECK(withLines({traumaLines[0], traumaLines[1], onDot, recent, dealt}).reapingDps == Approx(0.2 * t * 1.44));
+    // One reap every 4 s: one stack each.
+    CHECK(withLines({traumaLines[0], traumaLines[1], slow, recent, dealt}).reapingDps == Approx(0.2 * t * 1.11 / 4.0));
+    // A Config value wins.
+    nlohmann::json b = attackBuild(false, false);
+    b["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"}, {"lines", {traumaLines[0], traumaLines[1], onDot, recent}}});
+    b["config"]["vars"]["recent reaping"] = 2;
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), b)).reapingDps == Approx(0.2 * t * 1.08));
+
+    // Aeterna Martyr: Critical Strikes of the last 4 s, hits a second x crit chance x 4 s on average; they come at random,
+    // so the multiplier is averaged over the Poisson spread, capped at 4 (owner, 2026-12-05).
+    const char* perCrit = "+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)";
+    const SkillDpsResult critBase = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating"});
+    const SkillDpsResult crits = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating", perCrit});
+    const double mean = crits.castsPerSecond * crits.hitsPerCast * crits.critChance * 4.0;
+    REQUIRE(mean >= 1.0);
+    auto expected = [](double lambda, int cap, double step) {
+        double sum = 0.0, seen = 0.0, term = std::exp(-lambda);
+        for (int k = 0; k < cap; ++k) { sum += term * std::pow(step, k); seen += term; term *= lambda / (k + 1); }
+        return sum + (1.0 - seen) * std::pow(step, cap);
+    };
+    CHECK(ailmentDps(crits, "trauma") == Approx(ailmentDps(critBase, "trauma") * expected(mean, 4, 1.19)));
+    // A lower cap cuts the windows with more crits.
+    CHECK(expected(mean, 3, 1.19) < expected(mean, 4, 1.19));
+}
+
+TEST_CASE("Instant Smash counts the Critical Strike Damage bonus (issue #11)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const char* smash = "+1% additional Trauma Damage for every +2% Critical Strike Damage";
+    const double plain = ailmentDps(withLines({traumaLines[0], traumaLines[1], "+100% Critical Strike Damage"}), "trauma");
+    REQUIRE(plain > 0.0);
+    // +100% Critical Strike Damage is 50 steps of 2%: +50% additional (the base 150% is not counted).
+    CHECK(ailmentDps(withLines({traumaLines[0], traumaLines[1], "+100% Critical Strike Damage", smash}), "trauma") ==
+          Approx(plain * 1.5));
+}
+
+TEST_CASE("Psychic's -8% All Resistance at max Affliction lowers the enemy's resistance (owner, 2026-12-05, issue #11)") {
+    // The Test Bolt deals Cold; the dummy's 30% Cold Resistance becomes 22% once it is at max Affliction.
+    const char* line = "-8% All Resistance when the enemy has max Affliction";
+    const double plain = skillWith("Test Bolt", {"+30 Affliction inflicted per second"}).hitDps;
+    CHECK(skillWith("Test Bolt", {"+30 Affliction inflicted per second", line}).hitDps == Approx(plain * 0.78 / 0.7));
+    // No Affliction, never at max.
+    CHECK(skillWith("Test Bolt", {line}).hitDps == Approx(skillWith("Test Bolt", {}).hitDps));
+}
+
+TEST_CASE("Channeled Skill Damage lines reach a channelled skill's ailments; Spell ones do not (owner, 2026-12-05)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const double plain = ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1]}), "trauma");
+    REQUIRE(plain > 0.0);
+    CHECK(ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1], "-20% additional Channeled Skill Damage"}), "trauma") ==
+          Approx(plain * 0.8));
+    CHECK(ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1], "+50% additional Spell Damage"}), "trauma") ==
+          Approx(plain));
 }
 
 TEST_CASE("A skill's own damage over time: constant, scaled like a hit but no Hit-only or Ailment-only bonuses") {

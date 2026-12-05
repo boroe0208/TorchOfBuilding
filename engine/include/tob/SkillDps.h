@@ -217,6 +217,10 @@ struct SkillDpsResult {
     int endlessCasts = 0;
     double hitDps = 0.0;        // dps = hitDps + ailment DPS + reapingDps + explosionDps + deteriorationDps (+ illOmenDps)
     double reapingDps = 0.0;
+    double reapsPerSecond = 0.0;   // reaps a second from every source (the next pass's Blur gains from Reaping)
+    // Blur gained on Reaping, from the reaps' own timing (Ailments.cpp blurOnReaps; 0: not worked out): its time
+    // average, its average when each reap lands, and the seconds between Blur coming back.
+    double blurReapAverage = 0.0, blurAtReaps = 0.0, blurReapCycle = 0.0;
     double explosionDps = 0.0;  // Burning Shot's explosion: a share of the Ignite DPS, once per cooldown
     double rippleDps = 0.0;     // Spell Ripple's Pulses: a share of the hits' final damage
     double deteriorationDps = 0.0;
@@ -276,6 +280,7 @@ struct SkillDpsResult {
     double uncappedDps = 0.0;       // dps before the game's damage cap (equal unless Config "damage cap" lowers dps)
     double averageHit = 0.0;        // one projectile, after every factor
     double castsPerSecond = 0.0;
+    double atMaxPartHitsPerSecond = 0.0;   // a Beam's at-max part (Fire Explosion, Icy Blade): its hits a second
     double shadowHitsPerSecond = 0.0;   // Shadows' hits a second (Thunder Spike: Numb's chance rolls on them)
     double magusEnhancedPerSecond = 0.0;   // a Spirit Magus' Enhanced Skill uses a second (each Magus)
     double magusUltimatePerSecond = 0.0;   // its Ultimates a second

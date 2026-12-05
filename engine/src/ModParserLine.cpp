@@ -324,6 +324,8 @@ const std::vector<Re>& inertPatterns() {
         re(R"(^[+-]?[\d.]+% physique\b|^enlarges physique\b)"),
         // Damage reflected onto attackers, and defence against enemy crits.
         re(R"(^[+-]?\d+(?:\.\d+)? (?:[a-z]+ )?damage reflection$|critical strike damage mitigation$)"),
+        // Goddess of Deception's Divinity: your ailments also land on you (issue #11); the enemy keeps its own.
+        re(R"(^ailments inflicted are reflected back onto you$)"),
         // The damage enemies deal to you ("-15% additional damage dealt by Blinded enemies"), curses on you, and gear
         // binding.
         re(R"(^[+-]?\d+(?:\.\d+)?% (?:additional )?damage dealt by (?:[a-z]+ )?enemies$|^does not render this gear bound|)"
@@ -473,6 +475,8 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
         R"(when the supported skill(?:'s clones)? defeats? an enemy, .*|)"
         // The dummy never attacks or hits you (owner): evading, being hit, taking damage, losing Life to damage.
         R"([+-]?[\d.]+% chance to gain blur when evading|)"
+        // Blur Rating for movement: no Blur on the dummy, where the owner stands still (2026-12-05).
+        R"(gains [\d.]+ points? of blur rating for every [\d.]+ ?m of movement|)"
         R"([+-]?[\d.]+% chance to (?:be traumatized|wilt) when (?:you are )?hit by a cursed enemy|)"
         R"([+-]?[\d.]+% vigilance effect gained by the supported skill if damage was taken in the last [\d.]+ ?s|)"
         R"(gains \d+ stacks?(?:\(s\))? of buff for every [\d.]+% of max life lost to damage|)"
@@ -728,6 +732,18 @@ TOB_NOINLINE bool readLeadingClauses(std::string& s, ParseResult& result, const 
                                               R"(recovery time against the same target$)");
     static const Re kReapTyped = re(R"(^reaps (\d+(?:\.\d+)?) ?s of (trauma|ignite|wilt) damage when dealing damage )"
                                             R"(over time\.? the effect has an? (\d+(?:\.\d+)?) ?s recovery time against the same target$)");
+    // A follower's Reaping Agony (owner, 2026-12-05, issue #11: it works), written "Follower reaps ..." by the Followers tab:
+    // the follower's own reaps, on its own Recovery Time. Value = seconds reaped; group = recovery s.
+    static const Re kFollowerReap = re(R"(^follower reaps (\d+(?:\.\d+)?) ?s of damage over time when dealing damage over time\.? )"
+                                               R"(the effect has an? (\d+(?:\.\d+)?) ?s recovery time against the same target$)");
+    if (rxMatch(s, m, kFollowerReap)) {
+        Mod mod = make("FollowerReapSource", ModType::Base, std::stod(m[1].str()));
+        mod.group = m[2].str();
+        mod.source = source;
+        result.mods.push_back(std::move(mod));
+        result.ok = true;
+        return true;
+    }
     if (rxMatch(s, m, kReapInflict) || rxMatch(s, m, kReapTyped)) {
         const bool inflict = s.find("when inflicting") != std::string::npos;
         const std::string ailment = m[2].str() == "an ailment" ? "any" : m[2].str();
@@ -1279,6 +1295,9 @@ TOB_NOINLINE void readParts(std::string& s, ParseResult& result, const std::stri
         // Blade-dancer's Fingers: a stack each time another 3300 Life has been consumed, each lasting 4 s (owner's clip,
         // 2026-12-04: 1.39 stacks on average, bursts of 2, never 0), so on average the Life consumed in 4 s / 3300.
         if (p.var == "life points consumed recently") p.exact = true;
+        // "for each Critical Strike dealt recently" (Aeterna Martyr): the crits of 4 s come at random, so the steps are
+        // averaged over their spread, capped (owner, 2026-12-05: the 3-stack gloves read 6.76B, the plain average 7.40B).
+        if (p.var == "critical strike dealt recently") p.exact = p.random = true;
         // Ralph's Journey (its sheet reads +10% per 10 Dexterity with the Dexterity's fractions) and Magnus' Scar's Fire
         // Damage per 10 Strength (owner, 2026-11-24). Other attribute steps count whole.
         if ((p.var == "dexterity" && m[1].str().ends_with("additional lightning damage")) ||

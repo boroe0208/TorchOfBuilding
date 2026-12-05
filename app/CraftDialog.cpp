@@ -1936,11 +1936,16 @@ void CraftDialog::fillLegendaryLines(const nlohmann::json& saved) {
             addLegendaryChoice(*l, group, pick);
         }
         refreshChoiceDuplicates();
-        // Saved when the alternatives were lines of their own, first on the item (Oathkeeper's three elements): the lines
-        // after them keep their rolls.
+        // Saved when the alternatives were lines of their own, where the random line now sits (Oathkeeper's three
+        // elements first, Folklore of Locking Fingers' two ring-slot lines third): the other lines keep their rolls.
         const std::size_t defs = l->value("lines", nlohmann::json::array()).size();
-        if (l->contains("pair_ids") && savedChoices.empty() && lines.size() > defs)
-            lines.erase(lines.begin(), lines.begin() + static_cast<std::ptrdiff_t>(lines.size() - defs));
+        if (l->contains("pair_ids") && savedChoices.empty() && lines.size() > defs) {
+            int at = 0;
+            const nlohmann::json randomAt = l->value("random_at", nlohmann::json::object());   // named: items() of a temporary dangles
+            for (const auto& [_, a] : randomAt.items()) at = a.get<int>();
+            const auto from = lines.begin() + std::min<std::ptrdiff_t>(at, static_cast<std::ptrdiff_t>(defs));
+            lines.erase(from, from + static_cast<std::ptrdiff_t>(lines.size() - defs));
+        }
         std::size_t i = 0;
         for (const auto& line : l->value("lines", nlohmann::json::array())) {
             addLegendaryLine(line, i < lines.size() ? lines[i] : nlohmann::json());

@@ -2223,6 +2223,10 @@ TEST_CASE("Tides: always on by default, Tide Effect, Wave Aria, Idyll of the Tid
     CHECK(hit({base, wave, loud}, {"loud song"}) == Approx(none * 1.27 * (1.0 + 0.22 * 1.8)));
     CHECK(hit({base, wave, loud}, {"loud song"}, {"enemy on the tide"}) == Approx(none * 1.27));
     CHECK(hit({idyll, loud}, {"loud song", "on the tide"}) == Approx(none * (1.0 + 0.33 * 1.8)));
+    // Level 1 writes "+1%" (issue #11 owner's test build); it was inert.
+    const char* idyll1 = "Tide grants the following additional effects: For every 1 m moved in the Tide, +1% additional damage while in the Tide. "
+                         "Stacks up to 15 time(s) and lasts until Tide is completely lost";
+    CHECK(hit({idyll1, loud}, {"loud song", "on the tide"}) == Approx(none * (1.0 + 0.15 * 1.8)));
     // The +20% damage taken: the dummy on the Tide, not scaled by Tide Effect.
     CHECK(hit({taken, loud}, {"loud song", "enemy on the tide"}) == Approx(none * 1.2));
     CHECK(hit({taken, base}, {}, {"enemy on the tide"}) == Approx(none * 1.15));

@@ -541,6 +541,9 @@ PICK_ONE_PAIRS = {
     "Unholy_Prayer": ("<Random Blessing>", [("Agility", "+4% Lightning Resistance"), ("Focus", "+4% Cold Resistance"),
                                            ("Tenacity", "+4% Fire Resistance")]),
     "Oathkeeper": ("<Random Elemental Damage>", [("Fire", None), ("Cold", None), ("Lightning", None)]),
+    # A Folklore of Locking Fingers has one ring-slot line, the left's or the right's (owner, 2026-12-05: his has only
+    # the left's), shown third as on tlidb's card.
+    "Folklore_of_Locking_Fingers": ("<Ring Slot Line>", [("left", None), ("right", None)], 2),
 }
 
 
@@ -549,7 +552,8 @@ def pick_one_pair(entry: dict) -> None:
     rule = PICK_ONE_PAIRS.get(entry["slug"])
     if not rule:
         return
-    group, pairs = rule
+    group, pairs = rule[0], rule[1]
+    at = rule[2] if len(rule) > 2 else 0
     normal, corroded, ids = [], [], []
     for word, implicit in pairs:
         mine = [l for l in entry["lines"] if f" {word} " in l["text"]]
@@ -562,7 +566,7 @@ def pick_one_pair(entry: dict) -> None:
     if any(implicit for _, implicit in pairs):
         entry["implicit"] = []
     entry["lines"] = [l for l in entry["lines"] if not any(l["id"] in pair for pair in ids)]
-    entry["random_at"] = {group: 0}
+    entry["random_at"] = {group: at}
     entry["pair_ids"] = {group: ids}   # the game log names the pair by its lines' ids (app/GameLog.cpp)
 
 

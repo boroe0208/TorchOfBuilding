@@ -98,7 +98,10 @@ bool reachesPlayer(const QString& line) {
     // applied by the Follower").
     if (l.contains("infiltration") && l.contains("inflict")) return true;
     if (l.contains("applied by the follower")) return true;
-    return l.contains("enem") && (l.contains("taken") || l.contains("inflict") || l.contains("take "));
+    // The follower's own reaps (Reaping Agony) deal damage to the dummy (owner, 2026-12-05, issue #11).
+    if (l.startsWith("reaps ") && l.contains("damage over time")) return true;
+    // "taken by the target" (Pain Amplification, owner 2026-12-05) is a debuff on the enemy too.
+    return (l.contains("enem") || l.contains("the target")) && (l.contains("taken") || l.contains("inflict") || l.contains("take "));
 }
 
 // A follower skill's seconds between uses: the card's Cooldown with its mods' "+X% (additional) Cooldown Recovery
@@ -355,8 +358,10 @@ void FollowerEditor::writeLines(nlohmann::json& build, const nlohmann::json& fol
     for (const Candidate& c : candidates(f, followers, skills)) {
         const std::string key = (c.source + "|" + c.text).toStdString();
         if (!(choices.contains(key) ? choices[key].get<bool>() : c.preset)) continue;
-        if (c.uptime < 1.0) lines.push_back({{"text", c.text.toStdString()}, {"uptime", c.uptime}});
-        else lines.push_back(c.text.toStdString());
+        // A follower's reap is its own, not the player's: written "Follower reaps ..." for the engine.
+        const std::string text = c.text.startsWith("Reaps ") ? "Follower reaps " + c.text.mid(6).toStdString() : c.text.toStdString();
+        if (c.uptime < 1.0) lines.push_back({{"text", text}, {"uptime", c.uptime}});
+        else lines.push_back(text);
     }
     for (const auto& l : f.value("custom_lines", nlohmann::json::array())) lines.push_back(l);
     f["player_lines"] = lines;

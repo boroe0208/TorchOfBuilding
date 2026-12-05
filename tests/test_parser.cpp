@@ -1029,9 +1029,10 @@ TEST_CASE("Damage against Elites counts unless 'not fighting an elite' is set") 
     REQUIRE(r.ok);
     CHECK(r.mods.at(0).requiredTags == bit(SkillTag::Area));
     CHECK(r.mods.at(0).damageTypes == bit(DamageType::Erosion));
-    REQUIRE(r.mods.at(0).conditions.size() == 1);
-    CHECK(r.mods.at(0).conditions[0].flag == "not fighting an elite");
-    CHECK(r.mods.at(0).conditions[0].negate);
+    REQUIRE(r.mods.at(0).conditions.size() == 2);   // and "ailment damage": Area Damage misses ailments (owner, 2026-12-05)
+    CHECK(r.mods.at(0).conditions[0].flag == "ailment damage");
+    CHECK(r.mods.at(0).conditions[1].flag == "not fighting an elite");
+    CHECK(r.mods.at(0).conditions[1].negate);
     // "when an Elite is Nearby" (Starcatcher) the same way.
     ParseResult nearby = parseModLine("+6% additional Cast Speed per second when an Elite is Nearby, up to +18%");
     REQUIRE(nearby.ok);
@@ -1626,10 +1627,12 @@ TEST_CASE("Wordings of stats the engine has: Warcry duration, Projectile crits, 
     const ParseResult offHand = parseModLine("+120% Lightning Damage when your off-hand weapon slot is empty");
     REQUIRE(offHand.ok);
     CHECK(offHand.mods.at(0).conditions.at(0).flag == "off-hand slot empty");
-    // The dummy is never defeated.
+    // The dummy is never defeated. Area Damage misses ailments (owner, 2026-12-05): its only condition.
     const ParseResult undefeated = parseModLine("+72% Area Damage if no enemies are defeated recently");
     REQUIRE(undefeated.ok);
-    CHECK(undefeated.mods.at(0).conditions.empty());
+    REQUIRE(undefeated.mods.at(0).conditions.size() == 1);
+    CHECK(undefeated.mods.at(0).conditions.at(0).flag == "ailment damage");
+    CHECK(undefeated.mods.at(0).conditions.at(0).negate);
 }
 
 TEST_CASE("Owner's answers, 2026-11-01: Triggered Skills, area center, Proximity falloff, ailment chance above 100%, slots") {
@@ -1905,7 +1908,8 @@ TEST_CASE("Owner's rulings of 2026-11-03: the lines they settle") {
     // 5. Blur sources.
     CHECK(stat("+75% chance to gain Blur when casting a Terra Skill").conditions.at(0).flag == "has terra skill");
     CHECK(stat("+50% chance to gain Blur when Reaping").stat == "BlurSourceReaping");
-    CHECK(stat("Gains 5 points of Blur Rating for every 5 m of movement").conditions.at(0).flag == "moved recently");
+    CHECK(stat("+50% chance to gain Blur when Reaping").value == Approx(0.5));   // the chance, for gains a second
+    inert("Gains 5 points of Blur Rating for every 5 m of movement");   // Rating, not Blur: no source (owner, 2026-12-05)
     CHECK(stat("Grants Blur 0.5s after losing Blur").stat == "BlurRegainAfterLoss");
     CHECK(stat("Weaken Nearby enemies when Blur is removed").stat == "WeakenOnBlurEnd");
     // 6. Fervor Rating: gains are a source; losing it while the skill is unused never happens.

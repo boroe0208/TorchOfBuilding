@@ -67,7 +67,8 @@ TEST_CASE("Youga 3 build: every line parses") {
 // Against each run the engine reads 3.5-7.5% high (7.70T, 7.18T, 4.95T, 4.95T, 4.64T, 2.44T), about 5% on average with
 // no one piece standing out (every shared piece is confirmed). Since curse uptime (2026-10-30): its Preparation (every
 // 8 s) keeps Biting Cold up 80% of the time, so the engine reads 6.89T, about 6% under the mean;
-// 6.31T (14% under) since Ailment Termination stopped counting Freeze (2026-11-08). A regression check.
+// 6.31T (14% under) since Ailment Termination stopped counting Freeze (2026-11-08); 6.41T (12% under) since Warlock's
+// Paralysis on Cursed enemies outlasts the curse by its 4 s (2026-12-05). A regression check.
 TEST_CASE("Youga 3 build matches its dummy runs") {
     SkillDpsResult r = calculateMainSkillDps(loadBuild(gameData(), youga3()));
     describe(r);
@@ -76,7 +77,7 @@ TEST_CASE("Youga 3 build matches its dummy runs") {
     CHECK(r.tangles == 4);
     CHECK(r.frostbiteRating == 120);
     CHECK(r.critChance == Approx(1.0));
-    CHECK(r.dps == Approx(6.311e12).epsilon(0.005));
+    CHECK(r.dps == Approx(6.411e12).epsilon(0.005));
 }
 
 TEST_CASE("Character sheet totals match the DPS calculation and list their sources") {

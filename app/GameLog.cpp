@@ -852,6 +852,7 @@ nlohmann::json talentPage(const Node& info, const nlohmann::json& board, std::si
     std::sort(tiers.begin(), tiers.end());
     tiers.erase(std::unique(tiers.begin(), tiers.end()), tiers.end());
     std::map<long long, std::string> cores;
+    const std::size_t notesBeforeCores = notes.size();
     if (const Node* bonus = info.get("bonusGeniusInfo"))
         for (const Node& b : bonus->kids) {
             const long long id = b.get("value") ? toId(b.get("value")->val("geniusId")) : 0;
@@ -888,7 +889,20 @@ nlohmann::json talentPage(const Node& info, const nlohmann::json& board, std::si
     }
     if (const Node* prism = info.get("prismInfo"); prism && !prism->kids.empty())
         if (nlohmann::json p = prismOf(*prism, prisms, ids, name, notes); p.is_object()) {
-            if (p.contains("core") && !core.empty()) out["core"] = nlohmann::json::array({p["core"]});
+            // A replacement core talent is selected once the page has a core talent's points (owner, 2026-12-05,
+            // issue #11), even when the log's core id names none of the board's own options.
+            long long points = 0;
+            for (const auto& n : nodes) points += n[2].get<long long>();
+            const long long need = tiers.empty() ? 24 : tiers.front();
+            if (p.contains("core") && p.contains("core_replace") && (!core.empty() || points >= need)) {
+                out["core"] = nlohmann::json::array({p["core"]});
+                // The log's id for it is not "left out".
+                notes.erase(std::remove_if(notes.begin() + static_cast<std::ptrdiff_t>(notesBeforeCores), notes.end(),
+                                           [&](const std::string& n) { return n.starts_with(name + ": core talent "); }),
+                            notes.end());
+            } else if (p.contains("core") && !core.empty()) {
+                out["core"] = nlohmann::json::array({p["core"]});
+            }
             out["prism"] = p;
         }
     return out;

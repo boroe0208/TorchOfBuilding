@@ -534,6 +534,18 @@ void checkPrayerImport(const CraftData& data, const nlohmann::json& ids) {
                                                 {"craft", {{"kind", "legendary"}, {"legendary", older}}}});
     check(olderDialog.item()["lines"].dump().find("+12% gear Attack Speed") != std::string::npos,
           "an Oathkeeper saved with all three elements keeps its other rolls");
+    // Folklore of Locking Fingers has one ring-slot line, the left's or the right's (owner, 2026-12-05). One saved with
+    // both (before then) gets the left's, third on the item, and keeps the lines around it.
+    nlohmann::json folklore = {{"name", "Folklore of Locking Fingers"}, {"lines", nlohmann::json::array()}};
+    for (int i = 0; i < 5; ++i) folklore["lines"].push_back({{"corroded", false}, {"values", nlohmann::json::array()}});
+    CraftDialog folkloreDialog(data, "Ring 2", {{"slot", "Ring 2"}, {"name", "Folklore of Locking Fingers"},
+                                                {"craft", {{"kind", "legendary"}, {"legendary", folklore}}}});
+    const nlohmann::json folkloreLines = folkloreDialog.item()["lines"];
+    check(folkloreLines.dump().find("left Ring slot") != std::string::npos &&
+              folkloreLines.dump().find("right Ring slot") == std::string::npos && folkloreLines.size() == 5 &&
+              folkloreLines[3].get<std::string>().find("left Ring slot") != std::string::npos &&
+              folkloreLines[4].get<std::string>().find("+2% Damage Over Time") != std::string::npos,
+          "the Crafter's Folklore of Locking Fingers has one ring-slot line, third");
     checkPantheonsElegy(data);   // another legendary's random lines: three Dirges in the Crafter
     checkRepeatedRandomLines(data);
     checkPhantom(data);
@@ -545,6 +557,53 @@ void checkPrayerImport(const CraftData& data, const nlohmann::json& ids) {
 // from them, at level 5 (tied to no memory). `youga` has its three picks; `picked` is its node count.
 // A canvas support's tier whose cell joins two lines with " | " (Forking Thunder: Swift Bolt): picking T0 replaces the
 // card's T1 lines, and the damage line is there once (Killer_Sage_forking, 2026-11-11, had both T1's and T0's).
+// Follower skills' uptimes, and Pain Amplification's "taken by the target" as a debuff on the enemy (owner, 2026-12-05,
+// issue #11).
+void checkFollowerLines(const nlohmann::json& followers, const nlohmann::json& skills) {
+    // A follower buff with a cooldown is up duration / cooldown of the time, used off cooldown (owner).
+    const auto& warcry = skills["Tartarus: Fearless Warcry III"];
+    check(std::abs(FollowerEditor::skillUptime(warcry, {}) - 0.75) < 1e-9 &&
+              FollowerEditor::skillUptime(warcry, {"+50% additional Duration for this skill"}) == 1.0 &&
+              std::abs(FollowerEditor::skillUptime(warcry, {"+1s Cooldown for this skill"}) - 0.6) < 1e-9 &&
+              std::abs(FollowerEditor::skillUptime(warcry, {"+25% Cooldown Recovery Speed for this skill"}) - 0.9375) < 1e-9,
+          "Fearless Warcry: 3s every 4s is up 75%, changed by its duration and cooldown mods");
+    check(FollowerEditor::skillUptime(skills["Tartarus: Swift Shadow Raid III"], {}) == 1.0, "a buff without a cooldown is always up");
+    // Black Hole III lasts 4 s every 6 s and buffs "for 4 s when this skill deals damage": renewed while it lasts, the buff
+    // is up 4 + 4 s of every 6 s, all the time (owner, 2026-11-01).
+    const auto& hole = skills["Tartarus: Black Hole III"];
+    check(FollowerEditor::skillUptime(hole, {}) == 1.0 &&
+              std::abs(FollowerEditor::skillUptime(hole, {"+3s Cooldown for this skill"}) - 8.0 / 9.0) < 1e-9,
+          "Black Hole III's on-damage buff is up for the skill's 4 s plus the buff's 4 s");
+    nlohmann::json witch = {{"follower", {{"letter", {{"title", "Witch Rat Follower"}, {"rarity", "Legendary"}, {"slots", 2}}},
+                                          {"innate", {{"name", "Tartarus: Nether Grasp III"}, {"supports", {"Reaping Agony"}}}},
+                                          {"skills", {{{"name", "Tartarus: Frost Terra III"}, {"supports", {"Pain Amplification"}}}}}}}};
+    FollowerEditor::writeLines(witch, followers, skills);
+    const auto& wl = witch["follower"]["player_lines"];
+    check(std::find(wl.begin(), wl.end(),
+                    "Clears 10 Affliction when this skill deals damage. Interval: 2s. +12% additional Damage Over Time "
+                    "taken by the target for 8s") != wl.end(),
+          "a follower's debuff on \"the target\" reaches the player");
+    check(std::find(wl.begin(), wl.end(),
+                    "Follower reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time "
+                    "against the same target") != wl.end(),
+          "a follower's Reaping Agony is written as the follower's own reap");
+}
+
+// A game-log page with a replacement core prism and no core id the board knows (owner, 2026-12-05, issue #11): the
+// replacement is selected once the page has a core talent's points (24), and left for the player to pick below that.
+void checkReplacementCoreImport(std::string log, const std::function<gamelog::Character(const std::string&)>& import) {
+    log.erase(log.find("|           |    | +bonusGeniusInfo"), log.find("+playerData") - log.find("|           |    | +bonusGeniusInfo"));
+    auto core = [&](const std::string& l) {
+        const gamelog::Character c = import(l);
+        return c.talents.is_array() && c.talents.size() == 1 ? c.talents[0].value("core", nlohmann::json::array()) : nlohmann::json();
+    };
+    check(core(log).empty(), "a replacement core prism on a page under 24 points leaves the core for the player to pick");
+    std::string full = log;
+    full.replace(full.find("+point [3]"), 10, "+point [24]");
+    check(core(full) == nlohmann::json::array({"Unmatched Valor"}),
+          "a replacement core prism on a page with 24 points is selected on import");
+}
+
 void checkCanvasTierLines(const nlohmann::json& skillJson) {
     const std::vector<std::string> lines = canvasLines(skillJson["Forking Thunder: Swift Bolt (Magnificent)"], "0");
     const auto count = [&](const std::string& part) {
@@ -5721,21 +5780,8 @@ int main(int argc, char* argv[]) {
         rat["follower"]["line_choices"]["Robin Hood Rampaging Rat|+2 Projectile Quantity"] = true;
         FollowerEditor::writeLines(rat, data.followers, game.skills);
         check(has("+2 Projectile Quantity"), "a ticked line is added");
-        {   // A follower buff with a cooldown is up duration / cooldown of the time, used off cooldown (owner).
-            const auto& warcry = game.skills["Tartarus: Fearless Warcry III"];
-            check(std::abs(FollowerEditor::skillUptime(warcry, {}) - 0.75) < 1e-9 &&
-                      FollowerEditor::skillUptime(warcry, {"+50% additional Duration for this skill"}) == 1.0 &&
-                      std::abs(FollowerEditor::skillUptime(warcry, {"+1s Cooldown for this skill"}) - 0.6) < 1e-9 &&
-                      std::abs(FollowerEditor::skillUptime(warcry, {"+25% Cooldown Recovery Speed for this skill"}) - 0.9375) < 1e-9,
-                  "Fearless Warcry: 3s every 4s is up 75%, changed by its duration and cooldown mods");
-            check(FollowerEditor::skillUptime(game.skills["Tartarus: Swift Shadow Raid III"], {}) == 1.0,
-                  "a buff without a cooldown is always up");
-            // Black Hole III lasts 4 s every 6 s and buffs "for 4 s when this skill deals damage": renewed while it lasts,
-            // the buff is up 4 + 4 s of every 6 s, all the time (owner, 2026-11-01).
-            const auto& hole = game.skills["Tartarus: Black Hole III"];
-            check(FollowerEditor::skillUptime(hole, {}) == 1.0 &&
-                      std::abs(FollowerEditor::skillUptime(hole, {"+3s Cooldown for this skill"}) - 8.0 / 9.0) < 1e-9,
-                  "Black Hole III's on-damage buff is up for the skill's 4 s plus the buff's 4 s");
+        checkFollowerLines(data.followers, game.skills);
+        {
             nlohmann::json shout = {{"follower", {{"letter", rat["follower"]["letter"]},
                                                   {"innate", {{"name", "Tartarus: Fearless Warcry III"}}}}}};
             FollowerEditor::writeLines(shout, data.followers, game.skills);
@@ -6156,6 +6202,9 @@ int main(int argc, char* argv[]) {
                 "|          +Level [99]\n"
                 "|          +HeroId [1300]\n";
             checkCanvasTierLines(readJson(json / "skills.json"));
+            checkReplacementCoreImport(rangerLog, [&](const std::string& log) {
+                return gamelog::importCharacter(log, skillJson, boards, readJson(json / "hero_traits.json"), readJson(json / "item_ids.json"), data.prisms);
+            });
             checkInverseImport(inverseLog, [&](const std::string& log) {
                 return gamelog::importCharacter(log, skillJson, boards, readJson(json / "hero_traits.json"), readJson(json / "item_ids.json"), data.prisms);
             });

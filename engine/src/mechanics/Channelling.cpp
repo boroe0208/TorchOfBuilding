@@ -8,6 +8,10 @@
 
 namespace tob::calc {
 
+namespace {
+constexpr double kImmolateRounds = 3.0;   // Scorching Beam: Immolate, "1 explosion for every 3 channeled stack(s)"
+}
+
 // Channelling (tlidb manual, owner): channelled without a break on the dummy; one cast (at the skill's cast or attack
 // speed) is one round, +1 stack. Skills that keep their stacks sit at max. Skills that spend them at max (Beams, and
 // Whirlwind: owner) start again from the first round's 1 + Min stacks, so they hold (first + max) / 2 on average and reach max once
@@ -21,8 +25,12 @@ void CalcContext::channelling() {
     const double rawMinChannel = channelled ? std::max(0.0, base("MinChanneledStacks")) : 0.0;
     const double minChannel = std::min(rawMinChannel, std::max(0.0, maxChannel - 1.0));
     cfg.vars["excess min channeled stacks"] = rawMinChannel - minChannel;
-    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind");
+    // Immolate (owner, 2026-12-05): a Beam that keeps its stacks at max, like any kept-stack skill.
+    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind") && !flagSet("ChannelHeldAtMax");
     channelRounds = std::max(1.0, maxChannel - minChannel);   // rounds per cycle, when spent at max
+    // The at-max part comes once a trip to max; with Immolate (owner's test, 2026-12-05) the stacks stay at max and it
+    // still comes every 3 rounds (the card's "1 explosion for every 3 channeled stacks").
+    atMaxPartRounds = spendsChannel ? channelRounds : channelled && flagSet("ChannelHeldAtMax") ? kImmolateRounds : 0.0;
     // Barrage waves (owner, 2026-11-01): Inexhaustible Barrage drops 1 wave plus one per channeled stack on release, and
     // "+1 to Barrage Skill Total Waves" at its chance; "damage increase per wave" by the Barrage rule (barrageWaveBonus).
     if (channelled && s.name == "Inexhaustible Barrage") {
@@ -175,9 +183,9 @@ void CalcContext::channelledSpell() {
         castsLanding = castDamage = rate;
         firstHits = 1.0;
     }
-    if (spendsChannel && s.spellParts.size() >= 2) {
+    if (atMaxPartRounds > 0.0 && s.spellParts.size() >= 2) {
         const bool projectileParts = s.tags & bit(SkillTag::Projectile);
-        const double trips = castsLanding / channelRounds;
+        const double trips = castsLanding / atMaxPartRounds;
         // Icebound Beam: 1 Icy Blade plus Projectile Quantity ("+1" on the card); blades after the first hit the
         // same target at the card's shotgun falloff.
         const double blades = projectileParts ? 1.0 + std::max(0.0, base("ProjectileQuantity")) : 1.0;
@@ -189,6 +197,7 @@ void CalcContext::channelledSpell() {
             extraDamage += trips * ratio * hits;
             extraHits += trips * blades;
             extraAilmentHits += trips * hits;
+            r.atMaxPartHitsPerSecond += trips * blades;
             r.breakdown.add("Channelling", std::format("{}: {:.3f} per s at max, {:.3g}x the {} hit, {:.2f} hits each",
                                                        p.name, trips, ratio, s.spellParts[0].name, hits));
         }

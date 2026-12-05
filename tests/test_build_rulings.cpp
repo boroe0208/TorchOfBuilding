@@ -202,6 +202,11 @@ TEST_CASE("Gear-triggered curses, Grudge's Paralysis, Mystic Spread and the Sage
     const char* grudge = "When the supported skill deals damage to a Cursed target, there is a +40% chance to Paralyze it";
     CHECK(skillWith("Test Bolt", {grudge}).hitDps == Approx(bolt));
     CHECK(skillWith("Test Bolt", {timid, grudge}).hitDps == Approx(bolt * 1.39 * 1.15));
+    // It lasts 4 s past the curse (owner, 2026-12-05): the pass without the curse keeps it for that share of the gap
+    // (SkillDps.cpp curseUptime sets "paralysis after curse").
+    CHECK(skillWith("Test Bolt", {grudge}, {{"paralysis after curse", 1.0}}).hitDps == Approx(bolt * 1.15));
+    CHECK(skillWith("Test Bolt", {grudge}, {{"paralysis after curse", 0.5}}).hitDps == Approx(bolt * 1.075));
+    CHECK(skillWith("Test Bolt", {}, {{"paralysis after curse", 1.0}}).hitDps == Approx(bolt));
     // Mystic Spread: +14% additional Spell Damage per stack, multiplying (owner, 2026-10-31: its tooltip says so), 1 + the
     // follower's Max Spell Burst held (owner: +3 keeps the 4-stack max; the app writes it as "follower max spell burst"),
     // the Config sets them.

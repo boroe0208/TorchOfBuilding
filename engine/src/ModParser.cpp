@@ -119,6 +119,10 @@ bool applyQualifiers(const std::string& words, Mod& mod, std::string& error) {
         std::string singular = (w.size() > 1 && w.back() == 's') ? w.substr(0, w.size() - 1) : w;
         if (auto tag = skillTagFromString(w)) {
             mod.requiredTags |= bit(*tag);
+            // "Area Damage" is the Area Skill's own damage (hits, Persistent Damage), not its ailments: those take only
+            // "Ailment Damage dealt by Area Skills" (owner, 2026-12-05: Precise: Domain Expansion's two lines, only the
+            // ailment one reaches Trauma). Ailments.cpp sets "ailment damage" while it works them out.
+            if (*tag == SkillTag::Area && !skillQualified && mod.stat == "Damage") mod.conditions.push_back({"ailment damage", true});
             continue;
         }
         if (auto tag = skillTagFromString(singular)) {
@@ -252,6 +256,10 @@ const std::unordered_map<std::string, std::string>& flagLines() {
         {"critical strikes are guaranteed to inflict numbed", "InflictNumbedOnCrit"},
         // Burning Shot: Through Fire.
         {"no longer causes explosions on hit", "NoExplosion"},
+        // Scorching Beam: Immolate (owner's test, 2026-12-05): the beam keeps its stacks at max and still explodes every 3
+        // rounds; Self-Destruct only costs you Life and Energy Shield (Channelling.cpp). The whole
+        // line is rewritten to this in ModParserPreprocess.cpp.
+        {"channeled stacks held at max", "ChannelHeldAtMax"},
         // Elemental Fusion ("The supported skill cannot inflict ..."): other sources still apply them (owner).
         {"cannot inflict ignite, frostbite or numbed", "CannotInflictElementalAilments"},
         // A Spirit Magus' projectiles (Target Projection): the enemy takes more Projectile Damage.

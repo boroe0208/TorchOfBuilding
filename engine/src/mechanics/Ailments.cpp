@@ -3,6 +3,9 @@
 
 #include "CalcContext.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <numeric>
 
 namespace tob::calc {
@@ -108,6 +111,10 @@ void CalcContext::ignite() {
     // "for every +1% Ignite Chance above 100%": all of that ailment's chance past 100% (owner, 2026-11-01).
     for (const char* ailment : {"ignite", "wilt", "trauma"})
         cfg.vars[std::string(ailment) + " chance above 100"] = std::max(0.0, groupSum("AilmentChance", ailment) - 100.0);
+    // Instant Smash: "for every +2% Critical Strike Damage" counts the main skill's Critical Strike Damage bonuses (the
+    // Sheet's row past its 150% base; issue #11, it read 0). Every bonus counts, Spell-only ones too (owner, 2026-12-05).
+    // ASSUMED: "additional" crit damage lines are left out.
+    cfg.vars.try_emplace("critical strike damage", base("CritDamage"));
     r.igniteChance = std::clamp(groupSum("AilmentChance", "ignite") / 100.0, 0.0, 1.0);
 }
 
@@ -181,6 +188,128 @@ std::vector<std::pair<double, double>> numbedShares(const BuildState::NumbedCycl
 }
 
 namespace {
+// Reaps a second of a "Reaps ... when inflicting X" line for an ailment that holds one instance (Trauma). A new
+// instance replaces the current one only when it rolls higher, or once it has run out, so after each fresh one a few
+// higher rolls follow quickly and then none until it runs out (owner's clips 2026-12-05: Trauma's timer resets in
+// bursts, 14 resets in 30 s with a 4.96 s Trauma, as this gives). Every replacement is an inflict; the line's Recovery
+// Time swallows those too close together. Only the rolls' order matters, so it is the same for any roll range. A
+// fixed-seed run of 3000 Traumas: the same answer every time. Damage stays the average roll (the owner's runs).
+double singleInstanceReapRate(double inflictsPerSecond, double duration, double recovery) {
+    if (inflictsPerSecond <= 0.0 || duration <= 0.0) return 0.0;
+    std::uint64_t state = 0x9E3779B97F4A7C15ull;
+    auto uniform = [&] {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return static_cast<double>(state >> 11) * 0x1.0p-53;
+    };
+    double t = 0.0, expiry = -1.0, best = 0.0, ready = 0.0;
+    int traumas = 0, reaps = 0;
+    while (traumas < 3000) {
+        t += -std::log(1.0 - uniform()) / inflictsPerSecond;
+        const double roll = uniform();
+        const bool fresh = t >= expiry;
+        if (!fresh && roll <= best) continue;
+        traumas += fresh ? 1 : 0;
+        best = roll;
+        expiry = t + duration;
+        if (t >= ready) {
+            ++reaps;
+            ready = t + recovery;
+        }
+    }
+    return reaps / t;
+}
+
+// A fixed-seed xorshift for the Blur simulation below.
+struct Xorshift {
+    std::uint64_t state;
+    double operator()() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return static_cast<double>(state >> 11) * 0x1.0p-53;
+    }
+};
+
+// One reap source's timing over `horizon` s: a single-instance ailment's bursts (as singleInstanceReapRate) when
+// `inflicts` > 0, else evenly every 1 / rate s from a random start.
+struct ReapStream {
+    double rate = 0.0, inflicts = 0.0, duration = 0.0, recovery = 0.0;
+};
+void reapTimes(const ReapStream& s, double horizon, Xorshift& rng, std::vector<double>& out) {
+    if (s.inflicts > 0.0) {
+        double t = 0.0, expiry = -1.0, best = 0.0, ready = 0.0;
+        while (t < horizon) {
+            t += -std::log(1.0 - rng()) / s.inflicts;
+            const double roll = rng();
+            const bool fresh = t >= expiry;
+            if (!fresh && roll <= best) continue;
+            best = roll;
+            expiry = t + s.duration;
+            if (t >= ready && t < horizon) {
+                out.push_back(t);
+                ready = t + s.recovery;
+            }
+        }
+    } else if (s.rate > 0.0) {
+        for (double t = rng() / s.rate; t < horizon; t += 1.0 / s.rate) out.push_back(t);
+    }
+}
+
+// Blur gained on Reaping, run over the reaps' own timing (owner, 2026-12-05: reaps land with the Blur Rating of that
+// moment). Each reap gains Blur at the chance, back to 100 if Blur is down or through Valerie's refresh
+// (`refresh` > 0) once that interval has passed since the last, then deals its damage with it. ASSUMED (owner unsure,
+// 2026-12-05): Blur before the damage; with the damage first the Fire Swordsman-only run read 0.78B, with Blur first
+// 0.92B, against the owner's 0.94-1.15B. Blur loses `decay` a second and ends at 0;
+// "Blur N s after losing Blur" (`regainAfter` >= 0) brings it back. A fixed seed: the same answer every time.
+struct BlurOnReaps {
+    double average = 0.0, atReaps = 0.0, cycle = 0.0;
+};
+BlurOnReaps blurOnReaps(const std::vector<ReapStream>& streams, double chance, double refresh, double decay, double regainAfter) {
+    constexpr double kHorizon = 3000.0;
+    Xorshift rng{0x2545F4914F6CDD1Dull};
+    std::vector<double> reaps;
+    for (const ReapStream& s : streams) reapTimes(s, kHorizon, rng, reaps);
+    std::ranges::sort(reaps);
+    BlurOnReaps out;
+    if (reaps.empty() || decay <= 0.0) return out;
+    const double lasts = kMaxBlurRating / decay;
+    bool up = false;
+    double since = 0.0, area = 0.0, atReaps = 0.0;   // since: the last gain or refresh
+    int gains = 0;
+    auto segment = [&](double from, double to) {   // the Rating's area from a gain at `from` until `to`
+        const double t = std::min(to - from, lasts);
+        area += kMaxBlurRating * t - decay * t * t / 2.0;
+    };
+    auto gain = [&](double t) {
+        if (up) segment(since, t);
+        up = true;
+        since = t;
+        ++gains;
+    };
+    for (const double t : reaps) {
+        // Blur running out before this reap, and "Blur N s after losing Blur" bringing it back, maybe more than once.
+        while (up && t >= since + lasts) {
+            segment(since, since + lasts);
+            up = false;
+            if (regainAfter >= 0.0 && t >= since + lasts + regainAfter) {
+                const double back = since + lasts + regainAfter;
+                up = true;
+                since = back;
+                ++gains;
+            }
+        }
+        if (rng() < chance && (!up || (refresh > 0.0 && t - since >= refresh))) gain(t);
+        atReaps += up ? kMaxBlurRating - decay * (t - since) : 0.0;
+    }
+    if (up) segment(since, kHorizon);
+    out.average = area / kHorizon;
+    out.atReaps = atReaps / static_cast<double>(reaps.size());
+    out.cycle = gains > 0 ? kHorizon / gains : 0.0;
+    return out;
+}
+
 double averageNumbed(const BuildState::NumbedCycle& c) {
     double sum = 0.0;
     for (const auto& [stacks, share] : calc::numbedShares(c)) sum += stacks * share;
@@ -579,6 +708,14 @@ void CalcContext::maxAffliction() {
         // Pain Amplification (owner, 2026-12-04): "+30% additional Damage Over Time against enemies with Max Affliction".
         if (m.stat == "MaxAfflictionDotDamage" && atMax > 0.0 && db.applies(m, own))
             extra.push_back(builtin("DotDamage", ModType::Additional, m.value * atMax, m.source));
+        // Psychic (owner, 2026-12-05): "-8% All Resistance when the enemy has max Affliction" lowers the dummy's
+        // Elemental and Erosion Resistance, as Scorch does.
+        if (m.stat == "MaxAfflictionResistanceCut" && atMax > 0.0 && db.applies(m, own)) {
+            Mod cut = builtin("Penetration", ModType::Base, m.value * atMax, m.source);
+            cut.damageTypes = kElementalMask | bit(DamageType::Erosion);
+            cut.group = kEnemyDebuffGroup;
+            extra.push_back(cut);
+        }
     }
     for (Mod& m : extra) db.add(std::move(m));
 }
@@ -655,6 +792,7 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         skillLevelDamage(s) * (1.0 + mainStatPerPoint * mainStatSum / 100.0);
 
     std::map<std::string, double> inflictRate;   // ailment -> applications a second, for "Reaps ... when inflicting X"
+    std::map<std::string, double> singleInstance;   // one-instance ailment -> its duration
     for (const AilmentDef& a : kAilments) {
         if ((noElementalAilments || flagSet("CannotInflictIgnite")) && std::string_view(a.name) == "ignite") continue;
         if (flagSet("CannotInflictWilt") && std::string_view(a.name) == "wilt") continue;
@@ -677,6 +815,9 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         const double perApplication = 1.0 + groupSum("AilmentExtraStacks", a.name);
         const double applied = hitsPerSec * chance * perApplication * a.duration * durationInc;
         inflictRate[a.name] = hitsPerSec * chance;
+        // One instance at a time (Trauma): only a higher roll or a fresh one after it runs out is inflicted
+        // (singleInstanceReapRate).
+        if (maxStacks <= 1.0) singleInstance[a.name] = a.duration * durationInc;
         double stacks = std::min(maxStacks, applied);
         // "+150% additional Wilt Duration if enemies' Wilt stacks are less than 30" (owner, 2026-11-03: a longer Wilt
         // holds more stacks): the longer duration builds the stacks up to that count and no further.
@@ -698,14 +839,18 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
 
         EvalContext dotCtx = ctx;
         dotCtx.damageTypes = bit(a.type);
-        // Spell damage mods (increased and additional) do not apply to ailments (confirmed by testing).
+        // Spell damage mods (increased and additional) do not apply to ailments (confirmed by testing). The skill's other
+        // tags stay: Sing with the Tide's "-20% additional Channeled Skill Damage" reaches them (owner, 2026-12-05).
         dotCtx.skillTags &= ~bit(SkillTag::Spell);
         // Hit-only mods ("HitDamage") are left out; generic, type, DoT, ailment and per-ailment mods apply.
         // Warlock: "For every +2% Ignite, Wilt, and Trauma Chance, +1% Ignite, Wilt, and Trauma Damage respectively"
         // (owner, 2026-12-04): all the chance, past 100% too, in fractional steps. Value = damage % per chance %.
+        // "Area Damage" lines (not "Ailment Damage dealt by Area Skills") miss ailments (owner, 2026-12-05; ModParser.cpp).
+        cfg.flags["ailment damage"] = true;
         const double ailmentIncreased = db.sum(ModType::Increased, {"Damage", "DotDamage", "AilmentDamage", a.damageStat}, dotCtx) +
                                         base("AilmentDamagePerChance") * groupSum("AilmentChance", a.name);
         const double more = db.more({"Damage", "DotDamage", "AilmentDamage", a.damageStat}, dotCtx);
+        cfg.flags.erase("ailment damage");
         double v = ailmentBaseAvg * stacks * skillFactor * (1.0 + ailmentIncreased / 100.0) * more * db.more({"DamageTaken", "DotDamageTaken"}, dotCtx) *
                    afflictionFactor * (std::string_view(a.name) == "wilt" ? shotgunShare : 1.0) * ailmentRollFactor(a.name, r.critChance);
         if (a.type != DamageType::Physical)
@@ -783,34 +928,44 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         }
         return inc * more;
     };
+    // Recovery Times are not snapped to frames (owner, 2026-12-05: ruled out; the Selena 2 Test base run, 11.2 frames,
+    // matched within 1% unsnapped, where 12 frames would read ~5% low).
     // "Reaping Recovery Speed is fixed at 375% of the default value" replaces every Recovery Speed bonus.
     const double recoveryScale = base("ReapingRecoveryFixed") > 0.0
                                      ? base("ReapingRecoveryFixed") / 100.0
                                      : (1.0 + db.sum(ModType::Increased, {"ReapingRecoverySpeed"}, ctx) / 100.0) *
                                            db.more({"ReapingRecoverySpeed"}, ctx);
+    // Each source's reaps a second, then what it deals: the rates come first, since "for each recent Reaping" and "for
+    // each Reap dealt" lengthen every reap by how many there were.
+    std::vector<std::pair<const Mod*, double>> sources;   // source, reaps a second
+    std::vector<ReapStream> streams;                       // their timing, for Blur gained on Reaping
     for (const Mod& m : db.mods()) {
         if (m.stat != "ReapSource" || !db.applies(m, ctx)) continue;
         const std::string trigger = m.group.substr(0, m.group.find('|'));
         std::string rec = m.group.substr(m.group.find('|') + 1);
-        // "Only Reaps Trauma Damage" (Cutthroat): a third field names the one ailment reaped.
-        std::string only;
-        if (const auto bar = rec.find('|'); bar != std::string::npos) {
-            only = rec.substr(bar + 1);
-            rec.resize(bar);
-        }
-        // The DoT reaped, each part lengthened by its own Reaping Duration (the skill's own DoT by the generic one).
-        double reaped = 0.0;
-        for (const AilmentDps& a : r.ailments)
-            if (only.empty() || a.name == only) reaped += a.dps * durationScale(a.name);
+        rec.resize(std::min(rec.size(), rec.find('|')));
         // How often the trigger happens on its own (per target).
         double triggerRate = 0.0;
+        // A source without a stated recovery time reaps every time it triggers (owner).
+        const double cooldownRate = rec.empty() ? std::numeric_limits<double>::infinity()
+                                                : recoveryScale / std::stod(rec);
+        double burstRate = -1.0;   // set when a one-instance ailment triggers it: already within the Recovery Time
+        ReapStream burst;
         if (trigger == "hit") triggerRate = hitsPerSec;
         // "when inflicting Ignite": each hit that inflicts it; "an Ailment": any damaging one (ASSUMED: Frostbite,
         // Numbed and the like are left out, and the most frequent one stands for all).
         else if (trigger.starts_with("inflict:")) {
             const std::string what = trigger.substr(8);
-            for (const auto& [name, rate] : inflictRate)
-                if (what == "any" || what == name) triggerRate = std::max(triggerRate, rate);
+            for (const auto& [name, rate] : inflictRate) {
+                if (what != "any" && what != name) continue;
+                if (const auto one = singleInstance.find(name); one != singleInstance.end()) {
+                    const double reaps = singleInstanceReapRate(rate, one->second, 1.0 / cooldownRate);
+                    if (reaps > burstRate) burst = {reaps, rate, one->second, 1.0 / cooldownRate};
+                    burstRate = std::max(burstRate, reaps);
+                } else {
+                    triggerRate = std::max(triggerRate, rate);
+                }
+            }
         }
         else if (trigger == "dot") triggerRate = std::numeric_limits<double>::infinity();   // DoT ticks continuously
         else if (trigger == "affliction")
@@ -822,17 +977,62 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         else if (trigger == "channel")
             triggerRate = cfg.var("beam reaps per second")
                               .value_or(spendsChannel ? r.castsPerSecond / channelRounds : 0.0);
-        // A source without a stated recovery time reaps every time it triggers (owner).
-        const double cooldownRate = rec.empty() ? std::numeric_limits<double>::infinity()
-                                                : recoveryScale / std::stod(rec);
-        const double rate = std::min(triggerRate, cooldownRate);
+        const double rate = std::max(std::min(triggerRate, cooldownRate), burstRate);
         if (!std::isfinite(rate) || rate <= 0.0) continue;
+        sources.emplace_back(&m, rate);
+        streams.push_back(rate == burstRate ? burst : ReapStream{rate});
+    }
+    // Reaps of the last 4 s, from every source (issue #11: Fire Swordsman's "+4% Reaping Duration for each recent
+    // Reaping" and "+7% Reaping Duration for each Reap dealt" read none before). ASSUMED: "each Reap dealt" counts the
+    // same 4 s; the lines' caps (4 stacks) are reached at any rate past one reap a second either way.
+    double reapsPerSecond = 0.0;
+    for (const auto& src : sources) reapsPerSecond += src.second;
+    r.reapsPerSecond = reapsPerSecond;
+    if (cfg.flag("blur from reaps")) {   // set by blur() (Buffs.cpp); SkillDps.cpp runs the passes that use it
+        const BlurOnReaps b = blurOnReaps(streams, cfg.varOr("blur gain chance", 0.0), cfg.varOr("blur refresh interval", 0.0),
+                                          cfg.varOr("blur decay", kBlurDecayPerSecond), cfg.varOr("blur regain after", -1.0));
+        r.blurReapAverage = b.average;
+        r.blurAtReaps = b.atReaps;
+        r.blurReapCycle = b.cycle;
+    }
+    cfg.vars.try_emplace("recent reaping", reapsPerSecond * kRecentlySeconds);
+    cfg.vars.try_emplace("reap dealt", reapsPerSecond * kRecentlySeconds);
+    for (const auto& [mp, rate] : sources) {
+        const Mod& m = *mp;
+        const std::string trigger = m.group.substr(0, m.group.find('|'));
+        // "Only Reaps Trauma Damage" (Cutthroat): a third field names the one ailment reaped.
+        std::string only;
+        if (const auto rest = m.group.substr(m.group.find('|') + 1); rest.find('|') != std::string::npos)
+            only = rest.substr(rest.find('|') + 1);
+        // The DoT reaped, each part lengthened by its own Reaping Duration (the skill's own DoT by the generic one).
+        double reaped = 0.0;
+        for (const AilmentDps& a : r.ailments)
+            if (only.empty() || a.name == only)   // "reaped dot <name>": its DPS at the Blur reaps land with (SkillDps.cpp)
+                reaped += cfg.varOr("reaped dot " + a.name, a.dps) * durationScale(a.name);
         const double v = m.value * reaped * rate;
         r.reapingDps += v;
         r.dps += v;
         r.breakdown.add("Reaping", std::format("{}: {:.2f} s of {:.4g} DoT/s (after Reaping Duration), {:.3f} reaps/s "
                                                "-> {:.4g} DPS",
                                                m.source.empty() ? trigger : m.source, m.value, reaped, rate, v));
+    }
+    followerReaps(dotDps);
+}
+
+// A follower's Reaping Agony (owner, 2026-12-05, issue #11): "Reaps 0.1s of Damage Over Time when dealing Damage Over Time.
+// The effect has a 1s Recovery Time against the same target", one per follower skill, each on its own Recovery Time. Its
+// skills keep dealing Damage Over Time, so each reaps once a Recovery Time. ASSUMED: it reaps the DoT on the dummy (the
+// player's ailments), and the player's Reaping Duration and Recovery Speed (the follower's are its own) do not reach it.
+void CalcContext::followerReaps(double dotDps) {
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "FollowerReapSource" || !db.applies(m, ctx)) continue;
+        const double recovery = m.group.empty() ? 0.0 : std::stod(m.group);
+        if (recovery <= 0.0) continue;
+        const double v = m.value * dotDps / recovery;
+        r.reapingDps += v;
+        r.dps += v;
+        r.breakdown.add("Reaping", std::format("{} (follower): {:.2f} s of {:.4g} DoT/s, {:.3f} reaps/s -> {:.4g} DPS",
+                                               m.source, m.value, dotDps, 1.0 / recovery, v));
     }
 }
 

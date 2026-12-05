@@ -20,7 +20,10 @@ TEST_CASE("A curse cast by Preparation is up for its duration out of each renewa
     nlohmann::json noCurse = youga3();
     for (auto& s : noCurse["skills"]["active"])
         if (s.is_object() && s.value("name", "") == "Biting Cold") s = nullptr;
-    const double up = calculateMainSkillDps(always).dps, down = calculateMainSkillDps(loadBuild(gameData(), noCurse)).dps;
+    // Warlock's Paralysis on the Cursed dummy lasts 4 s past the curse, longer than its 1.6 s gap (owner, 2026-12-05).
+    BuildState offState = loadBuild(gameData(), noCurse);
+    offState.config.vars["paralysis after curse"] = 1.0;
+    const double up = calculateMainSkillDps(always).dps, down = calculateMainSkillDps(offState).dps;
     REQUIRE(down < up);
     CHECK(blended == Approx(0.8 * up + 0.2 * down).epsilon(0.002));
 }
@@ -764,6 +767,36 @@ TEST_CASE("Precise: Safety in Numbers counts your minions and your follower as a
     CHECK(loadBuild(attackData(), build).config.var("allies affected").value_or(-1) == Approx(2));
     build["config"]["vars"] = {{"allies affected", 5.0}};
     CHECK(loadBuild(attackData(), build).config.var("allies affected").value_or(-1) == Approx(5));
+}
+
+TEST_CASE("A follower's Pain Amplification multiplies the DoT the dummy takes (owner, 2026-12-05, issue #11)") {
+    nlohmann::json build = attackBuild(false, false);
+    build["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"},
+                              {"lines", {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"}}});
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(attackData(), build));
+    build["follower"] = {{"name", "Test Follower"},
+                         {"player_lines", {"Clears 10 Affliction when this skill deals damage. Interval: 2s. +12% additional "
+                                           "Damage Over Time taken by the target for 8s"}}};
+    const SkillDpsResult amplified = calculateMainSkillDps(loadBuild(attackData(), build));
+    REQUIRE(ailmentDps(plain, "trauma") > 0.0);
+    CHECK(ailmentDps(amplified, "trauma") == Approx(ailmentDps(plain, "trauma") * 1.12));
+    CHECK(amplified.hitDps == Approx(plain.hitDps));
+}
+
+TEST_CASE("A follower's Reaping Agony reaps the dummy's DoT on its own Recovery Time (owner, 2026-12-05, issue #11)") {
+    nlohmann::json build = attackBuild(false, false);
+    build["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"},
+                              {"lines", {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma", "+100% Reaping Duration",
+                                         "+100% Reaping Recovery Speed"}}});
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(attackData(), build));
+    const double trauma = ailmentDps(plain, "trauma");
+    REQUIRE(trauma > 0.0);
+    REQUIRE(plain.reapingDps == 0.0);
+    const char* agony = "Follower reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time "
+                        "against the same target";
+    // One per follower skill, each once a second; the player's Reaping Duration and Recovery Speed do not reach them.
+    build["follower"] = {{"name", "Test Follower"}, {"player_lines", {agony, agony, agony}}};
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).reapingDps == Approx(3 * 0.1 * trauma));
 }
 
 TEST_CASE("Nearby (6 m) and Proximity (4 m) are assumed unless the Config says the player stands further away") {

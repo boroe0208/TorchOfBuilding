@@ -398,6 +398,7 @@ struct CalcContext {
     double maxChannel{};
     bool spendsChannel{};
     double channelRounds{};
+    double atMaxPartRounds{};   // rounds per at-max part (Fire Explosion, Icy Blade); 0 for none
     double barrageWaves = 0.0;
     double firstHits{};
     double extraDamage = 0.0;   // other parts, in first-part hits per second
@@ -498,6 +499,8 @@ struct CalcContext {
     void warcry();
     void fervor();
     void blur();
+    void blurDefences();
+    void followerReaps(double dotDps);
     void playerBuffs();
     void hasten();
     void ferocity();
