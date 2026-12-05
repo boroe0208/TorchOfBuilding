@@ -619,7 +619,9 @@ TEST_CASE("Legendary rulings of 2026-11-05: cast shares") {
     CHECK(run("Test Channel", {obliterate}).hitDps == Approx(run("Test Channel", {}).hitDps));   // not Channeled
     CHECK(run("Test Terra", {obliterate}).hitDps == Approx(run("Test Terra", {}).hitDps));       // not Terra
 
-    // Only enhanced casts inflict Deterioration, and each stack ticks: 3 ticks in 1 s, 5 with Duration, the increments adding.
+    // Only enhanced casts inflict Deterioration, and each stack ticks: 3 ticks in 1 s, 5 with Duration, the increments adding;
+    // it keeps ticking until it expires, the increment growing 5 times and then holding (owner, 2026-12-05): 4 s is 12
+    // ticks, x1, 1.3, 1.6, 1.9, 2.2, then 2.5 seven times.
     const char* chance = "+50% Deterioration Chance";
     const char* needs = "Skills not enhanced by Obliterate cannot inflict Deterioration";
     const char* ticks = "Deterioration no longer deals True Damage when it expires. Instead, it deals True Damage once every 0.33s while "
@@ -630,7 +632,7 @@ TEST_CASE("Legendary rulings of 2026-11-05: cast shares") {
     CHECK(run("Test Rot", {chance, needs, obliterate}).deteriorationDps == Approx(rot.hitDps * rotShare * 0.5 * 0.6));
     CHECK(run("Test Rot", {chance, ticks}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * 3.9));
     CHECK(run("Test Rot", {chance, ticks, "+70% Deterioration Duration"}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * 8.0));
-    CHECK(run("Test Rot", {chance, ticks, "+300% Deterioration Duration"}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * 8.0));
+    CHECK(run("Test Rot", {chance, ticks, "+300% Deterioration Duration"}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * (8.0 + 7 * 2.5)));
     // A Spell converted to Erosion by Obliterate inflicts it too.
     CHECK(run("Test Bolt", {chance, needs, obliterate}).deteriorationDps > 0.0);
 
