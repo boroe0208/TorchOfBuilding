@@ -20,7 +20,10 @@ TEST_CASE("A curse cast by Preparation is up for its duration out of each renewa
     nlohmann::json noCurse = youga3();
     for (auto& s : noCurse["skills"]["active"])
         if (s.is_object() && s.value("name", "") == "Biting Cold") s = nullptr;
-    const double up = calculateMainSkillDps(always).dps, down = calculateMainSkillDps(loadBuild(gameData(), noCurse)).dps;
+    // Warlock's Paralysis on the Cursed dummy lasts 4 s past the curse, longer than its 1.6 s gap (owner, 2026-12-05).
+    BuildState offState = loadBuild(gameData(), noCurse);
+    offState.config.vars["paralysis after curse"] = 1.0;
+    const double up = calculateMainSkillDps(always).dps, down = calculateMainSkillDps(offState).dps;
     REQUIRE(down < up);
     CHECK(blended == Approx(0.8 * up + 0.2 * down).epsilon(0.002));
 }

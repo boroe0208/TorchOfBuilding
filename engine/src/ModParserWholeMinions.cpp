@@ -577,13 +577,14 @@ TOB_NOINLINE void addMagusAndFocusRules(std::vector<Rule>& r) {
                          return true;
                      }});
     // Blur sources (owner, 2026-11-03): a Terra Skill's cast with a Terra skill in the build; Reaping when the build
-    // reaps; moving with the Config's "moved recently".
+    // reaps, its chance kept (Buffs.cpp gains Blur at reaps a second x the chance, owner 2026-12-05).
     r.push_back(Rule{re(R"(^\+?[\d.]+% chance to gain blur when casting a terra skill$)"),
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("BlurSource", out, "has terra skill"); }});
-    r.push_back(Rule{re(R"(^\+?[\d.]+% chance to gain blur when reaping$)"),
-                     [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("BlurSourceReaping", out); }});
-    r.push_back(Rule{re(R"(^gains [\d.]+ points? of blur rating for every [\d.]+ ?m of movement$)"),
-                     [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("BlurSource", out, "moved recently"); }});
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% chance to gain blur when reaping$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("BlurSourceReaping", ModType::Flag, std::min(1.0, std::stod(m[1].str()) / 100.0)));
+                         return true;
+                     }});
     // "When Focus Skills are equipped in the Passive Skill Slot: -70% additional Focus Skill Damage, +70% Focus Buff
     // Effect" (and the Active Skill Slot form): while a Focus skill sits in that kind of slot (Build.cpp).
     r.push_back(Rule{re(R"(^when focus skills are equipped in the (passive|active) skill slot: ([+-]?[\d.]+)% additional focus skill damage, ([+-]?[\d.]+)% focus buff effect$)"),

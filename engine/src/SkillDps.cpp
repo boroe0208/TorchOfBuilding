@@ -747,6 +747,9 @@ TOB_NOINLINE std::optional<SkillDpsResult> curseUptime(const BuildState& build) 
         if (uptime < 1.0) {
             BuildState off = withoutCurses(on, {t.name});
             if (off.curses.empty()) off.config.flags["cursed"] = false;
+            // Paralysis from hits on the Cursed target lasts 4 s past the curse (owner, 2026-12-05; tlidb's base 4 s).
+            if (const double gap = renewed - lasts; std::isfinite(renewed) && gap > 0.0)
+                off.config.vars.try_emplace("paralysis after curse", std::min(1.0, 4.0 / gap));
             blendResults(r, calculateMainOnly(off), 1.0 - uptime);
         }
         r.breakdown.add("Buffs", std::format("{}: lasts {:.2f} s, renewed every {:.2f} s ({}), up {:.0f}% of the time", t.name, lasts,
@@ -843,7 +846,8 @@ SkillDpsResult calculateFiring(const BuildState& build) {
                      m.stat == "BanquetLoss" || m.stat == "MysticMercurySource" ||   // Rosa's Mercury cycle counts attacks
                      (m.per && m.per->var == "hits recently") || m.stat == "LifeConsumedPerCast" || m.stat == "ManaCostToLife" ||
                      (m.per && m.per->var == "mana consumed recently") ||
-                     m.stat == "StabInTheBack" ||   // its share of casts with Blur needs casts per second
+                     m.stat == "StabInTheBack" ||
+                     m.stat == "BlurSourceReaping" ||   // Blur gained at the first pass's reaps a second   // its share of casts with Blur needs casts per second
                      m.stat == "AuraBuffGain" ||   // Cruelty's stacks come from uses a second
                      (m.per && m.per->var == "double damage hits recently") ||
                      (m.per && m.per->var == "critical strike dealt recently") ||
@@ -875,7 +879,8 @@ SkillDpsResult calculateFiring(const BuildState& build) {
             const std::string flag = a == "Ignite" ? "ignited" : a == "Numbed" ? "numbed" : a == "Frostbite" ? "frostbitten" : "";
             if (!flag.empty()) again.config.flags["first pass " + flag] = true;
         }
-        again.config.vars.try_emplace("shadow hits per second", prev.shadowHitsPerSecond);   // Thunder Spike: Numb
+        again.config.vars.try_emplace("shadow hits per second", prev.shadowHitsPerSecond);
+        again.config.vars.try_emplace("reaps per second", prev.reapsPerSecond);   // Blur gained on Reaping   // Thunder Spike: Numb
         // Double Damage hits of the last 4 s, and Deterioration stacks inflicted over "Lasts for N s" (owner, 2026-11-03).
         again.config.vars.try_emplace("double damage hits recently", hits * prev.doubleDamageChance * constants::kRecentlySeconds);
         // Critical Strikes of the last 4 s (issue #11: Aeterna Martyr's "for each Critical Strike dealt recently" read none),
@@ -896,6 +901,27 @@ SkillDpsResult calculateFiring(const BuildState& build) {
          ++pass) {
         first = second;
         second = calculateOnce(primed(first));
+    }
+    // Blur gained on Reaping (owner, 2026-12-05): reaps land with the Blur Rating of that moment, high since a reap gave it,
+    // while the DoT runs at Blur's time average; both from the reaps' own timing (Ailments.cpp blurOnReaps). One pass
+    // with the Rating at reaps finds the DoT they reap, one with the time average the rest.
+    if (second.blurReapCycle > 0.0) {
+        const double average = second.blurReapAverage, atReaps = second.blurAtReaps, cycle = second.blurReapCycle;
+        auto pinned = [&](double rating) {
+            BuildState b = primed(second);
+            b.config.vars["blur rating"] = rating;
+            b.config.vars["blur cycle"] = cycle;
+            return b;
+        };
+        const SkillDpsResult reaped = calculateOnce(pinned(atReaps));
+        BuildState b = pinned(average);
+        for (const AilmentDps& a : reaped.ailments) b.config.vars.try_emplace("reaped dot " + a.name, a.dps);
+        second = calculateOnce(b);
+        second.blurReapAverage = average;
+        second.blurAtReaps = atReaps;
+        second.blurReapCycle = cycle;
+        second.breakdown.add("Buffs", std::format("Blur gained on Reaping: {:.0f} Rating on average, {:.0f} when reaps land, "
+                                                  "back every {:.1f} s", average, atReaps, cycle));
     }
     const double hits = first.castsPerSecond * first.hitsPerCast;
     for (double secs : critBuffs)

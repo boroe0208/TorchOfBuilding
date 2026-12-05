@@ -94,6 +94,18 @@ void CalcContext::crowdControl() {
         m.effectStat = "ParalysisEffect";
         db.add(m);
         debuffRow("Paralysis");
+    } else if (const double share = cfg.varOr("paralysis after curse", 0.0);
+               share > 0.0 && std::ranges::any_of(db.mods(), [](const Mod& x) {
+                   return x.stat == "InflictParalysis" && x.value > 0.0 &&
+                          std::ranges::any_of(x.conditions, [](const Condition& c) { return c.flag == "cursed" && !c.negate; });
+               })) {
+        // Paralysis on Cursed targets (Grudge) outlasts the curse by its 4 s (owner, 2026-12-05; tlidb: base 4 s): the
+        // pass without the curse keeps it for that share of the gap (SkillDps.cpp curseUptime).
+        if (share >= 1.0 && !cfg.flags.contains("paralyzed")) cfg.flags["paralyzed"] = true;
+        Mod m = builtin("DamageTaken", ModType::Additional, 15.0 * share, "Paralysis");
+        m.effectStat = "ParalysisEffect";
+        db.add(m);
+        debuffRow("Paralysis");
     }
     // Weaken (a Crowd Control Effect; it lowers the enemy's damage only): Fallen Starlight, Defense Form's minions.
     // Valerie's Night Stroll: "Weaken Nearby enemies when Blur is removed": Blur ends or is refreshed every cycle.

@@ -1905,7 +1905,8 @@ TEST_CASE("Owner's rulings of 2026-11-03: the lines they settle") {
     // 5. Blur sources.
     CHECK(stat("+75% chance to gain Blur when casting a Terra Skill").conditions.at(0).flag == "has terra skill");
     CHECK(stat("+50% chance to gain Blur when Reaping").stat == "BlurSourceReaping");
-    CHECK(stat("Gains 5 points of Blur Rating for every 5 m of movement").conditions.at(0).flag == "moved recently");
+    CHECK(stat("+50% chance to gain Blur when Reaping").value == Approx(0.5));   // the chance, for gains a second
+    inert("Gains 5 points of Blur Rating for every 5 m of movement");   // Rating, not Blur: no source (owner, 2026-12-05)
     CHECK(stat("Grants Blur 0.5s after losing Blur").stat == "BlurRegainAfterLoss");
     CHECK(stat("Weaken Nearby enemies when Blur is removed").stat == "WeakenOnBlurEnd");
     // 6. Fervor Rating: gains are a source; losing it while the skill is unused never happens.

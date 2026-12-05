@@ -13787,6 +13787,14 @@
     "Grants Blur 0.5s after losing Blur when equipped in the left Ring slot",
     "Grants 10 Blur Rating per second when equipped in the right Ring slot",
     "Blur gains an additional effect: +2.5% Damage Over Time for every 1 Blur Rating"
+   ],
+   "<Ring Slot Line>": [
+    "Grants Blur 1s after losing Blur when equipped in the left Ring slot",
+    "Grants 9 Blur Rating per second when equipped in the right Ring slot"
+   ],
+   "<Ring Slot Line> Corroded": [
+    "Grants Blur 0.5s after losing Blur when equipped in the left Ring slot",
+    "Grants 10 Blur Rating per second when equipped in the right Ring slot"
    ]
   },
   "implicit": [
@@ -13804,21 +13812,24 @@
     "corroded": "+30% Blur Effect"
    },
    {
-    "id": 5151314,
-    "text": "Grants Blur 1s after losing Blur when equipped in the left Ring slot",
-    "corroded": "Grants Blur 0.5s after losing Blur when equipped in the left Ring slot"
-   },
-   {
-    "id": 5151315,
-    "text": "Grants 9 Blur Rating per second when equipped in the right Ring slot",
-    "corroded": "Grants 10 Blur Rating per second when equipped in the right Ring slot"
-   },
-   {
     "id": 5151316,
     "text": "Blur gains an additional effect: +2% Damage Over Time for every 1 Blur Rating",
     "corroded": "Blur gains an additional effect: +2.5% Damage Over Time for every 1 Blur Rating"
    }
-  ]
+  ],
+  "random_at": {
+   "<Ring Slot Line>": 2
+  },
+  "pair_ids": {
+   "<Ring Slot Line>": [
+    [
+     5151314
+    ],
+    [
+     5151315
+    ]
+   ]
+  }
  },
  "Passing of Time": {
   "slug": "Passing_of_Time",

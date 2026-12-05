@@ -475,6 +475,8 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
         R"(when the supported skill(?:'s clones)? defeats? an enemy, .*|)"
         // The dummy never attacks or hits you (owner): evading, being hit, taking damage, losing Life to damage.
         R"([+-]?[\d.]+% chance to gain blur when evading|)"
+        // Blur Rating for movement: no Blur on the dummy, where the owner stands still (2026-12-05).
+        R"(gains [\d.]+ points? of blur rating for every [\d.]+ ?m of movement|)"
         R"([+-]?[\d.]+% chance to (?:be traumatized|wilt) when (?:you are )?hit by a cursed enemy|)"
         R"([+-]?[\d.]+% vigilance effect gained by the supported skill if damage was taken in the last [\d.]+ ?s|)"
         R"(gains \d+ stacks?(?:\(s\))? of buff for every [\d.]+% of max life lost to damage|)"

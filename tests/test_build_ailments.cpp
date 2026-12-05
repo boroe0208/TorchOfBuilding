@@ -81,6 +81,22 @@ TEST_CASE("Reaping deals seconds of final DoT, limited by each source's cooldown
     CHECK(r.reapingDps == Approx(0.5 * wilt * 0.5));
     CHECK(r.dps == Approx(r.hitDps + wilt + 0.5 * wilt * 0.5));
 
+    // Blur on Reaping (owner, 2026-12-05), run on the reaps' own timing: each reap gains Blur at the chance (back to 100
+    // if it is down, or through Valerie's refresh a second or more after the last), then deals its damage with it.
+    // Every 2 s with the refresh: 100 -> 80 between reaps, 90 on average, 100 when each lands. Every 3 s without it:
+    // gained at 0, ends at 10, back at 12, 500 / 12 on average; 100, 70, 40 and 10 when they land.
+    const char* onReap = "+100% chance to gain Blur when Reaping";
+    const char* reap2s = "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 2 s Recovery Time against the same target";
+    const char* reap3s = "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 3 s Recovery Time against the same target";
+    SkillDpsResult blurred = withLines({wiltLines[0], wiltLines[1], reap2s, onReap, "Refreshes Blur upon gaining Blur. Interval: 1s"});
+    CHECK(blurred.reapsPerSecond == Approx(0.5));
+    CHECK(blurred.blurRating == Approx(90.0).epsilon(0.002));
+    CHECK(blurred.blurAtReaps == Approx(100.0).epsilon(0.002));
+    CHECK(blurred.blurCycle == Approx(2.0).epsilon(0.002));
+    SkillDpsResult lapsing = withLines({wiltLines[0], wiltLines[1], reap3s, onReap});
+    CHECK(lapsing.blurRating == Approx(500.0 / 12.0).epsilon(0.002));
+    CHECK(lapsing.blurAtReaps == Approx(55.0).epsilon(0.002));
+
     // Reaping Duration lengthens the seconds reaped; Reaping Recovery Speed shortens the cooldown.
     SkillDpsResult scaled = withLines({wiltLines[0], wiltLines[1],
                                        "Reaps 0.5 s of Damage Over Time when dealing Damage Over Time. The effect has a 2 s Recovery Time against the same target",

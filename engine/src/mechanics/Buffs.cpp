@@ -69,6 +69,31 @@ void CalcContext::fervor() {
     if (!cfg.var("additional beams")) cfg.vars["additional beams"] = std::max(0.0, base("Beams"));
 }
 
+namespace {
+// Blur's average Rating with gains at random, `gains` a second: a gain `lockout` s or more after the last one puts it
+// back to 100 (Valerie's refresh; else only once Blur has run out after `lasts` s), "Blur N s after losing Blur" brings it
+// back `regainAfter` s after an end. `cycle` gets the average seconds between Blur coming back.
+double randomBlurAverage(double gains, double lockout, double lasts, double decay, double regainAfter, double& cycle) {
+    if (gains <= 0.0) return 0.0;
+    const double area = kMaxBlurRating * lasts - decay * lasts * lasts / 2.0;   // a Blur run to its end
+    double sumArea = 0.0, sumT = 0.0;
+    constexpr int kSteps = 4000;
+    for (int i = 0; i < kSteps; ++i) {   // the wait past the lockout, by its quantiles
+        const double t = lockout - std::log(1.0 - (i + 0.5) / kSteps) / gains;
+        if (t <= lasts) {
+            sumArea += kMaxBlurRating * t - decay * t * t / 2.0;
+            sumT += t;
+        } else {
+            sumArea += area;
+            sumT += std::min(t, lasts + regainAfter);
+        }
+    }
+    cycle = sumT / kSteps;
+    return sumArea / sumT;
+}
+
+} // namespace
+
 // Blur (tlidb manual): gaining it gives 100 Blur Rating, which drops 10 a second, and Blur ends at 0. Gaining Blur
 // again while it is active does nothing; only Valerie's Night Stroll's "Refreshes Blur upon gaining Blur" sets it
 // back to 100 (owner). The rating counts at its time average:
@@ -82,7 +107,8 @@ void CalcContext::fervor() {
 // is defensive; Blur Effect scales "Blur gains an additional effect" lines only (confirmed).
 void CalcContext::blur() {
     // "+50% chance to gain Blur when Reaping" is a source while the build reaps (owner, 2026-11-03).
-    const bool source = flagSet("BlurSource") || (flagSet("BlurSourceReaping") && hasReaping);
+    const bool steady = flagSet("BlurSource");
+    const bool source = steady || (flagSet("BlurSourceReaping") && hasReaping);
     double regainAfter = std::numeric_limits<double>::infinity();
     for (const Mod& m : db.mods())
         if (m.stat == "BlurRegainAfterLoss" && db.applies(m, ctx)) regainAfter = std::min(regainAfter, m.value);
@@ -106,6 +132,29 @@ void CalcContext::blur() {
         cycle = lasts + (source ? 0.0 : regainAfter);
         average = kMaxBlurRating / 2.0 * lasts / cycle;
     }
+    // Reaping alone gains Blur now and then (owner, 2026-12-05: Fire Swordsman's reaps alone let Blur drop): reaps a second
+    // (the first pass's) x the chance. A gain while Blur is up refreshes it to 100 through Valerie's Night Stroll once its
+    // interval has passed (owner); otherwise Blur runs out and the next gain, or "Blur N s after losing Blur", brings it
+    // back. This pass takes random gains; the reaps' own timing (Ailments.cpp blurOnReaps) replaces it in the passes
+    // after (Config vars "blur rating" and "blur cycle").
+    double chance = 0.0;
+    for (const Mod& m : db.mods())
+        if (m.stat == "BlurSourceReaping" && db.applies(m, ctx)) chance = std::max(chance, m.value);
+    bool random = false;
+    if (!steady && source && std::isfinite(lasts) && cfg.var("reaps per second")) {
+        random = true;
+        refreshed = std::isfinite(refresh) && refresh < lasts;
+        average = randomBlurAverage(cfg.varOr("reaps per second", 0.0) * chance, refreshed ? refresh : lasts, lasts, decay,
+                                    regainAfter, cycle);
+        if (!cfg.var("blur rating") && chance > 0.0) {
+            cfg.flags["blur from reaps"] = true;
+            cfg.vars["blur gain chance"] = chance;
+            cfg.vars["blur refresh interval"] = refreshed ? refresh : 0.0;
+            cfg.vars["blur regain after"] = std::isfinite(regainAfter) ? regainAfter : -1.0;
+            cfg.vars["blur decay"] = decay;
+        }
+        if (const auto c = cfg.var("blur cycle")) cycle = *c;
+    }
     const bool configured = cfg.var("blur rating").has_value();
     double rating = std::clamp(cfg.varOr("blur rating", average), 0.0, kMaxBlurRating);
     // "Has 100 point(s) of fixed Blur Rating": that rating whatever the Config says, past the max, with a Blur source.
@@ -123,7 +172,8 @@ void CalcContext::blur() {
     r.blurCycle = rating > 0 ? cycle : 0.0;
     r.blurRefreshed = rating > 0 && refreshed;
     // The Dummy steps the rating along its cycle (Config "blur rating" at each moment) unless the Config sets it.
-    r.blurDecay = !configured && rating > 0 && cycle > 0.0 ? decay : 0.0;
+    // Random gains have no fixed cycle to step: the Dummy holds the average.
+    r.blurDecay = !configured && !random && rating > 0 && cycle > 0.0 ? decay : 0.0;
     // Lich's Stab In The Back (owner, 2026-11-03: it depends on how Blur comes back): a Main Skill cast while Blur is
     // active spends it for +30% additional damage. A source on hit, on damage over time or always ("Has Blur") gives
     // it back at once, so every cast has it. ASSUMED: so do the other sources (a Terra cast, Reaping, moving, a fixed

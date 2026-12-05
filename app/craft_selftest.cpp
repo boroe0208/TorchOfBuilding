@@ -528,6 +528,18 @@ void checkPrayerImport(const CraftData& data, const nlohmann::json& ids) {
                                                 {"craft", {{"kind", "legendary"}, {"legendary", older}}}});
     check(olderDialog.item()["lines"].dump().find("+12% gear Attack Speed") != std::string::npos,
           "an Oathkeeper saved with all three elements keeps its other rolls");
+    // Folklore of Locking Fingers has one ring-slot line, the left's or the right's (owner, 2026-12-05). One saved with
+    // both (before then) gets the left's, third on the item, and keeps the lines around it.
+    nlohmann::json folklore = {{"name", "Folklore of Locking Fingers"}, {"lines", nlohmann::json::array()}};
+    for (int i = 0; i < 5; ++i) folklore["lines"].push_back({{"corroded", false}, {"values", nlohmann::json::array()}});
+    CraftDialog folkloreDialog(data, "Ring 2", {{"slot", "Ring 2"}, {"name", "Folklore of Locking Fingers"},
+                                                {"craft", {{"kind", "legendary"}, {"legendary", folklore}}}});
+    const nlohmann::json folkloreLines = folkloreDialog.item()["lines"];
+    check(folkloreLines.dump().find("left Ring slot") != std::string::npos &&
+              folkloreLines.dump().find("right Ring slot") == std::string::npos && folkloreLines.size() == 5 &&
+              folkloreLines[3].get<std::string>().find("left Ring slot") != std::string::npos &&
+              folkloreLines[4].get<std::string>().find("+2% Damage Over Time") != std::string::npos,
+          "the Crafter's Folklore of Locking Fingers has one ring-slot line, third");
     checkPantheonsElegy(data);   // another legendary's random lines: three Dirges in the Crafter
     checkRepeatedRandomLines(data);
     checkPhantom(data);

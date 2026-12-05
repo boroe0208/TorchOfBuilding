@@ -3,6 +3,7 @@
 
 #include "CalcContext.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <numeric>
@@ -218,6 +219,95 @@ double singleInstanceReapRate(double inflictsPerSecond, double duration, double 
         }
     }
     return reaps / t;
+}
+
+// A fixed-seed xorshift for the Blur simulation below.
+struct Xorshift {
+    std::uint64_t state;
+    double operator()() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        return static_cast<double>(state >> 11) * 0x1.0p-53;
+    }
+};
+
+// One reap source's timing over `horizon` s: a single-instance ailment's bursts (as singleInstanceReapRate) when
+// `inflicts` > 0, else evenly every 1 / rate s from a random start.
+struct ReapStream {
+    double rate = 0.0, inflicts = 0.0, duration = 0.0, recovery = 0.0;
+};
+void reapTimes(const ReapStream& s, double horizon, Xorshift& rng, std::vector<double>& out) {
+    if (s.inflicts > 0.0) {
+        double t = 0.0, expiry = -1.0, best = 0.0, ready = 0.0;
+        while (t < horizon) {
+            t += -std::log(1.0 - rng()) / s.inflicts;
+            const double roll = rng();
+            const bool fresh = t >= expiry;
+            if (!fresh && roll <= best) continue;
+            best = roll;
+            expiry = t + s.duration;
+            if (t >= ready && t < horizon) {
+                out.push_back(t);
+                ready = t + s.recovery;
+            }
+        }
+    } else if (s.rate > 0.0) {
+        for (double t = rng() / s.rate; t < horizon; t += 1.0 / s.rate) out.push_back(t);
+    }
+}
+
+// Blur gained on Reaping, run over the reaps' own timing (owner, 2026-12-05: reaps land with the Blur Rating of that
+// moment). Each reap gains Blur at the chance, back to 100 if Blur is down or through Valerie's refresh
+// (`refresh` > 0) once that interval has passed since the last, then deals its damage with it. ASSUMED (owner unsure,
+// 2026-12-05): Blur before the damage; with the damage first the Fire Swordsman-only run read 0.78B, with Blur first
+// 0.92B, against the owner's 0.94-1.15B. Blur loses `decay` a second and ends at 0;
+// "Blur N s after losing Blur" (`regainAfter` >= 0) brings it back. A fixed seed: the same answer every time.
+struct BlurOnReaps {
+    double average = 0.0, atReaps = 0.0, cycle = 0.0;
+};
+BlurOnReaps blurOnReaps(const std::vector<ReapStream>& streams, double chance, double refresh, double decay, double regainAfter) {
+    constexpr double kHorizon = 3000.0;
+    Xorshift rng{0x2545F4914F6CDD1Dull};
+    std::vector<double> reaps;
+    for (const ReapStream& s : streams) reapTimes(s, kHorizon, rng, reaps);
+    std::ranges::sort(reaps);
+    BlurOnReaps out;
+    if (reaps.empty() || decay <= 0.0) return out;
+    const double lasts = kMaxBlurRating / decay;
+    bool up = false;
+    double since = 0.0, area = 0.0, atReaps = 0.0;   // since: the last gain or refresh
+    int gains = 0;
+    auto segment = [&](double from, double to) {   // the Rating's area from a gain at `from` until `to`
+        const double t = std::min(to - from, lasts);
+        area += kMaxBlurRating * t - decay * t * t / 2.0;
+    };
+    auto gain = [&](double t) {
+        if (up) segment(since, t);
+        up = true;
+        since = t;
+        ++gains;
+    };
+    for (const double t : reaps) {
+        // Blur running out before this reap, and "Blur N s after losing Blur" bringing it back, maybe more than once.
+        while (up && t >= since + lasts) {
+            segment(since, since + lasts);
+            up = false;
+            if (regainAfter >= 0.0 && t >= since + lasts + regainAfter) {
+                const double back = since + lasts + regainAfter;
+                up = true;
+                since = back;
+                ++gains;
+            }
+        }
+        if (rng() < chance && (!up || (refresh > 0.0 && t - since >= refresh))) gain(t);
+        atReaps += up ? kMaxBlurRating - decay * (t - since) : 0.0;
+    }
+    if (up) segment(since, kHorizon);
+    out.average = area / kHorizon;
+    out.atReaps = atReaps / static_cast<double>(reaps.size());
+    out.cycle = gains > 0 ? kHorizon / gains : 0.0;
+    return out;
 }
 
 double averageNumbed(const BuildState::NumbedCycle& c) {
@@ -845,6 +935,7 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
     // Each source's reaps a second, then what it deals: the rates come first, since "for each recent Reaping" and "for
     // each Reap dealt" lengthen every reap by how many there were.
     std::vector<std::pair<const Mod*, double>> sources;   // source, reaps a second
+    std::vector<ReapStream> streams;                       // their timing, for Blur gained on Reaping
     for (const Mod& m : db.mods()) {
         if (m.stat != "ReapSource" || !db.applies(m, ctx)) continue;
         const std::string trigger = m.group.substr(0, m.group.find('|'));
@@ -856,6 +947,7 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         const double cooldownRate = rec.empty() ? std::numeric_limits<double>::infinity()
                                                 : recoveryScale / std::stod(rec);
         double burstRate = -1.0;   // set when a one-instance ailment triggers it: already within the Recovery Time
+        ReapStream burst;
         if (trigger == "hit") triggerRate = hitsPerSec;
         // "when inflicting Ignite": each hit that inflicts it; "an Ailment": any damaging one (ASSUMED: Frostbite,
         // Numbed and the like are left out, and the most frequent one stands for all).
@@ -863,9 +955,13 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
             const std::string what = trigger.substr(8);
             for (const auto& [name, rate] : inflictRate) {
                 if (what != "any" && what != name) continue;
-                if (const auto one = singleInstance.find(name); one != singleInstance.end())
-                    burstRate = std::max(burstRate, singleInstanceReapRate(rate, one->second, 1.0 / cooldownRate));
-                else triggerRate = std::max(triggerRate, rate);
+                if (const auto one = singleInstance.find(name); one != singleInstance.end()) {
+                    const double reaps = singleInstanceReapRate(rate, one->second, 1.0 / cooldownRate);
+                    if (reaps > burstRate) burst = {reaps, rate, one->second, 1.0 / cooldownRate};
+                    burstRate = std::max(burstRate, reaps);
+                } else {
+                    triggerRate = std::max(triggerRate, rate);
+                }
             }
         }
         else if (trigger == "dot") triggerRate = std::numeric_limits<double>::infinity();   // DoT ticks continuously
@@ -881,12 +977,21 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         const double rate = std::max(std::min(triggerRate, cooldownRate), burstRate);
         if (!std::isfinite(rate) || rate <= 0.0) continue;
         sources.emplace_back(&m, rate);
+        streams.push_back(rate == burstRate ? burst : ReapStream{rate});
     }
     // Reaps of the last 4 s, from every source (issue #11: Fire Swordsman's "+4% Reaping Duration for each recent
     // Reaping" and "+7% Reaping Duration for each Reap dealt" read none before). ASSUMED: "each Reap dealt" counts the
     // same 4 s; the lines' caps (4 stacks) are reached at any rate past one reap a second either way.
     double reapsPerSecond = 0.0;
     for (const auto& src : sources) reapsPerSecond += src.second;
+    r.reapsPerSecond = reapsPerSecond;
+    if (cfg.flag("blur from reaps")) {   // set by blur() (Buffs.cpp); SkillDps.cpp runs the passes that use it
+        const BlurOnReaps b = blurOnReaps(streams, cfg.varOr("blur gain chance", 0.0), cfg.varOr("blur refresh interval", 0.0),
+                                          cfg.varOr("blur decay", kBlurDecayPerSecond), cfg.varOr("blur regain after", -1.0));
+        r.blurReapAverage = b.average;
+        r.blurAtReaps = b.atReaps;
+        r.blurReapCycle = b.cycle;
+    }
     cfg.vars.try_emplace("recent reaping", reapsPerSecond * kRecentlySeconds);
     cfg.vars.try_emplace("reap dealt", reapsPerSecond * kRecentlySeconds);
     for (const auto& [mp, rate] : sources) {
@@ -899,7 +1004,8 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         // The DoT reaped, each part lengthened by its own Reaping Duration (the skill's own DoT by the generic one).
         double reaped = 0.0;
         for (const AilmentDps& a : r.ailments)
-            if (only.empty() || a.name == only) reaped += a.dps * durationScale(a.name);
+            if (only.empty() || a.name == only)   // "reaped dot <name>": its DPS at the Blur reaps land with (SkillDps.cpp)
+                reaped += cfg.varOr("reaped dot " + a.name, a.dps) * durationScale(a.name);
         const double v = m.value * reaped * rate;
         r.reapingDps += v;
         r.dps += v;

@@ -1708,7 +1708,7 @@
 {"in":"+50% chance to gain 1 stack(s) of Eternal Reign upon defeating an Elite, up to 10 stacks","inert":true,"ok":true}
 {"in":"+50% chance to gain 1 stack(s) of Eternal Shadow on defeat. Stacks up to 194 time(s)","inert":true,"ok":true}
 {"in":"+50% chance to gain 1 stack(s) of Tenacity Blessing when hitting an enemy","mods":[{"group":"hit|0|1","stat":"TenacityBlessingSource","type":"Flag","value":0.5}],"ok":true}
-{"in":"+50% chance to gain Blur when Reaping","mods":[{"stat":"BlurSourceReaping","type":"Flag","value":1.0}],"ok":true}
+{"in":"+50% chance to gain Blur when Reaping","mods":[{"stat":"BlurSourceReaping","type":"Flag","value":0.5}],"ok":true}
 {"in":"+50% chance to immediately gain 1 stack(s) of Spell Burst Charge when using a skill","mods":[{"stat":"SpellBurstChargeOnCast","type":"Base","value":0.5}],"ok":true}
 {"in":"+50% chance to immediately gain 1 stack(s) of Spell Burst Charge when using a skill. Interval: 0.03s","interval":0.03,"mods":[{"stat":"SpellBurstChargeOnCast","type":"Base","value":0.5}],"ok":true}
 {"in":"+50% effect for Spell Aggression applied by the Follower","mods":[{"stat":"SpellAggressionEffect","type":"Increased","value":50.0}],"ok":true}
@@ -3019,7 +3019,7 @@
 {"in":"Gains 4 Mercury Pts upon defeating an enemy within Realm of Mercury","inert":true,"ok":true}
 {"in":"Gains 5 Fervor Rating when this skill hits","mods":[{"group":"5","stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 5 Growth for 25s when Minions land a Critical Strike, up to 50.","mods":[{"stat":"MagusGrowth","type":"Base","value":50.0}],"ok":true}
-{"in":"Gains 5 points of Blur Rating for every 5 m of movement","mods":[{"conditions":[{"atLeast":0.0,"flag":"moved recently","negate":false,"var":""}],"stat":"BlurSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 5 points of Blur Rating for every 5 m of movement","inert":true,"ok":true}
 {"in":"Gains 7 Focus Pts for each enemy defeated","inert":true,"ok":true}
 {"in":"Gains Attack Aggression on hit","mods":[{"stat":"GainAttackAggression","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains Blazing Sun","mods":[{"per":{"exact":true,"multiplies":false,"per":6.0,"var":"steep strike chance"},"requiredTags":137438953472,"stat":"SkillArea","type":"Increased","value":1.0},{"per":{"exact":true,"multiplies":false,"per":6.0,"var":"steep strike chance"},"stat":"SteepStrikeDamage","type":"Additional","value":1.0}],"ok":true}
