@@ -863,6 +863,7 @@ void CalcContext::attackParts() {
             !sentry && every > 0.0 && others > 0.0)
             gainEvery = std::max(every / demolisherSpeed(), 1.0 / others);
         demoShare = demolisherShare(restore, cycleAttacks * usesPerThrow / attacksPerSecond, released, gainEvery);
+        chargedUseShare = demoShare;
         if (gainEvery > 0.0) {
             r.breakdown.add("DPS", std::format("Demolisher Charge from other Sentry casts every {:.2f} s", gainEvery));
             // Activation Medium: Demolisher ("upon gaining Demolisher Charge") fires on those too (owner, 2026-12-05):
@@ -980,8 +981,14 @@ void CalcContext::mercuryBaptism() {
 
 void CalcContext::attackResults() {
     mercuryBaptism();
+    // Hammer of Ash: every hit that lands inflicts its own stack, whatever its falloff (owner, 2026-12-05: one charged
+    // use from out of range, 5 explosions, made 5 stacks): an uncharged use's one hit, a charged one's pummel (in
+    // range) and each explosion. A bomb is a use.
+    const double useHits = s.projectiles.embersOnTarget
+                               ? 1.0 - chargedUseShare + chargedUseShare * (pummelHits + explosionsLanding)
+                               : 1.0;
     addDeterioration(plain.damage > 0 ? r.hitDps * plain.erosion / plain.damage : 0.0,
-                     r.castsPerSecond * projectiles * r.tangles);
+                     r.castsPerSecond * projectiles * r.tangles * useHits);
 
     // Every included part's hit rolls for ailments (a Slash-Strike form only when it is cast).
     addAilments(r.castsPerSecond * projectiles * r.tangles * includedHits * mirageHits, flat, r.hitsPerCast / projectiles);

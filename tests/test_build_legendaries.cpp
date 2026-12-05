@@ -649,6 +649,10 @@ TEST_CASE("Legendary rulings of 2026-11-05: cast shares") {
     CHECK(run("Test Rot", {chance, ticks}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * 3.9));
     CHECK(run("Test Rot", {chance, ticks, "+70% Deterioration Duration"}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * 8.0));
     CHECK(run("Test Rot", {chance, ticks, "+300% Deterioration Duration"}).deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * (8.0 + 7 * 2.5)));
+    // "Additional" Duration lines add into one multiplier (owner's Rosa2 clips, 2026-12-05): +60% and +60% are 2.2 s,
+    // 6 ticks (multiplied, 2.56 s would be 7).
+    CHECK(run("Test Rot", {chance, ticks, "+60% additional Deterioration Duration", "+60% additional Deterioration Duration"})
+              .deteriorationDps == Approx(rot.hitDps * 0.5 * 0.6 * (8.0 + 2.5)));
     // A Spell converted to Erosion by Obliterate inflicts it too.
     CHECK(run("Test Bolt", {chance, needs, obliterate}).deteriorationDps > 0.0);
 

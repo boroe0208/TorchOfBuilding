@@ -461,6 +461,10 @@ std::vector<std::pair<Re, std::string>> skillAndRulingRewrites() {
         // Hammer of Ash: Upheaval: the Embers' explosions (Attacks.cpp, partScale).
         {re(R"(^\+?([\d.]+)% additional hit damage for the explosions(?: of the supported skill)?'s projectiles$)"),
          "+$1% additional ember explosion damage"},
+        // Passivation: in full on the dummy (owner's clip 2026-12-05_2319, Rosa2 with Passivation Lv16, +46%).
+        // ASSUMED: the dummy counts as an enemy with the most Life.
+        {re(R"(^(?:(?:the supported skill )?deals )?more damage to enemies with more life, up to \+?([\d.]+)% additional erosion damage$)"),
+         "+$1% additional erosion damage"},
     };
 }
 

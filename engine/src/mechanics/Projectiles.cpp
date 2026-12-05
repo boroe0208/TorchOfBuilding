@@ -250,6 +250,7 @@ TOB_NOINLINE void CalcContext::hammerOfAshHits(double fired, bool shotgun, doubl
     const double landing = std::clamp(cfg.varOr("hammer of ash embers hitting the dummy", fired), 0.0, fired);
     const double later = shotgun ? (1.0 - falloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx) : 1.0;
     pummelHits = inRange ? 1.0 : 0.0;
+    explosionsLanding = landing;
     partProjectileHits = inRange ? 0.0 : std::min(1.0, fired);
     explosionHits = inRange ? landing * later : landing < 1.0 ? landing : 1.0 + (landing - 1.0) * later;
     r.breakdown.add("Speed", std::format("{:g} Embers a use; uncharged: {}; charged: {}{:g} explosions, {:.3g} hits' worth", fired,

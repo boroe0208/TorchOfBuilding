@@ -2550,6 +2550,14 @@ TEST_CASE("Profane, Repentance, Hammer of Ash: Upheaval and the pummel line pars
     CHECK(profane.mods[2].stat == "DeteriorationDuration");
     CHECK(profane.mods[3].stat == "AilmentDuration");
     CHECK(profane.mods[3].group == "wilt");
+    // Passivation: in full on the dummy (owner's clip, 2026-12-05).
+    const ParseResult passivation =
+        parseModLine("The supported skill deals more damage to enemies with more Life, up to 60.5% additional Erosion Damage");
+    REQUIRE(passivation.ok);
+    CHECK_FALSE(passivation.inert);
+    REQUIRE(passivation.mods.size() == 1);
+    CHECK(passivation.mods[0].type == ModType::Additional);
+    CHECK(passivation.mods[0].value == 60.5);
     const ParseResult repentance = parseModLine("Gains 1 stack of Repentance when gaining any Blessing");
     REQUIRE(repentance.ok);
     REQUIRE(repentance.mods.size() == 2);

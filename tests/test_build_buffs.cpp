@@ -1950,6 +1950,10 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     CHECK(part(far, "pummel") == 0.0);
     CHECK(part(far, "ember projectile") == 0.0);
     CHECK(part(far, "explosion") == Approx(part(plain, "pummel") * 2.8));
+    // Each landing hit inflicts its own Deterioration stack (owner, 2026-12-05: one charged use from out of range, 5
+    // explosions, made 5 stacks): every throw is charged here, so 7 stacks a bomb out of range, 8 with the pummel.
+    CHECK(far.deteriorationStacksPerSecond == Approx(plain.deteriorationStacksPerSecond * 7.0 / 8.0));
+    CHECK(plain.deteriorationStacksPerSecond == Approx(plain.castsPerSecond * 8.0));
     // Config "hammer of ash embers hitting the dummy" sets how many explode on it.
     build["config"]["flags"].erase(build["config"]["flags"].size() - 1);
     build["config"]["vars"]["hammer of ash embers hitting the dummy"] = 1;

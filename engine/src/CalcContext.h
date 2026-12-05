@@ -539,6 +539,8 @@ struct CalcContext {
     double firedProjectiles{};   // fired a cast, landing on the dummy or not (all reach Stasis Vault's edge)
     double partProjectileHits = 1.0;
     double pummelHits = 1.0, explosionHits = 1.0;   // Hammer of Ash
+    double explosionsLanding = 0.0;                 // Hammer of Ash: whole explosions on the dummy a charged use
+    double chargedUseShare = 0.0;                   // the share of uses that consume a Demolisher Charge (Attacks.cpp)
     void hammerOfAshHits(double fired, bool shotgun, double falloffPct);
     double multipleDamage{};
     double laterHit{};
