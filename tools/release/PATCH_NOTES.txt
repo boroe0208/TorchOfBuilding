@@ -9,7 +9,8 @@ Damage
   each Reap dealt" are counted; Instant Smash counts every Critical Strike Damage bonus; reaps on inflicting Trauma
   come one instance at a time; Psychic's -8% All Resistance, Channeled Skill Damage on ailments, and the follower's
   Pain Amplification and Reaping Agony all apply.
-- "Area Damage" lines reach a skill's hits, not its ailments; "Ailment Damage dealt by Area Skills" still does.
+- "Area Damage" lines reach a skill's hits and Persistent Damage, not its ailments; "Ailment Damage dealt by Area
+  Skills" still does.
 - An Ethereal Prism's replacement core talent counts as picked once the page has its core points (game-log import).
 - Bladerunner's "70% of the bonuses for Movement Speed" reaches Mobility skills' Attack and Cast Speed.
 - Judgment keeps a boosted rate's fractions ("+1 Mana per 6 Intelligence" at +47% is 1.47).
