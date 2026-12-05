@@ -230,6 +230,9 @@ const std::unordered_map<std::string, std::string>& flagLines() {
         {"cannot inflict reap", "CannotReap"},
         // Unlucky: the damage roll is made twice and the lower one kept.
         {"unlucky damage", "UnluckyDamage"},
+        // Escapist's Firepower Coverage: bombs thrown with no animation, so other skills' casts take none of their time
+        // (owner, 2026-12-05; CalcContext::mainCastByHand).
+        {"automatically throws bombs at nearby enemies", "AutoThrowBombs"},
         {"inflicts cold infiltration when dealing damage", "InflictColdInfiltration"},
         // Grasp of Truth: each Infiltration for the damage types the skill deals (SkillDps).
         {"when dealing fire, lightning, or cold damage, inflicts fire infiltration, lightning infiltration, or cold infiltration respectively", "InflictDealtInfiltration"},

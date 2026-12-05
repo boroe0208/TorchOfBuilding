@@ -254,6 +254,9 @@ struct CalcContext {
     // --- Escapist.cpp ---------------------------------------------------------------------------------------
     bool throwsBombs{};
     double usesPerThrow = 1.0;   // Escapist: uses of the skill a throw (attackRate)
+    // Hammer of Ash: "Embers cause explosion on hit": one explosion for each Ember that lands (ASSUMED: at the Embers'
+    // falloff), so the explosion part counts the Embers' hits.
+    bool emberExplosionPart(const std::string& name) const { return s.projectiles.embersOnTarget && name == "explosion"; }
     double bombCritChance = 0.0;
     double overloadsPerSecond = 0.0;
     double machineCasts = 0.0;

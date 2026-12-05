@@ -2563,7 +2563,7 @@
 {"in":"Attack Skills: a +2% chance to deal Double Damage","mods":[{"requiredTags":1,"stat":"DoubleDamageChance","type":"Base","value":2.0}],"ok":true}
 {"in":"Attacks trigger Burst once on hit while Berserk is active. Cooldown: 0.3 s","mods":[{"stat":"BurstCooldown","type":"Base","value":0.3}],"ok":true}
 {"in":"Automatically generates a windfield centered on yourself for 8 s. Cooldown: 10 s","mods":[{"group":"10","stat":"WindfieldDuration","type":"Base","value":8.0}],"ok":true}
-{"in":"Automatically throws bombs at nearby enemies","inert":true,"ok":true}
+{"in":"Automatically throws bombs at nearby enemies","mods":[{"stat":"AutoThrowBombs","type":"Flag","value":1.0}],"ok":true}
 {"in":"Automatically try to use God's Boon when Focus Blessing is at max stacks","inert":true,"ok":true}
 {"in":"Barrage Skills +60% damage increase per wave","mods":[{"requiredTags":1073741824,"stat":"BarrageWaveDamage","type":"Increased","value":60.0}],"ok":true}
 {"in":"Base Bomb Throwing Speed is 1 time per second.","mods":[{"stat":"BombThrowRate","type":"Base","value":1.0}],"ok":true}

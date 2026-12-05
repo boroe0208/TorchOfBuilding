@@ -77,7 +77,16 @@ void CalcContext::projectileCount() {
     // (owner, 2026-12-04, Rehan Frost Spike clip: one number a thrust; this replaces counting them all, as for packs);
     // with Glaciate they hit it too, all of them. Config "icy blades hitting the dummy" sets the count. Later blades
     // fall off only with a Shotgun Effect (Glaciate). The thrust stays one hit.
-    if (!s.projectiles.component.empty()) {
+    if (s.projectiles.embersOnTarget) {
+        // Hammer of Ash's Embers: all fired (Quantity bonuses count), the Config sets how many land, later ones at the
+        // falloff; the pummel stays one hit.
+        const double landing = std::clamp(cfg.varOr("hammer of ash embers hitting the dummy", fired), 0.0, fired);
+        const double later = shotgun ? (1.0 - falloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx) : 1.0;
+        partProjectileHits = landing < 1.0 ? landing : 1.0 + (landing - 1.0) * later;
+        projectiles = 1.0;
+        r.breakdown.add("Speed", std::format("{:g} Embers a use, {:g} hit the dummy, {:.3g} hits' worth", fired, landing,
+                                             partProjectileHits));
+    } else if (!s.projectiles.component.empty()) {
         const double own = std::max(0.0, base("OwnProjectileQuantity"));
         cfg.vars["own projectile quantity"] = own;
         fired = s.projectiles.base + own;

@@ -1899,6 +1899,8 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     // up while the skill inflicts Deterioration (CalcContext::repentanceAndProfane).
     std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
     nlohmann::json build = nlohmann::json::parse(in);
+    // These compare multipliers, so the build's damage cap is left off (the build reaches it).
+    std::erase(build["config"]["flags"].get_ref<nlohmann::json::array_t&>(), "damage cap per window");
     build["config"]["vars"].erase("stack of repentance");
     const SkillDpsResult held = calculateMainSkillDps(loadBuild(gameData(), build));
     auto has = [](const SkillDpsResult& r, const std::string& text) {
@@ -1930,8 +1932,16 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     for (auto& support : build["skills"]["active"][0]["supports"])
         if (support.is_object() && support.value("name", "") == "Hammer of Ash: Upheaval (Magnificent)") support["lines"].erase(1);
     const SkillDpsResult plain = calculateMainSkillDps(loadBuild(gameData(), build));
-    CHECK(part(plain, "explosion") < part(plain, "pummel"));
+    CHECK(part(plain, "explosion") < part(plain, "ember projectile"));
     CHECK(part(held, "explosion") / part(held, "pummel") == Approx(part(plain, "explosion") / part(plain, "pummel") * 1.46));
+    // Every Ember lands by default (owner, 2026-12-05): 7 a bomb (1 + 2 on the card, +2 Multiple Projectiles, +2 Blast
+    // Nova), later ones at 30%, so 1 + 6 x 0.3 = 2.8 hits' worth to the pummel's 1; each landing Ember explodes. Config
+    // "hammer of ash embers hitting the dummy" sets the count.
+    CHECK(part(held, "ember projectile") == Approx(part(held, "pummel") * 2.8));
+    build["config"]["vars"]["hammer of ash embers hitting the dummy"] = 1;
+    const SkillDpsResult one = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(one, "ember projectile") == Approx(part(one, "pummel")));
+    CHECK(part(one, "explosion") == Approx(part(plain, "explosion") / 2.8));
 }
 
 TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the skill leaves (owner, 2026-12-05)") {
@@ -1939,7 +1949,9 @@ TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the 
     // (its card), then Obliterate takes the Fire to Erosion, so every buff reaches all of it: x1.65 all the time, and
     // the Elemental one alone is the full x1.65 too.
     std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
-    const nlohmann::json build = nlohmann::json::parse(in);
+    nlohmann::json build = nlohmann::json::parse(in);
+    // These compare multipliers, so the build's damage cap is left off (the build reaches it).
+    std::erase(build["config"]["flags"].get_ref<nlohmann::json::array_t&>(), "damage cap per window");
     auto with = [&](const std::vector<std::string>& extra) {
         nlohmann::json b = build;
         for (auto& item : b["items"]) {
@@ -1958,4 +1970,15 @@ TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the 
     CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(none * 1.65));
     CHECK(with({"+65% additional Elemental Damage"}) == Approx(none * 1.65));
     CHECK(with({"+65% additional Physical Damage"}) == Approx(none * 1.65));
+}
+
+TEST_CASE("Firepower Coverage's automatic bombs keep throwing through hand casts (owner, 2026-12-05)") {
+    // "Automatically throws bombs at nearby enemies" bypasses any animation: Frigid Transmission, cast every 4 s for its
+    // effects, takes none of the throwing time (the Sheet and the Dummy keep it all).
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    const nlohmann::json build = nlohmann::json::parse(in);
+    const SkillDpsResult automatic = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(std::ranges::any_of(automatic.breakdown.sections.at("Speed"),
+                              [](const std::string& l) { return l.find("the main skill keeps 100.0% of the time") != std::string::npos; }));
+    CHECK_FALSE(automatic.pausesForCasts);
 }

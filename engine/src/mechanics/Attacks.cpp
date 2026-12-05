@@ -87,7 +87,7 @@ void CalcContext::attackStrike() {
         }
         double hitsPerAttack = 0.0;   // each Shadow's hits per attack: every part, all landing blades
         for (const auto& c : s.attackComponents)
-            hitsPerAttack += c.hits * (c.name == s.projectiles.component ? partProjectileHits : 1.0);
+            hitsPerAttack += c.hits * (c.name == s.projectiles.component || emberExplosionPart(c.name) ? partProjectileHits : 1.0);
         if (hitsPerAttack <= 0.0) hitsPerAttack = 1.0;
         for (Proc& p : procs) {
             p.index = db.mods().size();
@@ -931,7 +931,8 @@ void CalcContext::attackParts() {
     double includedPct = 0.0;
     for (const auto& part : parts) {
         const bool included = !cfg.flag("exclude " + part.name);
-        const double share = partShare(part.name) * part.hits * (part.name == s.projectiles.component ? partProjectileHits : 1.0);
+        const double share = partShare(part.name) * part.hits *
+                             (part.name == s.projectiles.component || emberExplosionPart(part.name) ? partProjectileHits : 1.0);
         const double scale = partScale(part.name);
         const double dps = dpsAt100 * part.weaponDamagePct / 100.0 * share * scale;
         r.components.push_back({part.name, dps, included});

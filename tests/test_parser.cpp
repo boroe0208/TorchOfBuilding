@@ -2330,7 +2330,6 @@ TEST_CASE("Escapist trait lines: picks and trait levels have no effect, Creative
     for (const char* line : {
              "The bomb automatically detonates 1s after landing, firing Projectiles in all directions",
              "Cannot use Main Skills",
-             "Automatically throws bombs at nearby enemies",
              "Bombs explode immediately after landing",
              "Bombs do not automatically explode when the upper limit is not reached",
              "Upon starting to move or stopping moving, detonates all bombs on the ground"}) {
@@ -2339,6 +2338,8 @@ TEST_CASE("Escapist trait lines: picks and trait levels have no effect, Creative
         CHECK(r.ok);
         CHECK(r.inert);
     }
+    // Firepower Coverage's automatic throws (owner, 2026-12-05): no animation, so hand casts take none of their time.
+    CHECK(parseModLine("Automatically throws bombs at nearby enemies").mods.at(0).stat == "AutoThrowBombs");
     // Creative Genius's lines are read (the calculation is tested in test_build.cpp).
     for (const char* line : {
              "Effect of Whimsy Signal enhanced to: +85% additional Spell Damage taken",

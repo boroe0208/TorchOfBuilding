@@ -85,6 +85,9 @@ struct MainSkill {
         // "The beams fired by the skill can hit the same enemy" (High Energy Beam, Scorching Beam): every beam hits the dummy,
         // later ones at the Shotgun falloff (owner, 2026-11-03), so "+N Beams" adds hits.
         bool beamsHitSame = false;
+        // Hammer of Ash's Embers (owner, 2026-12-05): every Ember, Projectile Quantity bonuses too, can hit the dummy; Config
+        // "hammer of ash embers hitting the dummy" sets how many (all by default), later ones at the Shotgun falloff.
+        bool embersOnTarget = false;
         bool cannotReturn = false;   // "Projectiles from this skill cannot return" and the like (the card)
         // "... cannot Penetrate, Jump, Return, or Recall" (Psionic Missile): Recall is its own keyword, and some
         // Projectiles that cannot return can still be Recalled (owner, 2026-11-10).

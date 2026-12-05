@@ -128,9 +128,7 @@ void CalcContext::windWake() {
 void CalcContext::mobilitySkills() {
     // The Dummy (owner, 2026-11-10): a hand cast's animation pauses the main skill only when you cast or attack with it by
     // hand, not when a trigger casts it (True Flame Immolation by Immolating World's).
-    r.pausesForCasts = r.pausesForCasts && !tangled && !s.autoCast && std::none_of(db.mods().begin(), db.mods().end(), [&](const Mod& b) {
-                           return b.stat == "BlessingTrigger" && b.value > 0.0 && db.applies(b, ctx);
-                       });
+    r.pausesForCasts = r.pausesForCasts && mainCastByHand();
     if (s.tags & bit(SkillTag::Mobility)) {
         cfg.flags["used mobility skill recently"] = true;
         if (s.tags & bit(SkillTag::Attack)) cfg.flags["used attack mobility skill recently"] = true;
@@ -189,6 +187,8 @@ void CalcContext::mobilitySkills() {
 // You cast or attack with the main skill yourself: not Tangled, not cast by Clockwork Core or an Activation Medium (other
 // than Still Attack and Motionless), not by a Blessing trigger (owner).
 bool CalcContext::mainCastByHand() {
+    // Firepower Coverage's automatic bombs bypass any animation (owner, 2026-12-05): they keep throwing through hand casts.
+    if (throwsBombs && flagSet("AutoThrowBombs")) return false;
     return !tangled && !s.autoCast && std::none_of(db.mods().begin(), db.mods().end(), [&](const Mod& b) {
         return b.stat == "BlessingTrigger" && b.value > 0.0 && db.applies(b, ctx);
     });

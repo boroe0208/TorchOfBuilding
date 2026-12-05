@@ -92,7 +92,7 @@ const std::vector<Re>& inertPatterns() {
            R"(the bomb automatically detonates [\d.]+ ?s after landing, firing projectiles in all directions$|)"
            R"(bombs explode immediately after landing$|bombs do not automatically explode when the upper limit is not reached$|)"
            R"(upon starting to move or stopping moving, detonates all bombs on the ground$|)"
-           R"(cannot use main skills$|automatically throws bombs at nearby enemies$|)"
+           R"(cannot use main skills$|)"
            // Divineshot's magazine (owner, 2026-11-08): the magazine is always emptied, then reloaded (SkillDps), so these
            // add nothing to it.
            // ("while reloading" is taken off as a condition first.)

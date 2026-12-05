@@ -328,6 +328,12 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     s.projectiles.cannotReturn = std::regex_search(text, kCannotReturn);
     static const std::regex kCannotRecall(R"((?:projectiles|projectiles fired by this skill|projectiles of this skill) cannot [a-z, ]*\brecall\b)");
     s.projectiles.cannotRecall = std::regex_search(text, kCannotRecall);
+    // Hammer of Ash: "Ember Projectile: ... The skill fires 1 Projectile in its base state" (owner, 2026-12-05: the Embers
+    // trace the dummy and the build's area makes them all land).
+    if (s.name == "Hammer of Ash") {
+        s.projectiles.component = "ember projectile";
+        s.projectiles.embersOnTarget = true;
+    }
     static const std::regex kExplosionOnDemolisher(R"(when the skill consumes demolisher charge, \w+ cause explosions? on hit)");
     // The card's summary says it (its level rows do not).
     s.explosionOnDemolisher = std::regex_search(text, kExplosionOnDemolisher);

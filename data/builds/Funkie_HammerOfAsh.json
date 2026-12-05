@@ -4,8 +4,7 @@
   "flags": [
    "used mobility skill recently",
    "nearby",
-   "sealed mana and life",
-   "damage cap per window"
+   "sealed mana and life"
   ],
   "vars": {
    "agility blessing": 4.0,
