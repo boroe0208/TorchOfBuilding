@@ -99,6 +99,7 @@ TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
 void CalcContext::spellSentries() {
     if (sentry && !s.sentry.weaponSpeed) {
         const double frequency = sentryFrequency(ctx, castInc, castMore);
+        r.sentryPlacementsPerSecond = r.castsPerSecond;   // your casts that place them, at your Cast Speed
         r.castsPerSecond = sentries * std::min(kMaxActionsPerSecond, frequency / s.sentry.interval);
         r.breakdown.add("Speed", std::format("{:g} Sentries, each casting every {:g} s at x{:.3f} Cast Frequency: {:.3g} casts per "
                                              "second", sentries, s.sentry.interval, frequency, r.castsPerSecond));

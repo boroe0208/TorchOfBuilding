@@ -1920,12 +1920,13 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
         return std::ranges::any_of(r.breakdown.sections.at("DPS"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
     };
     CHECK(dps(held, "Obliterate on 100% of 1.98 throws a second"));
-    // Flame Core's Sentry (Activation Medium: Motionless) casts 1.2 times a second: Formation Breaker gives a charge on
-    // each (owner, 2026-12-05), with Hammer of Ash's own every 3 s, so 61% of throws take one.
-    CHECK(dps(held, "Demolisher Charge from other Sentry casts every 0.83 s"));
-    CHECK(dps(held, "consumed by 61% of throws"));
-    // Aim's Activation Medium: Demolisher fires on every charge gained: 61% of 1.98 throws a second.
-    CHECK(held.demolisherEvery == Approx(1.0 / (0.61 * 1.98)).epsilon(0.02));
+    // Flame Core on Activation Medium: Motionless: you place its Sentry 2.38 times a second (Flame Core's Cast Speed), each a use of a
+    // Sentry Skill (owner, 2026-12-05: the placing counts, not the Sentry's attacks), so Formation Breaker gives a charge
+    // every 0.42 s and every throw (0.505 s apart) takes one.
+    CHECK(dps(held, "Demolisher Charge from other Sentry casts every 0.42 s"));
+    CHECK(dps(held, "consumed by 100% of throws"));
+    // Aim's Activation Medium: Demolisher fires on every charge gained: one a throw.
+    CHECK(held.demolisherEvery == Approx(1.0 / 1.98).epsilon(0.02));
     // Upheaval's +46% is the explosion part's own multiplier, and the Embers explode only on a throw that consumes a
     // Demolisher Charge (the card; owner, 2026-12-05), so the explosion is below the pummel without it.
     auto part = [](const SkillDpsResult& r, const std::string& name) {
@@ -1937,7 +1938,8 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     for (auto& support : build["skills"]["active"][0]["supports"])
         if (support.is_object() && support.value("name", "") == "Hammer of Ash: Upheaval (Magnificent)") support["lines"].erase(1);
     const SkillDpsResult plain = calculateMainSkillDps(loadBuild(gameData(), build));
-    CHECK(part(plain, "explosion") < part(plain, "ember projectile"));
+    // Every throw takes a charge here, so each landing Ember explodes: the explosion matches the Embers without Upheaval.
+    CHECK(part(plain, "explosion") == Approx(part(plain, "ember projectile")));
     CHECK(part(held, "explosion") / part(held, "pummel") == Approx(part(plain, "explosion") / part(plain, "pummel") * 1.46));
     // Every Ember lands by default (owner, 2026-12-05): 7 a bomb (1 + 2 on the card, +2 Multiple Projectiles, +2 Blast
     // Nova), later ones at 30%, so 1 + 6 x 0.3 = 2.8 hits' worth to the pummel's 1; each landing Ember explodes. Config

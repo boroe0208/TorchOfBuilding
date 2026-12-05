@@ -1699,7 +1699,7 @@ void LoadContext::fullDpsNumbed() {
 }
 
 // Another skill's Sentries (owner, 2026-12-05: FUNKIE's Flame Core, cast all the time by Activation Medium: Motionless,
-// beside Hammer of Ash): their casts are uses of a Sentry Skill (Formation Breaker's Demolisher Charges for the main
+// beside Hammer of Ash): your casts of it are uses of a Sentry Skill (Formation Breaker's Demolisher Charges for the main
 // skill) and the Sentries stand by the dummy ("enemies in proximity to Sentries"). Each used Sentry skill (ticked for
 // Full DPS or on an Activation Medium) is worked out as its own build; Config "other sentry casts per second" holds the
 // sum. Only when the build has a line that reads it; not in other skills' passes.
@@ -1726,8 +1726,9 @@ void LoadContext::otherSentries() {
         other["skills"] = skills;
         other["skills"]["main"] = name;
         other["skills"]["real_main"] = realMain.empty() ? b.main.name : realMain;
-        // The Sentries' own casts only; yours that place them (Motionless) are not uses of a Sentry Skill (owner, 2026-12-05).
-        casts += calculateMainSkillDps(loadBuild(data, other)).castsPerSecond;
+        // Your casts that place the Sentry are the uses of a Sentry Skill, not the Sentry's attacks (owner, 2026-12-05:
+        // Motionless casts Flame Core all the time, at your Cast Speed).
+        casts += calculateMainSkillDps(loadBuild(data, other)).sentryPlacementsPerSecond;
     }
     if (casts > 0.0) b.config.vars["other sentry casts per second"] = casts;
 }
