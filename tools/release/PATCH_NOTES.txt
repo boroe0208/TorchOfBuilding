@@ -1,6 +1,35 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.11.4-alpha
+------------
+Damage
+- Selena's Scorching Beam Trauma (issue #11), from the owner's dummy runs: Immolate keeps the Beam at max stacks
+  with an explosion every 3 rounds; "for each Critical Strike dealt recently", "for each recent Reaping" and "for
+  each Reap dealt" are counted; Instant Smash counts every Critical Strike Damage bonus; reaps on inflicting Trauma
+  come one instance at a time; Psychic's -8% All Resistance, Channeled Skill Damage on ailments, and the follower's
+  Pain Amplification and Reaping Agony all apply.
+- "Area Damage" lines reach a skill's hits, not its ailments; "Ailment Damage dealt by Area Skills" still does.
+- An Ethereal Prism's replacement core talent counts as picked once the page has its core points (game-log import).
+- Bladerunner's "70% of the bonuses for Movement Speed" reaches Mobility skills' Attack and Cast Speed.
+- Judgment keeps a boosted rate's fractions ("+1 Mana per 6 Intelligence" at +47% is 1.47).
+- Config sets Feline Stimulant's stacks.
+
+Defences
+- Dual Kismet Heartless and Headless scale each gear slot's own Defense.
+- Lone Walker's Aura Effect scales aura defences (Energy Fortress's Energy Shield).
+- Stealth Stab's damage taken while Blur is active applies.
+
+Dummy tab
+- A follower skill's timed buffs go on and off on its cycle.
+- Rosa's Mana dips on each cast and Realm refills it; a Realm that never ends holds Max Mercury Pts.
+- Blur on Reaping follows the reaps' own timing.
+
+Crafter and slates
+- Folklore of Locking Fingers rolls one ring-slot line, as in game.
+- Nether King per-slate lines on slate cards show their own value and the count, e.g. "+1% Max Elemental
+  Resistance (3)".
+
 0.11.3-alpha
 ------------
 Damage
