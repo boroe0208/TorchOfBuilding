@@ -592,7 +592,9 @@ SkillDpsResult CalcContext::comboAttack() {
             // as the Finisher; the Clones gained from points hit for (100 - falloff)% (30% at 70%). The card's
             // cap counts only the Clones from points (recording with 4 points: 455, 455 and four 136/137s).
             const double always = st.baseExtraHits;
-            const double more = std::min(consumed, static_cast<double>(st.hitsPerPointCap));
+            // Legion (owner, 2026-12-06): one more Clone per enemy within 15 m, the dummy 5 of them, each at the falloff.
+            const double legion = std::min(base("ClonesPerEnemyMax"), base("ClonesPerEnemy") * cfg.varOr("enemy count", 1.0));
+            const double more = std::min(consumed, static_cast<double>(st.hitsPerPointCap)) + std::max(0.0, legion);
             gainedHits = always + more;
             perHit += always + more * (1.0 - st.extraHitFalloffPct / 100.0);
         }
@@ -826,9 +828,31 @@ void CalcContext::attackParts() {
     const double attempt = cfg.flag("frozen") ? std::clamp(base("SteepStrikeAttemptOnFrozen") / 100.0, 0.0, 1.0) : 0.0;
     const double fromChance =
         base("NoSteepStrikeChance") > 0 ? 0.0 : std::clamp(base("SteepStrikeChance") / 100.0, 0.0, 1.0);
-    const double steepChance = base("NoSteepStrike") > 0 ? 0.0
-                               : msSteepShare >= 0.0 ? msSteepShare   // Thunder Slash's Steep Strikes from Multistrikes
-                                                     : attempt + (1.0 - attempt) * fromChance;
+    double steepChance = base("NoSteepStrike") > 0 ? 0.0
+                         : msSteepShare >= 0.0 ? msSteepShare   // Thunder Slash's Steep Strikes from Multistrikes
+                                               : attempt + (1.0 - attempt) * fromChance;
+    // Thunder Slash: Big Stride (owner, 2026-12-05): every cast is a Steep Strike for 4 s after moving 8 m, for the
+    // share of the fight Config "big stride uptime" (%) sets (none by default: the dummy is fought standing still).
+    // ASSUMED: a Multistrike chain's attacks are all Steep Strikes then.
+    if (base("SteepStrikeAfterMoving") > 0 && base("NoSteepStrike") <= 0)
+        if (const double up = std::clamp(cfg.varOr("big stride uptime", 0.0) / 100.0, 0.0, 1.0); up > 0.0) {
+            steepChance = up + (1.0 - up) * steepChance;
+            r.breakdown.add("DPS", std::format("Big Stride: every cast a Steep Strike {:.0f}% of the fight", up * 100.0));
+        }
+    // Nether King's Steep Strike effect (owner, 2026-12-05): each cast of a main Slash-Strike skill triggers it at 1% for
+    // every 1% of Steep Strike chance past 100% (capped at 100%; Thunder Slash's chance counts though it cannot use it).
+    // ASSUMED: the triggered cast is one more Steep Strike at its additional damage, with no Multistrike and no trigger
+    // of its own, and takes no time.
+    double steepTriggered = 0.0;
+    if (const double per = base("SteepTriggerPerExcess"); per > 0.0 && slashStrike && isMain && !sentry && base("NoSteepStrike") <= 0) {
+        const double chance = std::clamp(per * (base("SteepStrikeChance") - 100.0) / 100.0, 0.0, 1.0);
+        if (chance > 0.0) {
+            const double more = 1.0 + base("SteepTriggerDamage") / 100.0;
+            steepTriggered = chance * more / std::max(1.0, msDamage);
+            r.breakdown.add("DPS", std::format("Nether King: {:.0f}% of casts trigger one more Steep Strike at x{:.2f} damage",
+                                               chance * 100.0, more));
+        }
+    }
     const double steepShare = spendsChannel ? steepChance / channelRounds : steepChance;
     const double sweepShare = spendsChannel ? 1.0 : 1.0 - steepChance;
     if (slashStrike)
@@ -911,7 +935,7 @@ void CalcContext::attackParts() {
         if (s.projectiles.embersOnTarget && name == s.projectiles.component) return 1.0 - demoShare;
         if (!slashStrike) return charged;
         if (name == "sweep slash") return sweepShare * charged;
-        if (name == "steep strike" || name == "explosion") return steepShare * charged;
+        if (name == "steep strike" || name == "explosion") return steepShare * charged + steepTriggered;
         return charged;
     };
     if (released)

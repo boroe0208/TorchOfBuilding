@@ -158,6 +158,44 @@ TEST_CASE("Multi-part attacks report each part and can leave parts out of the to
     CHECK(lanceOnly.dps == Approx(per100 * 3));
 }
 
+TEST_CASE("Steep Strike: Big Stride, Keen Edge and the Nether King's trigger") {
+    auto slash = [](std::initializer_list<const char*> lines, double bigStride = -1.0) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Test Slash";
+        build["skills"]["active"][0]["name"] = "Test Slash";
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        if (bigStride >= 0.0) build["config"]["vars"]["big stride uptime"] = bigStride;
+        return calculateMainSkillDps(loadBuild(attackData(), build)).hitDps;
+    };
+    const double base = slash({});   // 0.8 x 100% + 0.2 x 300% (the card's 20%)
+    const double per100 = base / 1.4;
+    // Big Stride (owner, 2026-12-05): every cast a Steep Strike for 4 s after moving 8 m, for the uptime Config sets;
+    // none by default (the dummy is fought standing still).
+    const char* stride = "After moving 8 m, the supported skill is guaranteed to launch a Steep Strike over the next 4s";
+    CHECK(slash({stride}) == Approx(base));
+    CHECK(slash({stride}, 50.0) == Approx(per100 * (0.4 * 1.0 + 0.6 * 3.0)));
+    CHECK(slash({stride}, 100.0) == Approx(per100 * 3.0));
+    // Keen Edge: one Multistrike fewer for each Steep Strike attempt (the card's 2 becomes 1).
+    const char* noChance = "This skill cannot obtain Steep Strike attempts with Steep Strike Chance";
+    const char* everyTwo = "Gains a Steep Strike for every 2 Multistrikes performed during Sweep Slash";
+    const double keen = slash({noChance, "+200% Multistrike Chance", everyTwo,
+                               "-1 to the number of Multistrikes required for the supported skill's Steep Strike attempts"});
+    CHECK(keen == Approx(slash({noChance, "+200% Multistrike Chance", "Gains a Steep Strike for every 1 Multistrikes performed during Sweep Slash"})));
+    CHECK(keen > slash({noChance, "+200% Multistrike Chance", everyTwo}));
+    // The Nether King's Banishment effect (owner, 2026-12-05): 1% chance a cast per 1% of Steep Strike chance past 100%,
+    // one more Steep Strike at +40% additional damage. 170% chance: 70% of casts.
+    const char* nk = "+1% chance to trigger a Main Steep Strike Skill for every 1% Steep Strike Chance exceeding 100% when casting a "
+                     "Main Steep Strike Skill. +40% additional damage and +40% additional Skill Area for the triggered skill";
+    const ParseResult parsed = parseModLine(nk, "test");
+    REQUIRE(parsed.ok);
+    CHECK(parsed.mods.size() == 2);
+    CHECK(slash({nk, "+150% Steep Strike chance"}) == Approx(per100 * 3.0 * (1.0 + 0.7 * 1.4)));
+    CHECK(slash({nk, "+80% Steep Strike chance"}) == Approx(per100 * 3.0));   // 100%: nothing past it
+    CHECK(slash({nk, "+300% Steep Strike chance"}) == Approx(per100 * 3.0 * 2.4));   // capped at one trigger a cast
+}
+
 TEST_CASE("Slash-Strike: a cast is a Sweep Slash, or a Steep Strike at the Steep Strike chance") {
     auto slash = [](const std::string& skill, std::initializer_list<const char*> lines) {
         nlohmann::json build = attackBuild(false, false);
@@ -542,6 +580,18 @@ TEST_CASE("Combo: Spectral Slash style Clones, a full-damage base Clone plus 30%
           Approx(per100 * (1.0 + 1.3 + 1.3 * (2.0 + 4 * 0.3)) / (3 * t)));
     CHECK(skillWith("Test Clones", {"+2 Combo Points gained from Combo Starters"}).dps ==
           Approx(per100 * (1.0 + 1.3 + 1.3 * (2.0 + 4 * 0.3)) / (3 * t)));
+    // Legion (owner, 2026-12-06): one more Clone per enemy within 15 m, up to 5, the dummy counting as 5 enemies; each
+    // hits for 30% as the Clones from points do, outside their cap of 4.
+    const char* legion = "The supported skill's Combo Finisher generates 1 additional Clone for each enemy within 15 m, up to 5";
+    CHECK(skillWith("Test Clones", {legion}).dps == Approx(per100 * (1.0 + 1.3 + 1.3 * (2.0 + 7 * 0.3)) / (3 * t)));
+    CHECK(skillWith("Test Clones", {legion}, {{"enemy count", 2.0}}).dps ==
+          Approx(per100 * (1.0 + 1.3 + 1.3 * (2.0 + 4 * 0.3)) / (3 * t)));
+}
+
+TEST_CASE("Fallen Star's Comet line is a card fact the loader reads") {
+    const ParseResult r = parseModLine("80% of the damage increase per Barrage Wave of this skill is also applied to Comet's Hit Damage", "test");
+    CHECK(r.ok);
+    CHECK(r.inert);
 }
 
 TEST_CASE("Combo: a Finisher's own Double Damage Chance counts on the Finisher only (Knight of Pale Blue, 2026-11-22)") {

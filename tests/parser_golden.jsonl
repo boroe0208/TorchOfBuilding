@@ -2440,7 +2440,7 @@
 {"in":"77.25% Focus Speed for the supported skill","mods":[{"stat":"FocusSpeed","type":"Increased","value":77.25}],"ok":true,"supportScoped":true}
 {"in":"8% additional damage applied to Life","mods":[{"group":"damage applied to life","stat":"Damage","type":"Additional","value":8.0}],"ok":true}
 {"in":"8% of damage taken is transferred to a random Minion","inert":true,"ok":true}
-{"error":"no matching pattern for '80% of the damage increase'","in":"80% of the damage increase per Barrage Wave of this skill is also applied to Comet's Hit Damage","ok":false}
+{"in":"80% of the damage increase per Barrage Wave of this skill is also applied to Comet's Hit Damage","inert":true,"ok":true}
 {"in":"85% of the Projectile Speed bonus is also applied to Projectile Damage","mods":[{"stat":"ProjectileSpeedToDamage","type":"Base","value":85.0}],"ok":true}
 {"in":"90% of the bonus and additional bonus to Attack Speed is also applied to Burst's Cooldown Recovery Speed","mods":[{"stat":"BurstCdrFromAttackSpeed","type":"Base","value":90.0}],"ok":true}
 {"in":"90% of the bonuses and additional bonuses for Max Damage is also applied to Damage Over Time","mods":[{"stat":"MaxDamageToDot","type":"Base","value":90.0}],"ok":true}

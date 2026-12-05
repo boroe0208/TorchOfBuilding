@@ -150,6 +150,7 @@ const Row kRows[] = {
     {"stasis vault active", "Stasis Vault active", G::Skills, K::Flag},
     {"purgatory uptime", "Purgatory uptime (%)", G::Skills, K::Percent},
     {"frostfire rampage uptime", "Frostfire Rampage uptime (%)", G::Skills, K::Percent},
+    {"big stride uptime", "Big Stride: moved 8 m in the last 4 s (% of the fight)", G::Skills, K::Percent},
     {"loud song", "Loud Song (not Bard Song)", G::Skills, K::Flag},
     {"on the tide", "You are on the Tide", G::Skills, K::Flag},
     {"enemy on the tide", "Enemy is on the Tide", G::Skills, K::Flag},

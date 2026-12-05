@@ -458,6 +458,8 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
                                              // Forking Thunder's card facts the loader reads.
                                              R"((?:electric spear )?forks up to \d+ times?(?:\(s\))?|forks into \d+ projectiles?(?:\(s\))? by default|)"
                                              R"(bonuses to projectile quantity apply to the number of secondary projectiles for each fork, up to \+\d+|)"
+                                             // Fallen Star: read in load/Skills.cpp (terra.barrageWaveToHit), applied in Channelling.cpp.
+                                             R"([\d.]+% of the damage increase per barrage wave of this skill is also applied to \w+'s hit damage|)"
                                              R"(secondary projectiles launched by this skill cannot return or be recalled\.?)$)");
     // Coverage pass, 2026-11-03: whole lines the owner's dummy rules already settle.
     static const Re kDummyRules = re(

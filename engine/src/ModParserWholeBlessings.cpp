@@ -1183,11 +1183,40 @@ TOB_NOINLINE void addDesecrationAndRatingRules(std::vector<Rule>& r) {
                      }});
 }
 
+// Steep Strike lines of supports and slates: Keen Edge, Big Stride and the Nether King's trigger.
+TOB_NOINLINE void addSteepStrikeRules(std::vector<Rule>& r) {
+    // Thunder Slash: Keen Edge: "-1 to the number of Multistrikes required for the supported skill's Steep Strike
+    // attempts": the card's 2 becomes 1.
+    r.push_back(Rule{re(R"(^([+-]?\d+) to the number of multistrikes required(?: for the supported skill)?'s steep strike attempts$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SteepEveryMultistrikes", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Thunder Slash: Big Stride: "After moving 8 m, the supported skill is guaranteed to launch a Steep Strike over the
+    // next 4s": every cast is a Steep Strike for 4 s after moving 8 m (owner, 2026-12-05); Config "big stride uptime"
+    // (%) sets how much of the fight that is (Attacks.cpp attackParts).
+    r.push_back(Rule{re(R"(^after moving [\d.]+ ?m, the supported skill is guaranteed to launch a steep strike over the next [\d.]+ ?s$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SteepStrikeAfterMoving", ModType::Base, 1.0));
+                         return true;
+                     }});
+    // Nether King's Banishment effect for Steep Strike: "+1% chance to trigger a Main Steep Strike Skill for every 1%
+    // Steep Strike Chance exceeding 100% when casting a Main Steep Strike Skill. +40% additional damage and +40% additional
+    // Skill Area for the triggered skill" (Attacks.cpp attackParts). The Skill Area part changes no DPS.
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% chance to trigger a main steep strike skill for every 1% steep strike chance exceeding 100% when casting a main steep strike skill\. \+?([\d.]+)% additional damage and \+?[\d.]+% additional skill area for the triggered skill$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SteepTriggerPerExcess", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("SteepTriggerDamage", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+}
+
 } // namespace
 
 void addBlessingLineRules(std::vector<Rule>& r) {
     addNumbedAndBlessingRules(r);
     addTheaShotgunAndRealmRules(r);
+    addSteepStrikeRules(r);
     addDesecrationAndRatingRules(r);
     addManaConsumedRules(r);
 }

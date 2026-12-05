@@ -820,10 +820,24 @@ TOB_NOINLINE void addMagusAndFocusRules(std::vector<Rule>& r) {
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("SelfIgnited", out); }});
 }
 
+// Combo Finisher Clones: Spectral Slash: Legion.
+TOB_NOINLINE void addComboCloneRules(std::vector<Rule>& r) {
+    // Spectral Slash: Legion: "The supported skill's Combo Finisher generates 1 additional Clone for each enemy within
+    // 15 m, up to 5" (owner, 2026-12-06: the dummy counts as 5 enemies, Config "enemy count"; each such Clone hits for
+    // the 30% the Clones from Combo Points do; Attacks.cpp).
+    r.push_back(Rule{re(R"(^the supported skill's combo finisher generates (\d+) additional clones? for each enemy within [\d.]+ ?m, up to (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ClonesPerEnemy", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("ClonesPerEnemyMax", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+}
+
 } // namespace
 
 void addMinionLineRules(std::vector<Rule>& r) {
     addTriggerAndTroopRules(r);
+    addComboCloneRules(r);
     addMagusAndFocusRules(r);
 }
 
