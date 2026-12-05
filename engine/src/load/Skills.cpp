@@ -328,6 +328,14 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     s.projectiles.cannotReturn = std::regex_search(text, kCannotReturn);
     static const std::regex kCannotRecall(R"((?:projectiles|projectiles fired by this skill|projectiles of this skill) cannot [a-z, ]*\brecall\b)");
     s.projectiles.cannotRecall = std::regex_search(text, kCannotRecall);
+    static const std::regex kExplosionOnDemolisher(R"(when the skill consumes demolisher charge, \w+ cause explosions? on hit)");
+    // The card's summary says it (its level rows do not).
+    s.explosionOnDemolisher = std::regex_search(text, kExplosionOnDemolisher);
+    for (const auto& group : arr(card, "description"))
+        if (group.is_array())
+            for (const auto& l : group)
+                if (l.is_string() && std::regex_search(normalizeText(l.get<std::string>()), kExplosionOnDemolisher))
+                    s.explosionOnDemolisher = true;
     static const std::regex kBeamsHitSame(R"(the beams fired (?:and explosions caused )?by the skill can hit the same enemy)");
     static const std::regex kBaseBeams(R"(fires (\d+) beams? in its base state)");
     if (std::regex_search(text, kBeamsHitSame)) {

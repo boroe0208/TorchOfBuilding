@@ -1912,11 +1912,50 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     CHECK(three.dps < held.dps);
     build["config"]["vars"]["stack of repentance"] = 20;   // capped at the max
     CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(held.dps));
-    // Upheaval's +46% is the explosion part's own multiplier: the pummel and the explosion are the same 369% otherwise.
-    auto part = [&](const std::string& name) {
-        const auto c = std::ranges::find_if(held.components, [&](const auto& p) { return p.name == name; });
-        REQUIRE(c != held.components.end());
+    // Owner, 2026-12-05: a throw of Escapist bombs is one use for Obliterate and Demolisher Charge (every bomb of it takes
+    // them); 1.98 throws a second against Obliterate's 0.5 s enhance every throw.
+    auto dps = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("DPS"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(dps(held, "Obliterate on 100% of 1.98 throws a second"));
+    CHECK(dps(held, "consumed by 17% of throws"));
+    // Upheaval's +46% is the explosion part's own multiplier, and the Embers explode only on a throw that consumes a
+    // Demolisher Charge (the card; owner, 2026-12-05), so the explosion is below the pummel without it.
+    auto part = [](const SkillDpsResult& r, const std::string& name) {
+        const auto c = std::ranges::find_if(r.components, [&](const auto& p) { return p.name == name; });
+        REQUIRE(c != r.components.end());
         return c->dps;
     };
-    CHECK(part("explosion") == Approx(part("pummel") * 1.46));
+    build["config"]["vars"].erase("stack of repentance");
+    for (auto& support : build["skills"]["active"][0]["supports"])
+        if (support.is_object() && support.value("name", "") == "Hammer of Ash: Upheaval (Magnificent)") support["lines"].erase(1);
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(plain, "explosion") < part(plain, "pummel"));
+    CHECK(part(held, "explosion") / part(held, "pummel") == Approx(part(plain, "explosion") / part(plain, "pummel") * 1.46));
+}
+
+TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the skill leaves (owner, 2026-12-05)") {
+    // Kaleidoscope: +65% additional Erosion, Elemental or Physical Damage by turns. Hammer of Ash's Physical goes to Fire
+    // (its card), then Obliterate takes the Fire to Erosion, so every buff reaches all of it: x1.65 all the time, and
+    // the Elemental one alone is the full x1.65 too.
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    const nlohmann::json build = nlohmann::json::parse(in);
+    auto with = [&](const std::vector<std::string>& extra) {
+        nlohmann::json b = build;
+        for (auto& item : b["items"]) {
+            if (item.value("name", "") != "Kaleidoscope") continue;
+            nlohmann::json kept = nlohmann::json::array();
+            for (const auto& l : item["lines"]) {
+                if (l.get<std::string>().starts_with("Gains the following")) break;
+                kept.push_back(l);
+            }
+            for (const auto& l : extra) kept.push_back(l);
+            item["lines"] = kept;
+        }
+        return calculateMainSkillDps(loadBuild(gameData(), b)).dps;
+    };
+    const double none = with({});
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(none * 1.65));
+    CHECK(with({"+65% additional Elemental Damage"}) == Approx(none * 1.65));
+    CHECK(with({"+65% additional Physical Damage"}) == Approx(none * 1.65));
 }

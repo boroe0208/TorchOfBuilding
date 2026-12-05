@@ -253,6 +253,7 @@ struct CalcContext {
 
     // --- Escapist.cpp ---------------------------------------------------------------------------------------
     bool throwsBombs{};
+    double usesPerThrow = 1.0;   // Escapist: uses of the skill a throw (attackRate)
     double bombCritChance = 0.0;
     double overloadsPerSecond = 0.0;
     double machineCasts = 0.0;

@@ -1001,8 +1001,12 @@ SkillDpsResult calc::calculateWithCastShares(const BuildState& build) {
     const Mod* ash = (tags & bit(SkillTag::Fire)) ? first("AshEvery") : nullptr;
     if (!momentum && !windfield && !obliterate && !ash) return calculateMainOnly(build);
 
-    const double casts = calculateMainOnly(build).castsPerSecond;
-    auto oneCastEvery = [casts](double interval) { return casts * interval > 1.0 ? 1.0 / (casts * interval) : 1.0; };
+    const SkillDpsResult plainMain = calculateMainOnly(build);
+    const double casts = plainMain.castsPerSecond;
+    // "Your next Main Skill" enhances a whole throw of Escapist bombs, every bomb of it (owner, 2026-12-05, Obliterate;
+    // ASSUMED the same for the other "next Main Skill" lines): one throw per interval.
+    const double throws = casts / std::max(1.0, plainMain.usesPerThrow);
+    auto oneCastEvery = [throws](double interval) { return throws * interval > 1.0 ? 1.0 / (throws * interval) : 1.0; };
     BuildState state = build;
     std::string notes;
     // Every "+X% for the next Main Skill every N s" (Momentum, Ronin): one use per interval gets it.
@@ -1017,7 +1021,7 @@ SkillDpsResult calc::calculateWithCastShares(const BuildState& build) {
             m.requiredTags = each.requiredTags;
             m.source = each.source + " (next Main Skill)";
             state.mods.add(std::move(m));
-            notes += std::format("{} on {:.0f}% of {:.2f} casts a second. ", each.source, share * 100.0, casts);
+            notes += std::format("{} on {:.0f}% of {:.2f} {} a second. ", each.source, share * 100.0, throws, plainMain.usesPerThrow > 1.0 ? "throws" : "casts");
         }
     if (windfield) {
         const double lasts = windfield->value * (1.0 + build.mods.sum(ModType::Increased, {"SkillEffectDuration"}, ctx) / 100.0) *
@@ -1053,17 +1057,24 @@ SkillDpsResult calc::calculateWithCastShares(const BuildState& build) {
         BuildState enhanced = state;
         enhanced.config.flags["enhanced by obliterate"] = true;
         enhanced.config.vars["obliterate share"] = share;
+        // Obliterate converts what the skill's other conversions leave (owner, 2026-12-05: Hammer of Ash's Physical goes to
+        // Fire, then Obliterate takes the Fire to Erosion).
         for (const char* from : {"physical", "fire", "cold", "lightning"}) {
+            double taken = 0.0;
+            for (const Mod& c : state.mods.mods())
+                if (c.stat == "ConvertDamage" && c.group.starts_with(std::string(from) + ">") && state.mods.applies(c, ctx))
+                    taken += state.mods.effectiveValue(c, ctx);
+            if (taken >= 100.0) continue;
             Mod m;
             m.stat = "ConvertDamage";
             m.type = ModType::Base;
-            m.value = 100.0;
+            m.value = 100.0 - taken;
             m.group = std::string(from) + ">erosion";
             m.source = "Obliterate";
             enhanced.mods.add(std::move(m));
         }
         blendResults(r, calculateMainOnly(enhanced), share);
-        notes += std::format("Obliterate on {:.0f}% of {:.2f} casts a second. ", share * 100.0, casts);
+        notes += std::format("Obliterate on {:.0f}% of {:.2f} {} a second. ", share * 100.0, throws, plainMain.usesPerThrow > 1.0 ? "throws" : "casts");
     }
     if (ash && casts > 0.0) {
         constexpr double kAshDamage = 30.0;
