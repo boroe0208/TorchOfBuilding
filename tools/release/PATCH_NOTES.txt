@@ -14,6 +14,39 @@ Summary tab
   Pactspirit's whole chain, Micro to major node, with its Fates in their slots.
 - Up to four columns as the window allows, and on a big screen everything scales up to fill it.
 
+Notes tab
+- A Notes tab beside the results holds notes for each editing tab, with bold, italic, underline, colours and
+  bullet lists. Notes are saved with the build and go with share codes and build links.
+
+Custom modifiers
+- Lines starting with # or / are comments, and a named effect typed there (Oracle of the Saints, a Vorax graft, a
+  Dirge) stands for its lines, as on gear.
+
+Damage
+- Hammer of Ash, from the owner's in-game tests: an uncharged use hits once (the pummel, else one Ember); a use that
+  consumes a Demolisher Charge fires Embers that all explode and shotgun with the pummel; Upheaval's bonus reaches
+  the explosions. New Config rows for the explosions hitting the dummy and being out of pummel range.
+- Escapist bombs: a throw is one use for Obliterate, Demolisher Charge and other "next Main Skill" lines; Obliterate
+  converts what the skill's own conversions leave; Kitty Express's Firepower Coverage throws trigger the Main Skill
+  and take no hand-cast time.
+- Formation Breaker gains Demolisher Charges from your Sentry placements, including another skill's Sentries, and
+  those Sentries count for "enemies in proximity to Sentries".
+- Deterioration: every landing hit adds its own stack, Duration lines add into one multiplier, Ruinous Star's
+  stacks tick until they expire, and Passivation applies in full.
+- Profane and Repentance; Friend of Spirit Magi's Origin Effect.
+- Thunder Slash: Big Stride (Config uptime) and Keen Edge; the Nether King's Steep Strike Banishment effect; Spectral
+  Slash: Legion's Clones.
+- Youga's Twisted Spacetime reap every 2 s; Scorching Pulse counts recent reaps; Manifold Entanglement works as
+  Spell Tangle; Burst of Anger is up all fight against an Elite; Ring of Blades: Blade Formation's blades; Mortal's
+  Reverie's Focus Speed; a prism's Legendary Medium Talent effects.
+- Kaleidoscope-style buffs gained by turns add into one multiplier.
+
+Follower
+- A buff two follower skills give is one line at the larger uptime; Shadow Dash III's debuff holds all its stacks.
+
+Fixes
+- Fallen Star's Comet line is no longer reported as unsupported.
+
 0.11.4-alpha
 ------------
 Damage
