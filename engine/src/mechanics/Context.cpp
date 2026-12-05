@@ -76,6 +76,10 @@ void CalcContext::situationDefaults() {
     // Desperation's "for every 5% Life lost": sealed Life counts as lost (owner, 2026-10-31), the rest assumed full;
     // Config "life lost" (%) sets it.
     if (!cfg.var("life lost")) cfg.vars["life lost"] = r.defences.sealedLifePercent;
+    // Goddess of Deception's Divinity "when having both Sealed Mana and Life": on when both are sealed (in-game sheet
+    // x1.10, owner's Selena 2 Test, 2026-12-05).
+    if (!cfg.flags.contains("sealed mana and life"))
+        cfg.flags["sealed mana and life"] = r.defences.sealedManaPercent > 0.0 && r.defences.sealedLifePercent > 0.0;
     // Storm Field's Currents: the dummy and you (owner); minions add more. Tidewell: the dummy sits at 5 Slow stacks.
     if (!cfg.var("currents targets")) cfg.vars["currents targets"] = 2.0;
     if (!cfg.var("slow stacks")) cfg.vars["slow stacks"] = 5.0;

@@ -17,6 +17,17 @@ TEST_CASE("Dual wielding's +30% Attack Block reaches the defences, with the line
     CHECK(lined.spellBlock == Approx(two.spellBlock + 10.0));
 }
 
+TEST_CASE("Lines while Blur is active reach the defences (Stealth Stab, issue #11)") {
+    nlohmann::json build = attackBuild(false, false);
+    const double plain = calculateMainSkillDps(loadBuild(attackData(), build)).defences.physicalEhp.taken;
+    build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"},
+                              {"lines", {"Has Blur", "[Stealth Stab] -15% additional damage taken while Blur is active"}}});
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).defences.physicalEhp.taken == Approx(plain * 0.85));
+    // No Blur source, no Blur.
+    build["items"].back()["lines"] = {"[Stealth Stab] -15% additional damage taken while Blur is active"};
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).defences.physicalEhp.taken == Approx(plain));
+}
+
 TEST_CASE("Life Regeneration: % of Max Life and flat, times Life Regeneration Speed, Tenacity stacks and a follower's buff") {
     nlohmann::json build = attackBuild(false, false);
     build["items"].push_back({{"slot", "Ring 1"},
@@ -119,6 +130,18 @@ TEST_CASE("Sealed Mana: card % x supports' Mana Cost Multipliers / Sealed Mana C
     CHECK(life.sealedLife == Approx(1337 * 0.5));
     REQUIRE(life.seals.size() == 1);
     CHECK(life.seals[0].life);
+    // Goddess of Deception's Divinity: on only with both Mana and Life sealed (owner's in-game sheet, 2026-12-05).
+    auto hit = [&](std::initializer_list<const char*> lines) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["passive"] = bare;
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        return calculateMainSkillDps(loadBuild(data, build)).averageHit;
+    };
+    const char* both = "+10% additional damage when having both Sealed Mana and Life";
+    CHECK(hit({both}) == Approx(hit({})));
+    CHECK(hit({both, "Seals 10% Max Life"}) == Approx(hit({"Seals 10% Max Life"}) * 1.1));
 }
 
 TEST_CASE("Lines scaling with Max Mana read the calculated value") {

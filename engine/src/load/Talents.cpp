@@ -19,16 +19,6 @@ bool prophecyOfRevelation(const nlohmann::json& build) {
     return false;
 }
 
-// The points a page needs for its first core talent (the board's lowest; 24 when the board lists none).
-int firstCorePoints(const nlohmann::json& board) {
-    int least = 0;
-    for (const auto& c : board.value("core_talents", nlohmann::json::array())) {
-        const int need = c.value("required_points", 0);
-        if (need > 0 && (least == 0 || need < least)) least = need;
-    }
-    return least > 0 ? least : 24;
-}
-
 void loadTalents(BuildState& b, const GameData& data, const nlohmann::json& talents, bool revelation) {
     static const std::regex kWithinArea(R"(^All (Micro|Medium|Legendary Medium) Talent within the area also gain: (.*)$)");
     static const std::regex kActivating(R"(^When activating (\d+) Legendary Medium Talent within the area, (.*)$)");
@@ -56,13 +46,11 @@ void loadTalents(BuildState& b, const GameData& data, const nlohmann::json& tale
         if (prism) area = prismAreaCells(*prism, panel["prism"].value("area", ""));
         int areaPoints[5] = {};
         int areaLegendaryActive = 0;
-        int pagePoints = 0;
 
         for (const auto& n : panel.value("nodes", nlohmann::json::array())) {
             const Cell cell{n[0].get<int>(), n[1].get<int>()};
             const int points = n[2];
             if (cell == prism || cell == inverse) continue;
-            pagePoints += points;
             // In an Inverse Image's mirrored area the talent shown is the mirrored source.
             const auto mirrored = inverseSource(panel, cell);
             const nlohmann::json* node = nodeAt(mirrored ? *mirrored : cell);
@@ -92,12 +80,10 @@ void loadTalents(BuildState& b, const GameData& data, const nlohmann::json& tale
         if (panel.contains("prism")) {
             const std::string prismSource = "Prism: " + p.value("name", "");
             addLines(b, p.value("lines", nlohmann::json::array()), prismSource);
-            // The core talent needs its points too. A replacement core is the page's only option, so it counts as
-            // picked once the page has a core talent's points (owner, 2026-12-05, issue #11: a page left with no core).
-            const bool picked = !panel.value("core", nlohmann::json::array()).empty();
-            if (picked) addLines(b, p.value("core_add", nlohmann::json::array()), prismSource);
-            if (picked || (replaced && pagePoints >= firstCorePoints(*board)))
+            if (!panel.value("core", nlohmann::json::array()).empty()) {   // the core talent needs its points too
+                addLines(b, p.value("core_add", nlohmann::json::array()), prismSource);
                 addLines(b, p.value("core_replace", nlohmann::json::array()), prismSource);
+            }
             std::smatch m;
             const std::string slot2 = p.value("slot2", "");
             if (std::regex_match(slot2, m, kWithinArea)) {

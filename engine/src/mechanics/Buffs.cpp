@@ -118,6 +118,7 @@ void CalcContext::blur() {
     }
     cfg.vars["blur rating"] = rating;
     cfg.flags["blur"] = rating > 0;
+    blurDefences();
     r.blurRating = rating;
     r.blurCycle = rating > 0 ? cycle : 0.0;
     r.blurRefreshed = rating > 0 && refreshed;
@@ -149,6 +150,20 @@ void CalcContext::blur() {
 }
 
 // Night Feather Entanglement (Witch of the Night): one stack per active Tangle, max 2.
+// The defences were worked out before Blur was known: again with it, when a line reads it ("[Stealth Stab] -15% additional
+// damage taken while Blur is active", issue #11).
+void CalcContext::blurDefences() {
+    if (!cfg.flag("blur") || build.config.flags.contains("blur")) return;
+    const bool reads = std::ranges::any_of(build.mods.mods(), [](const Mod& m) {
+        return std::ranges::any_of(m.conditions, [](const Condition& c) { return c.flag == "blur"; });
+    });
+    if (!reads) return;
+    BuildState blurred = build;
+    blurred.config.flags["blur"] = true;
+    for (const Mod& m : elixirs) blurred.mods.add(m);
+    r.defences = calculateDefences(blurred);
+}
+
 void CalcContext::playerBuffs() {
     if (flagSet("NightFeatherSource")) {
         const double stacks = std::min(2.0, r.tangles);

@@ -1038,7 +1038,7 @@ TOB_NOINLINE void addSelenaRules(std::vector<Rule>& r) {
     selena(R"(^tide grants an additional effect: \+?([\d.]+)% additional damage against enemies on the tide$)",
            [=](const std::smatch& m, std::vector<Mod>& out) { out.push_back(tide(make("Damage", ModType::Additional, std::stod(m[1].str())), true)); });
     // Idyll of the Tide: Config "idyll of the tide stacks" (ASSUMED: all 15 on a dummy; question 12).
-    selena(R"(^tide grants the following additional effects: for every 1 m moved in the tide, ([\d.]+)% additional damage while in the tide\. stacks up to (\d+) times?.*$)",
+    selena(R"(^tide grants the following additional effects: for every 1 m moved in the tide, \+?([\d.]+)% additional damage while in the tide\. stacks up to (\d+) times?.*$)",
            [=](const std::smatch& m, std::vector<Mod>& out) {
                Mod mod = tide(make("Damage", ModType::Additional, std::stod(m[1].str())), false);
                mod.per = PerStat{.var = "idyll of the tide stacks", .per = 1.0, .maxStacks = std::stod(m[2].str())};

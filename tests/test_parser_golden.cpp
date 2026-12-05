@@ -79,6 +79,7 @@ nlohmann::json toJson(const Mod& m) {
         if (p.limit) per["limit"] = number(*p.limit);
         if (p.maxStacks) per["maxStacks"] = number(*p.maxStacks);
         if (p.maxSteps) per["maxSteps"] = number(*p.maxSteps);
+        if (p.random) per["random"] = true;
         j["per"] = per;
     }
     if (!m.skillScope.empty()) j["skillScope"] = m.skillScope;

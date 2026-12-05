@@ -41,6 +41,10 @@ struct PerStat {
     // "Per +3% Sealed Mana Compensation": a % step counts its fractions (owner, 2026-10-31: 52.5% gives 17.5 steps,
     // the sheet's 35% Aura Effect). Other steps count whole.
     bool exact = false;
+    // The variable is the mean of a count that comes at random (Critical Strikes dealt recently): the steps are
+    // averaged over its Poisson spread, capped at maxSteps (owner, 2026-12-05: a cap of 3 cuts the windows with
+    // more).
+    bool random = false;
 };
 
 // A mod only applies while its conditions hold. Either a named flag (set or, when negated, not

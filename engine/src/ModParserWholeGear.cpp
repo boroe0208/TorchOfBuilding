@@ -810,6 +810,13 @@ TOB_NOINLINE void addSet4SupportRules(std::vector<Rule>& r) {
                          out.push_back(make("MaxAfflictionDotDamage", ModType::Additional, std::stod(m[1].str())));
                          return true;
                      }});
+    // Psychic's Legendary Medium talent: "-8% All Resistance when the enemy has max Affliction", the enemy's (owner,
+    // 2026-12-05, issue #11), cut as Scorch cuts it (CalcContext::maxAffliction).
+    r.push_back(Rule{re(R"(^-([\d.]+)% all resistance when the enemy has max affliction$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MaxAfflictionResistanceCut", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
     // J10: the Nether King slate's "+1% additional Erosion Damage on Hit. Stacks up to 12 time(s). Lasts 3 s": at max.
     r.push_back(Rule{re("^" + std::string(kNum) + R"(% additional erosion damage on hit\.)" + times.substr(0, times.size() - 1) +
                         R"(\. lasts [\d.]+ ?s$)"),

@@ -108,9 +108,33 @@ bool ModDB::applies(const Mod& mod, const EvalContext& ctx) const {
     return true;
 }
 
+namespace {
+// E[f(min(N, cap))] for N Poisson with mean `mean` (no cap: the sum runs until the terms vanish).
+template <class F> double poissonAverage(double mean, std::optional<double> cap, F f) {
+    if (mean <= 0.0) return f(0.0);
+    const int last = cap ? static_cast<int>(std::floor(*cap)) : std::max(50, static_cast<int>(mean * 4.0 + 50.0));
+    double term = std::exp(-mean), seen = 0.0, sum = 0.0;
+    for (int k = 0; k < last; ++k) {
+        sum += term * f(k);
+        seen += term;
+        term *= mean / (k + 1);
+    }
+    return sum + (1.0 - seen) * f(last);   // everything at or past the cap
+}
+} // namespace
+
+double ModDB::multipliesFactor(const Mod& mod, const EvalContext& ctx) const {
+    const double step = 1.0 + mod.value * effectScale(mod, ctx) / 100.0;
+    const PerStat& p = *mod.per;
+    if (p.random && p.per > 0.0)
+        return poissonAverage(varValue(p.var, ctx, &p) / p.per, p.maxSteps, [&](double k) { return std::pow(step, k); });
+    return std::pow(step, perSteps(mod, ctx));
+}
+
 double ModDB::perSteps(const Mod& mod, const EvalContext& ctx) const {
     const PerStat& p = *mod.per;
     double var = varValue(p.var, ctx, &p);
+    if (p.random && p.per > 0.0) return poissonAverage(var / p.per, p.maxSteps, [](double k) { return k; });
     const double steps = p.per <= 0 ? 0.0 : p.exact ? var / p.per : std::floor(var / p.per + 1e-9);
     return p.maxSteps ? std::min(steps, *p.maxSteps) : steps;
 }
@@ -235,8 +259,7 @@ double ModDB::more(std::initializer_list<std::string_view> stats, const EvalCont
             continue;
 
         if (m.type == ModType::Additional && m.per && m.per->multiplies) {
-            double step = 1.0 + m.value * effectScale(m, ctx) / 100.0;
-            product *= std::pow(step, perSteps(m, ctx));
+            product *= multipliesFactor(m, ctx);
             continue;
         }
 
@@ -274,7 +297,7 @@ std::vector<ModDB::Contribution> ModDB::contributions(ModType type, std::initial
         if (m.type != type || !statMatches(m, stats) || !applies(m, ctx)) continue;
         // "(multiplies)" compounds per step (as in more()): list its compounded total, not value x steps.
         if (m.type == ModType::Additional && m.per && m.per->multiplies)
-            out.push_back({&m, (std::pow(1.0 + m.value * effectScale(m, ctx) / 100.0, perSteps(m, ctx)) - 1.0) * 100.0});
+            out.push_back({&m, (multipliesFactor(m, ctx) - 1.0) * 100.0});
         else
             out.push_back({&m, effectiveValue(m, ctx)});
     }

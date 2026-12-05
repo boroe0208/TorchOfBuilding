@@ -766,6 +766,36 @@ TEST_CASE("Precise: Safety in Numbers counts your minions and your follower as a
     CHECK(loadBuild(attackData(), build).config.var("allies affected").value_or(-1) == Approx(5));
 }
 
+TEST_CASE("A follower's Pain Amplification multiplies the DoT the dummy takes (owner, 2026-12-05, issue #11)") {
+    nlohmann::json build = attackBuild(false, false);
+    build["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"},
+                              {"lines", {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"}}});
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(attackData(), build));
+    build["follower"] = {{"name", "Test Follower"},
+                         {"player_lines", {"Clears 10 Affliction when this skill deals damage. Interval: 2s. +12% additional "
+                                           "Damage Over Time taken by the target for 8s"}}};
+    const SkillDpsResult amplified = calculateMainSkillDps(loadBuild(attackData(), build));
+    REQUIRE(ailmentDps(plain, "trauma") > 0.0);
+    CHECK(ailmentDps(amplified, "trauma") == Approx(ailmentDps(plain, "trauma") * 1.12));
+    CHECK(amplified.hitDps == Approx(plain.hitDps));
+}
+
+TEST_CASE("A follower's Reaping Agony reaps the dummy's DoT on its own Recovery Time (owner, 2026-12-05, issue #11)") {
+    nlohmann::json build = attackBuild(false, false);
+    build["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"},
+                              {"lines", {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma", "+100% Reaping Duration",
+                                         "+100% Reaping Recovery Speed"}}});
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(attackData(), build));
+    const double trauma = ailmentDps(plain, "trauma");
+    REQUIRE(trauma > 0.0);
+    REQUIRE(plain.reapingDps == 0.0);
+    const char* agony = "Follower reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time "
+                        "against the same target";
+    // One per follower skill, each once a second; the player's Reaping Duration and Recovery Speed do not reach them.
+    build["follower"] = {{"name", "Test Follower"}, {"player_lines", {agony, agony, agony}}};
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).reapingDps == Approx(3 * 0.1 * trauma));
+}
+
 TEST_CASE("Nearby (6 m) and Proximity (4 m) are assumed unless the Config says the player stands further away") {
     // Owner, 2026-10-28.
     auto run = [](std::initializer_list<const char*> lines, std::initializer_list<const char*> flags) {

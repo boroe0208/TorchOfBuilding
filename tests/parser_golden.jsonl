@@ -410,6 +410,7 @@
 {"in":"+12% Tangle Damage Enhancement","mods":[{"group":"tangle damage enhancement","requiredTags":4398046511104,"stat":"Damage","type":"Bucket","value":12.0}],"ok":true}
 {"in":"+12% Warcry Cooldown Recovery Speed","mods":[{"stat":"WarcryCooldownRecoverySpeed","type":"Increased","value":12.0}],"ok":true}
 {"in":"+12% additional Attack Damage dealt to Nearby enemies","mods":[{"conditions":[{"atLeast":0.0,"flag":"not nearby the enemy","negate":true,"var":""}],"requiredTags":1,"stat":"Damage","type":"Additional","value":12.0}],"ok":true}
+{"in":"+12% additional Damage Over Time taken by the target for 8s","mods":[{"stat":"DotDamageTaken","type":"Additional","value":12.0}],"ok":true}
 {"in":"+12% additional Elemental Damage for Minions summoned by this skill","mods":[{"damageTypes":14,"requiredTags":35184372088832,"stat":"Damage","type":"Additional","value":12.0}],"ok":true}
 {"in":"+12% additional Erosion Damage to an enemy for each type of Crowd Control Effect they are under","mods":[{"damageTypes":16,"per":{"exact":false,"multiplies":false,"per":1.0,"var":"crowd control types"},"stat":"Damage","type":"Additional","value":12.0}],"ok":true}
 {"in":"+12% additional Hit Fire Damage to enemies with Max Affliction","mods":[{"damageTypes":2,"stat":"MaxAfflictionHitDamage","type":"Additional","value":12.0}],"ok":true}
@@ -654,7 +655,7 @@
 {"in":"+19% Lightning Resistance","mods":[{"stat":"LightningResistance","type":"Base","value":19.0}],"ok":true}
 {"in":"+19% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":19.0}],"ok":true}
 {"in":"+19% additional Elemental Damage dealt by Spell Skills","mods":[{"damageTypes":14,"requiredTags":2,"stat":"Damage","type":"Additional","value":19.0}],"ok":true}
-{"in":"+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)","mods":[{"per":{"exact":false,"maxSteps":4.0,"multiplies":true,"per":1.0,"var":"critical strike dealt recently"},"stat":"TraumaDamage","type":"Additional","value":19.0}],"multiplies":true,"ok":true}
+{"in":"+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)","mods":[{"per":{"exact":true,"maxSteps":4.0,"multiplies":true,"per":1.0,"random":true,"var":"critical strike dealt recently"},"stat":"TraumaDamage","type":"Additional","value":19.0}],"multiplies":true,"ok":true}
 {"in":"+19% additional damage for the supported skill when having at least 6 unfired Frost Bolt(s)","mods":[{"conditions":[{"atLeast":6.0,"flag":"","negate":false,"var":"unfired bolts"}],"stat":"Damage","type":"Additional","value":19.0}],"ok":true,"supportScoped":true}
 {"in":"+19% chance for Attacks to inflict Paralysis on hit","mods":[{"requiredTags":1,"stat":"InflictParalysis","type":"Flag","value":19.0}],"ok":true}
 {"in":"+19% chance for Synthetic Troop Minions to deal Double Damage","mods":[{"requiredTags":35184372088832,"stat":"DoubleDamageChance","type":"Base","value":19.0}],"ok":true}
@@ -1586,6 +1587,7 @@
 {"in":"+5.6% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":5.6}],"ok":true}
 {"in":"+5.6% additional Physical Damage while having Fervor","mods":[{"conditions":[{"atLeast":0.0,"flag":"fervor","negate":false,"var":""}],"damageTypes":1,"stat":"Damage","type":"Additional","value":5.6}],"ok":true}
 {"in":"+5.6% chance to inflict Trauma","mods":[{"group":"trauma","stat":"AilmentChance","type":"Base","value":5.6}],"ok":true}
+{"in":"+50 Affliction inflicted per second","mods":[{"stat":"AfflictionPerSecond","type":"Base","value":50.0}],"ok":true}
 {"in":"+50 Critical Strike Rating for this gear","mods":[{"stat":"WeaponCritRating","type":"Base","value":50.0}],"ok":true}
 {"in":"+50 Gear Armor","mods":[{"stat":"Armor","type":"Base","value":50.0}],"ok":true}
 {"in":"+50 Max Energy Shield","mods":[{"stat":"MaxEnergyShield","type":"Base","value":50.0}],"ok":true}
@@ -2170,6 +2172,7 @@
 {"in":"-7.45% additional Hit Damage taken, up to -50% additional damage","inert":true,"ok":true}
 {"in":"-7.75% additional Hit Damage taken, up to -50% additional damage","inert":true,"ok":true}
 {"in":"-75% Cast Speed","mods":[{"stat":"CastSpeed","type":"Increased","value":-75.0}],"ok":true}
+{"in":"-8% All Resistance when the enemy has max Affliction","mods":[{"stat":"MaxAfflictionResistanceCut","type":"Base","value":8.0}],"ok":true}
 {"in":"-8% Defense","mods":[{"stat":"Armor","type":"Increased","value":-8.0},{"stat":"Evasion","type":"Increased","value":-8.0},{"stat":"MaxEnergyShield","type":"Increased","value":-8.0}],"ok":true}
 {"in":"-8% additional damage taken when Pure Heart is active","mods":[{"conditions":[{"atLeast":0.0,"flag":"pure heart is active","negate":false,"var":""}],"stat":"IncomingDamage","type":"Additional","value":-8.0}],"ok":true}
 {"in":"-8.05% additional Hit Damage taken, up to -50% additional damage","inert":true,"ok":true}
@@ -2621,6 +2624,7 @@
 {"in":"Charge:","inert":true,"ok":true}
 {"in":"Charges forward 3.5m. If the enemy is too far away, instead charges 6m","inert":true,"ok":true}
 {"in":"Chromatic Shot:","inert":true,"ok":true}
+{"in":"Clears 10 Affliction when this skill deals damage. Interval: 2s. +12% additional Damage Over Time taken by the target for 8s","mods":[{"stat":"DotDamageTaken","type":"Additional","value":12.0}],"ok":true}
 {"in":"Click the Trait Skill to cast God's Boon","inert":true,"ok":true}
 {"in":"Click the Trait Skill to inflict Desecration on the enemy with the highest rarity within 15m. Cooldown: 5s. Inflicts one-third of the max stacks each time (rounded up)","mods":[{"stat":"InflictDesecration","type":"Flag","value":1.0}],"ok":true}
 {"in":"Click the Trait Skill to reload the magazine. Base reloading time is 0.6 s","mods":[{"stat":"ReloadTime","type":"Base","value":0.6}],"ok":true}
@@ -2899,6 +2903,7 @@
 {"in":"Focus energy to create an ice prison Near yourself and the Pact Holder, which debuffs Frostbitten enemies inside every second and makes them take +10% additional Cold Damage, up to 4 stacks, for 6s. Cooldown: 10s","mods":[{"group":"4|6|10","stat":"IceCage","type":"Base","value":10.0}],"ok":true}
 {"in":"Focus energy to create an ice prison Near yourself and the Pact Holder, which debuffs Frostbitten enemies inside every second and makes them take +10% additional Cold Damage, up to 4 stacks, for 6s. Cooldown: 20s","mods":[{"group":"4|6|20","stat":"IceCage","type":"Base","value":10.0}],"ok":true}
 {"in":"Focus energy to create an ice prison Near yourself and the Pact Holder, which debuffs Frostbitten enemies inside every second and makes them take +13% additional Cold Damage, up to 4 stacks, for 6s. Cooldown: 10s","mods":[{"group":"4|6|10","stat":"IceCage","type":"Base","value":13.0}],"ok":true}
+{"in":"Follower reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time against the same target","mods":[{"group":"1","stat":"FollowerReapSource","type":"Base","value":0.1}],"ok":true}
 {"in":"For each Attack Horizontal Projectile Skill used recently, +10% Storm Effect. Stacks up to 10 time(s)","mods":[{"group":"10","stat":"StormEffectPerUse","type":"Base","value":10.0}],"ok":true}
 {"in":"For each Minion on the field, all Minions +4% additional Movement Speed.","inert":true,"ok":true}
 {"in":"For each Minion on the field, all Minions +4.25% additional damage.","mods":[{"per":{"exact":false,"multiplies":false,"per":1.0,"var":"minions on the field"},"requiredTags":35184372088832,"stat":"Damage","type":"Additional","value":4.25}],"ok":true}
@@ -3350,6 +3355,7 @@
 {"in":"Reaping removes enemy's Affliction","mods":[{"stat":"ReapRemovesAffliction","type":"Base","value":100.0}],"ok":true}
 {"in":"Reaping:","inert":true,"ok":true}
 {"in":"Reaps 0.16 s of Trauma Damage when dealing Damage Over Time. The effect has a 1 s Recovery Time against the same target","mods":[{"group":"dot|1|trauma","stat":"ReapSource","type":"Base","value":0.16}],"ok":true}
+{"in":"Reaps 0.1s of Damage Over Time when dealing Damage Over Time. The effect has a 1s Recovery Time against the same target","mods":[{"group":"dot|1","stat":"ReapSource","type":"Base","value":0.1}],"ok":true}
 {"in":"Reaps 0.2 s of Damage Over Time when inflicting Ignite. The effect has a 1 s Recovery Time against the same target","mods":[{"group":"inflict:ignite|1","stat":"ReapSource","type":"Base","value":0.2}],"ok":true}
 {"in":"Reaps 0.2 s of Damage Over Time when inflicting Wilt. The effect has a 1 s Recovery Time against the same target","mods":[{"group":"inflict:wilt|1","stat":"ReapSource","type":"Base","value":0.2}],"ok":true}
 {"in":"Reaps 0.2 s of Damage Over Time when inflicting an Ailment. The effect has a 1 s Recovery Time against the same target","mods":[{"group":"inflict:any|1","stat":"ReapSource","type":"Base","value":0.2}],"ok":true}
@@ -3673,6 +3679,7 @@
 {"in":"Thunder Spike:","inert":true,"ok":true}
 {"in":"Thundercloud:","inert":true,"ok":true}
 {"in":"Thunderstrike:","inert":true,"ok":true}
+{"in":"Tide grants the following additional effects: For every 1 m moved in the Tide, +1% additional damage while in the Tide. Stacks up to 15 time(s) and lasts until Tide is completely lost","mods":[{"conditions":[{"atLeast":0.0,"flag":"on the tide","negate":false,"var":""}],"effectStat":"TideEffect","per":{"exact":false,"maxStacks":15.0,"multiplies":false,"per":1.0,"var":"idyll of the tide stacks"},"stat":"Damage","type":"Additional","value":1.0}],"ok":true}
 {"in":"Torment gains an additional effect: +4% additional Reaping Recovery Speed","mods":[{"conditions":[{"atLeast":0.0,"flag":"torment","negate":false,"var":""}],"effectStat":"TormentEffect","stat":"ReapingRecoverySpeed","type":"Additional","value":4.0}],"ok":true,"playerBuff":true}
 {"in":"Trigger Lv. 25 Corruption Curse on hit. Cooldown: 1 s.","mods":[{"group":"corruption","stat":"TriggeredSkill","type":"Base","value":25.0},{"group":"corruption","stat":"TriggeredSkillInterval","type":"Base","value":1.0}],"ok":true}
 {"in":"Trigger the Main Skill for every 2 m of movement. Interval: 3 s","mods":[{"stat":"MainSkillTriggerInterval","type":"Base","value":3.0}],"ok":true}

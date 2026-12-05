@@ -127,6 +127,21 @@ TEST_CASE("Reaping when inflicting an ailment, typed reaps and Trauma Reaping Du
     // No Ignite inflicted, so it never triggers.
     CHECK(reap({"Reaps 0.2 s of Damage Over Time when inflicting Ignite. The effect has a 1 s Recovery Time against the "
                 "same target"}) == 0.0);
+    // Trauma is one instance at a time: a new one is inflicted only by a higher roll or once the current one (4 s) has
+    // run out (owner's clips, 2026-12-05). So more than once a Trauma (a few higher rolls follow each fresh one), and the
+    // 1 s Recovery Time swallows those too close together: at most one a second.
+    {
+        const double hits = base.castsPerSecond * base.hitsPerCast;
+        REQUIRE(hits > 0.25);
+        const double perSecond = reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s Recovery "
+                                       "Time against the same target"}) / (0.2 * (w + t));
+        CHECK(perSecond > 1.0 / (4.0 + 1.0 / hits));
+        CHECK(perSecond < 1.0);
+        // The same every time (a fixed-seed run).
+        CHECK(reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s Recovery Time against the "
+                    "same target"}) == reap({"Reaps 0.2 s of Damage Over Time when inflicting Trauma. The effect has a 1 s "
+                                             "Recovery Time against the same target"}));
+    }
     // "Reaps 0.16 s of Trauma Damage when dealing Damage Over Time": only the Trauma part, once a second.
     const char* typed = "Reaps 0.16 s of Trauma Damage when dealing Damage Over Time. The effect has a 1 s Recovery Time "
                         "against the same target";
@@ -165,13 +180,21 @@ TEST_CASE("Recent Reapings and Critical Strikes dealt recently are counted from 
     b["config"]["vars"]["recent reaping"] = 2;
     CHECK(calculateMainSkillDps(loadBuild(attackData(), b)).reapingDps == Approx(0.2 * t * 1.08));
 
-    // Aeterna Martyr: Critical Strikes of the last 4 s, hits a second x crit chance x 4 s, whole crits, up to 4.
+    // Aeterna Martyr: Critical Strikes of the last 4 s, hits a second x crit chance x 4 s on average; they come at random,
+    // so the multiplier is averaged over the Poisson spread, capped at 4 (owner, 2026-12-05).
     const char* perCrit = "+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)";
     const SkillDpsResult critBase = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating"});
     const SkillDpsResult crits = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating", perCrit});
-    const double n = std::min(4.0, std::floor(crits.castsPerSecond * crits.hitsPerCast * crits.critChance * 4.0));
-    REQUIRE(n >= 1.0);
-    CHECK(ailmentDps(crits, "trauma") == Approx(ailmentDps(critBase, "trauma") * std::pow(1.19, n)));
+    const double mean = crits.castsPerSecond * crits.hitsPerCast * crits.critChance * 4.0;
+    REQUIRE(mean >= 1.0);
+    auto expected = [](double lambda, int cap, double step) {
+        double sum = 0.0, seen = 0.0, term = std::exp(-lambda);
+        for (int k = 0; k < cap; ++k) { sum += term * std::pow(step, k); seen += term; term *= lambda / (k + 1); }
+        return sum + (1.0 - seen) * std::pow(step, cap);
+    };
+    CHECK(ailmentDps(crits, "trauma") == Approx(ailmentDps(critBase, "trauma") * expected(mean, 4, 1.19)));
+    // A lower cap cuts the windows with more crits.
+    CHECK(expected(mean, 3, 1.19) < expected(mean, 4, 1.19));
 }
 
 TEST_CASE("Instant Smash counts the Critical Strike Damage bonus (issue #11)") {
@@ -182,6 +205,25 @@ TEST_CASE("Instant Smash counts the Critical Strike Damage bonus (issue #11)") {
     // +100% Critical Strike Damage is 50 steps of 2%: +50% additional (the base 150% is not counted).
     CHECK(ailmentDps(withLines({traumaLines[0], traumaLines[1], "+100% Critical Strike Damage", smash}), "trauma") ==
           Approx(plain * 1.5));
+}
+
+TEST_CASE("Psychic's -8% All Resistance at max Affliction lowers the enemy's resistance (owner, 2026-12-05, issue #11)") {
+    // The Test Bolt deals Cold; the dummy's 30% Cold Resistance becomes 22% once it is at max Affliction.
+    const char* line = "-8% All Resistance when the enemy has max Affliction";
+    const double plain = skillWith("Test Bolt", {"+30 Affliction inflicted per second"}).hitDps;
+    CHECK(skillWith("Test Bolt", {"+30 Affliction inflicted per second", line}).hitDps == Approx(plain * 0.78 / 0.7));
+    // No Affliction, never at max.
+    CHECK(skillWith("Test Bolt", {line}).hitDps == Approx(skillWith("Test Bolt", {}).hitDps));
+}
+
+TEST_CASE("Channeled Skill Damage lines reach a channelled skill's ailments; Spell ones do not (owner, 2026-12-05)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const double plain = ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1]}), "trauma");
+    REQUIRE(plain > 0.0);
+    CHECK(ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1], "-20% additional Channeled Skill Damage"}), "trauma") ==
+          Approx(plain * 0.8));
+    CHECK(ailmentDps(skillWith("Test Channel", {traumaLines[0], traumaLines[1], "+50% additional Spell Damage"}), "trauma") ==
+          Approx(plain));
 }
 
 TEST_CASE("A skill's own damage over time: constant, scaled like a hit but no Hit-only or Ailment-only bonuses") {

@@ -499,6 +499,8 @@ struct CalcContext {
     void warcry();
     void fervor();
     void blur();
+    void blurDefences();
+    void followerReaps(double dotDps);
     void playerBuffs();
     void hasten();
     void ferocity();

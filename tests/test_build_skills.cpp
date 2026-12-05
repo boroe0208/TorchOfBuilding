@@ -150,9 +150,11 @@ TEST_CASE("Channelling: held stacks at max, Beams spend them and start again fro
         const SkillDpsResult plain = channel("Scorching Beam", {immolate, "+500% Critical Strike Rating", "Adds 50 - 50 Base Trauma Damage",
                                                                 "+100% chance to inflict Trauma"});
         REQUIRE(r.atMaxPartHitsPerSecond == Approx(2.0 / 3.0));
-        const double crits = std::min(4.0, std::floor((2.0 + 2.0 / 3.0) * r.critChance * 4.0));
-        REQUIRE(crits > std::floor(2.0 * r.critChance * 4.0));   // more than the beam's crits alone
-        CHECK(ailmentDps(r, "trauma") == Approx(ailmentDps(plain, "trauma") * std::pow(1.1, crits)));
+        const double mean = (2.0 + 2.0 / 3.0) * r.critChance * 4.0;   // more than the beam's crits alone; random, capped at 4
+        double factor = 0.0, seen = 0.0, term = std::exp(-mean);
+        for (int k = 0; k < 4; ++k) { factor += term * std::pow(1.1, k); seen += term; term *= mean / (k + 1); }
+        factor += (1.0 - seen) * std::pow(1.1, 4);
+        CHECK(ailmentDps(r, "trauma") == Approx(ailmentDps(plain, "trauma") * factor));
     }
 
     // Min caps at Max - 1 and the rest is excess (owner): +5 Min with Max 5 is 1 excess, and a Beam is at max every round.
