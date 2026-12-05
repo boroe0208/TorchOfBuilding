@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <QPixmap>
 #include <QPointer>
 
 #include "DpsAsk.h"
@@ -85,7 +86,20 @@ public:
     void showCard(QAbstractButton* b, bool dps = true);
     // After a change: the card shown again for what is under the pointer, so it shows the new points.
     void refreshCard();
-    void traitsChanged() { if (build_) refresh(); }   // Prophecy of Revelation changes the 4th page's talents
+    void traitsChanged() { if (build_) refresh(); }
+    // The Summary tab (read-only): a page's core talents (tier, name) and its allocated talents, prism and Inverse
+    // Image (col, row, points, name, picture), and their hover cards at the pointer as this tab's, without its click
+    // hints; a talent's DPS lines once worked out (shown again while `hovered` stays under the mouse).
+    struct SummaryTalent {
+        int col = 0, row = 0, points = 0;
+        QString name;
+        QPixmap picture;
+        bool item = false;   // a prism or Inverse Image
+    };
+    std::vector<SummaryTalent> summaryTalents(int page) const;
+    std::vector<std::pair<int, QString>> summaryCores(int page) const;
+    void showSummaryCard(int page, int col, int row, QWidget* hovered);   // col -1: the core talent of tier `row`
+    void hideSummaryCard();   // Prophecy of Revelation changes the 4th page's talents
 
 signals:
     void changed();
@@ -160,6 +174,8 @@ private:
     void dpsCame();
     DpsAsker* dpsAsker_;
     QPointer<QAbstractButton> dpsHover_;        // the talent whose card waits for its lines
+    QPointer<QWidget> summaryHover_;   // the Summary tab's talent whose card waits for its lines, and where it is
+    int summaryAt_[3] = {};
     QStackedWidget* pages_;
     int placingPage_ = -1;    // a prism waiting for a click on this page's talents
     int placingIndex_ = -1;   // which one of the inventory

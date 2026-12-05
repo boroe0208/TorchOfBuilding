@@ -2215,6 +2215,51 @@ void HeroEditor::showCardAt(const QRect& anchor) {
     card_->raise();
 }
 
+void HeroEditor::showTraitCardAt(const QString& name, const QRect& anchor) {
+    anchor_ = anchor;
+    showTraitCard(name);
+}
+
+void HeroEditor::showMemoryCardAt(int slot, const QRect& anchor) {
+    anchor_ = anchor;
+    showMemoryCard(slot);
+}
+
+void HeroEditor::hideHoverCard() { card_->hide(); }
+
+std::vector<HeroEditor::WornMemory> HeroEditor::wornMemories() const {
+    std::vector<WornMemory> out;
+    if (!build_ || !build_->contains("hero_memories")) return out;
+    const auto& memories = (*build_)["hero_memories"];
+    const int worn = memories.size() > 3 && baseSlot().open ? 4 : 3;
+    for (int i = 0; i < worn && i < static_cast<int>(memories.size()); ++i) {
+        if (emptyMemory(memories[i])) continue;
+        const MemoryView v = viewOf(memories[i], i);
+        QString label = v.name.isEmpty() ? QString(kMemoryNames[memoryType(i)]) : v.name;
+        if (v.rarity >= 0 && v.rarity < 5) label = QString(kRarities[v.rarity]) + " " + label;
+        if (v.level > 0) label += QString("  Lv. %1").arg(v.level);
+        out.push_back({i, memoryImage(kMemoryNames[memoryType(i)]), label, v.rarity, v.level, v.rarity >= 0 ? slotFill(v.rarity) : QColor("#3a3f4a")});
+    }
+    return out;
+}
+
+int HeroEditor::memorySlotFor(const QString& trait) const {
+    const nlohmann::json* t = tree();
+    if (!build_ || !t) return -1;
+    const nlohmann::json* node = nodeNamed(*t, trait.toStdString());
+    if (!node) return -1;
+    int slot = -1;
+    if (node->value("required_level", 0) <= 1)
+        slot = baseSlot().open && build_->value("hero_memories", nlohmann::json::array()).size() > 3 ? 3 : -1;
+    const nlohmann::json traits = build_->value("traits", nlohmann::json::object());
+    for (const char* key : {"picks", "picks_b"}) {
+        const nlohmann::json picks = traits.value(key, nlohmann::json::array());
+        for (int i = 0; i < 3 && i < static_cast<int>(picks.size()); ++i)
+            if (picks[i].is_string() && picks[i].get<std::string>() == trait.toStdString()) slot = i;
+    }
+    return slot;
+}
+
 QStringList HeroEditor::boardTraits() const {
     QStringList out;
     for (const BoardNode& n : board_->nodes()) {

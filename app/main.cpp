@@ -9,6 +9,7 @@
 #include "CheckColour.h"
 #include "NotesPage.h"
 #include "ShareCode.h"
+#include "SummaryPage.h"
 
 #include <QApplication>
 #include <QIcon>
@@ -618,9 +619,118 @@ static void checkNotes(QWidget& w, QAction* undo, QAction* redo, const std::func
     QApplication::processEvents();
 }
 
-// After the Undo checks: selections kept, the Dummy tab, Build Loadouts.
+// The Summary tab's hovers: each kind of picture (by section) shows its source tab's card, a new window, while hovered.
+static void checkSummaryHovers(QWidget& w, SummaryPage* page, const std::function<void(bool, const QString&)>& check,
+                               QStringList& lines) {
+    auto shownWindows = [&w] {
+        int n = 0;
+        for (QWidget* top : QApplication::topLevelWidgets()) n += top != &w && top->isVisible() ? 1 : 0;
+        return n;
+    };
+    QStringList missing;
+    for (QFrame* section : page->findChildren<QFrame*>("summarySection")) {
+        auto* head = section->findChild<QLabel*>("summaryJump");
+        const QString tab = head ? head->property("tab").toString() : QString();
+        QWidget* target = nullptr;
+        for (QWidget* c : section->findChildren<QWidget*>("summaryHover"))
+            if (!target && (c->findChild<QLabel*>() || c->property("hoverPoint").isValid()) && c->toolTip().isEmpty() && tab != "Config")
+                target = c;
+        for (ItemTile* tile : section->findChildren<ItemTile*>("summaryGear"))
+            if (!target && tile->id() > 0) target = tile;
+        if (!target) continue;
+        for (QWidget* top : QApplication::topLevelWidgets())
+            if (top != &w && top->isVisible()) top->hide();   // the last section's card, still fading out
+        const int before = shownWindows();
+        if (auto* tile = qobject_cast<ItemTile*>(target)) emit tile->hovered();
+        else {
+            // The slate board's card needs the pointer on a slate (its "hoverPoint").
+            const QVariant point = target->property("hoverPoint");
+            const QPointF at = point.isValid() ? QPointF(point.toPoint()) : QPointF(target->width() / 2.0, target->height() / 2.0);
+            QEnterEvent enter(at, at, target->mapToGlobal(at));
+            QApplication::sendEvent(target, &enter);
+        }
+        QApplication::processEvents();
+        const int after = shownWindows();
+        // Dev: TOB_SUMMARY_SHOT=<folder> saves each card shown (the DPS lines worked out first) and the page.
+        if (const QString dir = qEnvironmentVariable("TOB_SUMMARY_SHOT"); !dir.isEmpty()) {
+            page->waitForDps();
+            QApplication::processEvents();
+            for (QWidget* top : QApplication::topLevelWidgets())
+                if (top != &w && top->isVisible()) top->grab().save(QDir(dir).filePath("summary_card_" + tab + ".png"));
+            if (QWidget* content = page->findChild<QWidget*>("summaryContent")) content->grab().save(QDir(dir).filePath("summary.png"));
+        }
+        QEvent leave(QEvent::Leave);
+        if (auto* tile = qobject_cast<ItemTile*>(target)) emit tile->left();
+        else QApplication::sendEvent(target, &leave);
+        QApplication::processEvents();
+        lines << QString("     Summary hover (%1): %2 card window(s) shown").arg(tab).arg(after - before);
+        if (after <= before) missing << tab;
+    }
+    page->waitForDps();
+    check(missing.isEmpty(), "hovering the Summary's pictures shows their tabs' cards" +
+                                 (missing.isEmpty() ? QString() : " (none for " + missing.join(", ") + ")"));
+}
+
+// The Summary tab (owner, 2026-12-06): the first editing tab, left of Hero, the one a build opens on; it shows every tab
+// in short and edits nothing (no boxes or buttons; clicking, double-clicking and right-clicking its pictures leave the
+// build as it was); its pictures show their tabs' cards; a section's title opens its tab.
+static void checkSummary(QWidget& w, QAction* undo, const std::function<void(bool, const QString&)>& check, QStringList& lines) {
+    auto* tabs = w.findChild<QTabWidget*>("editTabs");
+    auto* page = w.findChild<SummaryPage*>("summaryPage");
+    check(tabs && page && tabs->widget(0) == page && tabs->tabText(0) == "Summary" && tabs->tabText(1) == "Hero",
+          "Summary is the first editing tab, left of Hero");
+    if (!tabs || !page) return;
+    check(tabs->currentWidget() == page, "the window opens a build on its Summary tab");
+    tabs->setCurrentWidget(page);
+    page->refreshNow();
+    QApplication::processEvents();
+    QStringList sections;
+    for (QLabel* head : page->findChildren<QLabel*>("summaryJump")) sections << head->property("tab").toString();
+    const auto hovers = page->findChildren<QWidget*>("summaryHover");
+    const auto tiles = page->findChildren<ItemTile*>("summaryGear");
+    int worn = 0;
+    for (ItemTile* t : tiles) worn += t->id() > 0 ? 1 : 0;
+    lines << QString("     Summary: %1; %2 pictures, %3 of 10 gear slots worn").arg(sections.join(", ")).arg(hovers.size()).arg(worn);
+    QStringList sorted = sections;   // their order follows the columns the page's width takes
+    sorted.sort();
+    check(sorted == QStringList({"Config", "Follower", "Gear", "Hero", "Pactspirits", "Skills", "Slates", "Talents"}) &&
+              hovers.size() > 20 && tiles.size() == 10 && worn == 9,
+          "the Summary shows every tab in short (Mia_Sage_2: her 9 worn items among them)");
+    int editors = 0;
+    for (QWidget* c : page->findChildren<QWidget*>())
+        editors += qobject_cast<QAbstractButton*>(c) || qobject_cast<QLineEdit*>(c) || qobject_cast<QTextEdit*>(c) ||
+                           qobject_cast<QPlainTextEdit*>(c) || qobject_cast<QComboBox*>(c) || qobject_cast<QAbstractSpinBox*>(c)
+                       ? 1 : 0;
+    const bool undoBefore = undo->isEnabled();
+    const QString title = w.windowTitle();
+    std::vector<QWidget*> targets(hovers.begin(), hovers.end());
+    targets.insert(targets.end(), tiles.begin(), tiles.end());
+    for (QWidget* target : targets)
+        for (QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick})
+            for (Qt::MouseButton button : {Qt::LeftButton, Qt::RightButton}) {
+                const QPointF at(target->width() / 2.0, target->height() / 2.0);
+                QMouseEvent e(type, at, target->mapToGlobal(at), button, button, Qt::NoModifier);
+                QApplication::sendEvent(target, &e);
+            }
+    QApplication::processEvents();
+    for (QWidget* top : QApplication::topLevelWidgets())
+        if (qobject_cast<QMenu*>(top) && top->isVisible()) top->hide();
+    check(editors == 0 && tiles.size() == 10 && !tiles[0]->acceptDrops() && undo->isEnabled() == undoBefore &&
+              w.windowTitle() == title && tabs->currentWidget() == page,
+          "nothing on the Summary edits the build: no boxes or buttons, and clicking its pictures changes nothing");
+    checkSummaryHovers(w, page, check, lines);
+    QLabel* gear = nullptr;
+    for (QLabel* head : page->findChildren<QLabel*>("summaryJump"))
+        if (head->property("tab") == "Gear") gear = head;
+    if (gear) emit gear->linkActivated("Gear");
+    check(gear && tabs->tabText(tabs->currentIndex()) == "Gear", "a Summary section's title opens its tab");
+    tabs->setCurrentWidget(page);
+}
+
+// After the Undo checks: the Summary tab, selections kept, the Dummy tab, Build Loadouts.
 static void checkTabs(QWidget& w, QAction* undo, QAction* redo, const std::function<void(bool, const QString&)>& check,
                       QStringList& lines) {
+    checkSummary(w, undo, check, lines);
     checkSelectionKept(w, undo, redo, check);
     checkDummyTab(w, check, lines);
     checkLoadouts(w, undo, check, lines);
@@ -666,7 +776,7 @@ int main(int argc, char* argv[]) {
             // TOB_SHOT_EDIT=<tab> shows that editing tab (Talents, Gear, ...) beside the results.
             if (const QString edit = qEnvironmentVariable("TOB_SHOT_EDIT"); !edit.isEmpty())
                 for (QTabWidget* tabs : w.findChildren<QTabWidget*>())
-                    if (tabs->count() > 0 && tabs->tabText(0) == "Hero")
+                    if (tabs->objectName() == "editTabs")
                         for (int i = 0; i < tabs->count(); ++i)
                             if (tabs->tabText(i) == edit) tabs->setCurrentIndex(i);
             // On the Gear tab, also the hover cards of the first worn and the first inventory items.
@@ -818,7 +928,7 @@ int main(int argc, char* argv[]) {
                 poll->stop();
                 QTimer::singleShot(500, &w, [&w, dir] {
                     for (QTabWidget* tabs : w.findChildren<QTabWidget*>()) {
-                        if (tabs->count() == 0 || tabs->tabText(0) != "Hero") continue;
+                        if (tabs->objectName() != "editTabs") continue;
                         for (int i = 0; i < tabs->count(); ++i) {
                             tabs->setCurrentIndex(i);
                             QApplication::processEvents();

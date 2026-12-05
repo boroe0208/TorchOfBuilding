@@ -28,6 +28,7 @@ std::string canvasTier(const nlohmann::json& card, const nlohmann::json& sup);
 // rolled lines (empty for any other support).
 SkillCard::Roll supportRollOf(const nlohmann::json& skillData, const nlohmann::json& sup);
 
+struct DpsAsk;
 class QButtonGroup;
 class QGridLayout;
 class QFormLayout;
@@ -108,6 +109,9 @@ public:
     }
     // The skill and level a hexagon's hover card shows ("active:0", "passive:1", "centre", "support:2").
     std::pair<QString, int> cardForTest(const QString& where);
+    // The Summary tab's hover (read-only): `kind` ("active" or "passive") skill `slot`'s card, or with support >= 0
+    // one of its supports', as its hexagon shows it, beside `anchor` (global).
+    void showSummaryCard(const std::string& kind, int slot, int support, const QRect& anchor, QScreen* screen);
     SkillCard::Roll supportRollForTest(int slot) {
         const nlohmann::json* sup = hexEntry(QString("support:%1").arg(slot));
         return sup ? supportRoll(*sup) : SkillCard::Roll{};
@@ -285,6 +289,13 @@ public:
     QStringList inventoryLabels() const;                  // every inventory item, with where it is worn (self-test)
     ItemCard cardFor(long long id) const;                 // item `id`'s card as the game shows it (self-test)
     ItemCard cardForItem(const nlohmann::json& item) const;   // any item's card (the New item wizard's bases)
+    // The Summary tab (read-only): the worn slots in this tab's order, a slot's tile filled as this tab's (empty when
+    // nothing is worn there), the item worn in a slot (0: none), what taking it off would change, and the Details view.
+    static QStringList wornSlots();
+    void fillWornTile(ItemTile* tile, const QString& slot) const;
+    long long wornId(const QString& slot) const;
+    DpsAsk takeOffAsk(const QString& slot) const;
+    bool detailsView() const;
     void searchInventory(const QString& text);   // as typing in the inventory's search box
     int inventoryShown() const;                    // tiles the inventory grid shows
     // Wears item `id` in `slot` (0 empties it); an item worn elsewhere moves. False when it does not fit.

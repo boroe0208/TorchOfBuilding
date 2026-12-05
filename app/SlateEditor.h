@@ -40,6 +40,9 @@ class QDialog;
 class QToolButton;
 class QVBoxLayout;
 
+// A slate's picture as the board draws it (lists, cards, the Summary tab), `px` pixels a cell.
+QPixmap slateIcon(const nlohmann::json& s, int px, int index = 0);
+
 // A talent line with its values times `factor` (slate boosts, an Inverse Image's reflected effect).
 QString scaleLine(const QString& line, double factor);
 
@@ -126,6 +129,11 @@ public:
     // The card's note: the change (worked out off the window's thread: "Working out ..." until it comes), or none.
     std::optional<QString> inventoryDpsNote(int index);
     void waitForDps();   // for the inventory hover's job, if one runs
+    // The Summary tab (read-only): the slates on the board (indexes into "slates"), and what taking one off would change.
+    std::vector<int> boardSlates() const;
+    DpsAsk takeOffAsk(int index);
+    QPixmap boardPicture(int px);         // the board, still, `px` pixels a cell (6 x 6 cells; the corners stay empty)
+    int slateAtCell(int col, int row);    // the slate on the board covering that cell, -1 for none
     // Optimize board (owner, 2026-11-02, in place of each slate's best spot): every legal move of every slate, and
     // every rearrangement with one other slate, tried; the best that raises the DPS made; again until none does (or
     // Stop). The moves go in as one change. Interactive: a progress window and a summary.
@@ -257,6 +265,8 @@ private:
     std::vector<BoardSlate> drawn_;
     QWidget* artLayer_;
     void paintArt(QPainter& painter);
+    void paintFrame(QPainter& painter);   // one frame from art_ (paintArt makes art_ for the board first)
+    bool still_ = false;                  // boardPicture: no animation, no drop preview
     double animationSeconds() const;   // the nebulae drift and the stars twinkle while the board is shown
     QElapsedTimer clock_;
     // What stays still between frames, drawn once (again when the board, its size or the screen's scale changes):
@@ -283,7 +293,7 @@ private:
         QPainterPath emblems;   // every nebula slate's emblems, drawn over the nebulae each frame
         double chainPen = 2.0;
     } art_;
-    void buildArt();
+    void buildArt(QSize layer, QPoint origin, double dpr, bool background);
     double paintMs_ = 0;   // the last frame's cost; a slow machine gets fewer frames
     int cellPx_ = 64;
     void layoutCells();

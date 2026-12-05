@@ -2129,6 +2129,8 @@ std::optional<QString> TalentEditor::askNodeDps(QAbstractButton* b, int page, in
 void TalentEditor::dpsCame() {
     QAbstractButton* hovered = dpsHover_;
     if (hovered && TalentCardWindow::instance()->isVisible() && hovered->underMouse()) showCard(hovered);
+    else if (QWidget* summary = summaryHover_; summary && TalentCardWindow::instance()->isVisible() && summary->underMouse())
+        showSummaryCard(summaryAt_[0], summaryAt_[1], summaryAt_[2], summary);
 }
 
 void TalentEditor::waitForDps() { dpsAsker_->wait(); }
@@ -2737,3 +2739,78 @@ void TalentEditor::slotMenu(int page, bool inverse) {
 }
 
 int TalentEditor::availablePoints(int level) { return pointsAtLevel(level); }
+
+std::vector<TalentEditor::SummaryTalent> TalentEditor::summaryTalents(int page) const {
+    std::vector<SummaryTalent> out;
+    if (!build_ || page < 0 || page >= 4 || !pageBoard(page)) return out;
+    const Row& row = rows_[page];
+    for (int c = 0; c < kCols; ++c)
+        for (int r = 0; r < kRows; ++r) {
+            const TalentNode* b = row.nodes[c][r];
+            const bool item = b->look == TalentNode::Look::Prism || b->look == TalentNode::Look::Inverse;
+            if (!item && b->points <= 0) continue;
+            const QString name = !b->card.title.isEmpty() ? b->card.title : cardFromTip(b->toolTip()).title;
+            out.push_back({c, r, b->points, name.isEmpty() ? b->text() : name, b->icon, item});
+        }
+    return out;
+}
+
+std::vector<std::pair<int, QString>> TalentEditor::summaryCores(int page) const {
+    std::vector<std::pair<int, QString>> out;
+    if (!build_ || page < 0 || page >= 4) return out;
+    const nlohmann::json talents = build_->value("talents", nlohmann::json::array());
+    if (!talents.is_array() || page >= static_cast<int>(talents.size())) return out;
+    const nlohmann::json& p = talents[page];
+    const nlohmann::json* board = boardData(p.value("board", ""));
+    for (int k = 0; board && k < 2; ++k)
+        if (const QString name = coreIn(*board, p, page, k); !name.isEmpty()) out.push_back({k, name});
+    return out;
+}
+
+void TalentEditor::showSummaryCard(int page, int col, int row, QWidget* hovered) {
+    if (!build_ || !hovered || page < 0 || page >= 4) return;
+    QAbstractButton* b = nullptr;
+    if (col >= 0 && col < kCols && row >= 0 && row < kRows) b = rows_[page].nodes[col][row];
+    else if (col < 0 && row >= 0 && row < 2) b = rows_[page].core[row];
+    if (!b) return;
+    summaryHover_ = hovered;
+    summaryAt_[0] = page;
+    summaryAt_[1] = col;
+    summaryAt_[2] = row;
+    auto* node = dynamic_cast<TalentNode*>(b);
+    // An installed prism or Inverse Image: the Gear tab's item card, as on the page.
+    if (node && (node->look == TalentNode::Look::Prism || node->look == TalentNode::Look::Inverse)) {
+        const nlohmann::json talents = build_->value("talents", nlohmann::json::array());
+        if (!talents.is_array() || page >= static_cast<int>(talents.size())) return;
+        const nlohmann::json& p = talents[page];
+        const bool prism = node->look == TalentNode::Look::Prism;
+        if (!p.contains(prism ? "prism" : "inverse")) return;
+        ItemCard card = prism ? prismItemCard(p["prism"]) : inverseItemCard(p["inverse"]);
+        card.notes << (prism ? "Replaces the talent in this slot." : "Reflects the 3x3 around this slot.");
+        hideTalentCard();
+        if (!prismCard_) {
+            prismCard_ = new ItemCardPopup(this);
+            prismCard_->setObjectName("prismCard");
+            prismCard_->setWindowFlag(Qt::WindowTransparentForInput);
+            prismCard_->setWindowFlag(Qt::WindowDoesNotAcceptFocus);
+        }
+        prismCard_->showCard(card, QRect(hovered->mapToGlobal(QPoint(0, 0)), hovered->size()));
+        return;
+    }
+    if (prismCard_) prismCard_->hide();
+    TalentCard card = node && !node->card.title.isEmpty() ? node->card : cardFromTip(b->toolTip());
+    if (card.picture.isNull()) card.picture = b->property("cardPicture").value<QPixmap>();
+    card.notes.removeIf([](const QString& n) { return n.startsWith("Click"); });   // nothing is edited from the Summary
+    if (node && dpsOf_) {
+        const std::optional<DpsLines> lines = dpsAsker_->ask(*build_, QString("%1,%2,%3").arg(page).arg(col).arg(row),
+                                                             [&] { return nodeDpsAsk(page, col, row); });
+        if (lines && !lines->empty()) card.notes << dpsLinesHtml(*lines);
+    }
+    TalentCardWindow::instance()->showAt(card, QCursor::pos());
+}
+
+void TalentEditor::hideSummaryCard() {
+    summaryHover_ = nullptr;
+    hideTalentCard();
+    if (prismCard_) prismCard_->hide();
+}

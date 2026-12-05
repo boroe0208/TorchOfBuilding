@@ -3,6 +3,7 @@
 #include "CraftDialog.h"
 
 #include <QColor>
+#include <QPixmap>
 #include <QRect>
 #include <QWidget>
 
@@ -11,6 +12,7 @@
 #include <functional>
 #include <set>
 #include <string>
+#include <vector>
 
 // "+(39–45)% Skill Area" -> "+#% Skill Area": rows of one memory affix share this key across tiers (the build's
 // "family"). A sign outside a range stays ("-#% ..."), and a full stop is not a number.
@@ -130,6 +132,21 @@ public:
     void showTraitCard(const QString& name);
     void showMemoryCard(int slot);
     QWidget* hoverCard() const { return card_; }
+    // The Summary tab (read-only): its hovers show this page's cards beside `anchor` (global), and its memories row.
+    void showTraitCardAt(const QString& name, const QRect& anchor);
+    void showMemoryCardAt(int slot, const QRect& anchor);
+    void hideHoverCard();
+    struct WornMemory {
+        int slot = 0;
+        QPixmap picture;
+        QString label;   // "Ultimate Memory of Origin  Lv. 40"
+        int rarity = -1;   // 0 Normal .. 4 Ultimate; -1 custom affixes
+        int level = 0;
+        QColor colour;     // its rarity's colour, as its slot on the board
+    };
+    std::vector<WornMemory> wornMemories() const;
+    // The memory slot that levels a trait (the pick it is in, or the Base Trait slot), -1 for none.
+    int memorySlotFor(const QString& trait) const;
     // The memory inventory: every memory, "Memory of Origin #3 (worn: Origin)".
     QStringList memoryInventoryLabels() const;
     long long newMemory(int slot);          // a new memory for the slot, worn there

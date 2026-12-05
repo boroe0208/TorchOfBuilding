@@ -44,6 +44,7 @@ class QTextBrowser;
 class QTreeWidget;
 class QTimer;
 class SkillsEditor;
+class SummaryPage;
 
 // Build planner window. The build JSON is the single source of truth: the editors (skills, gear,
 // config) change it in place, the engine recalculates from it, and Save writes it back.
@@ -111,6 +112,8 @@ private:
     void rebuildConfigPanel();
     void calculateBuild();
     void addAnalysisTabs(QTabWidget* tabs);   // Upgrades and Dummy
+    // The Summary tab (SummaryPage.h): the first editing tab, the one a build opens on; its titles open their tabs.
+    void addSummaryTab(QTabWidget* edits, const std::function<double(const nlohmann::json&)>& dps);
     void recalculate();
     // Build Loadouts (LoadoutBar.h): the bar above the results panel, its shortcuts, and a switch or an edit of the
     // loadouts applied as one Undo step.
@@ -180,6 +183,7 @@ private:
     SlateEditor* slateEditor_ = nullptr;
     PactEditor* pactEditor_ = nullptr;
     FollowerEditor* followerEditor_ = nullptr;
+    SummaryPage* summary_ = nullptr;
     UpgradesPage* upgrades_ = nullptr;
     LoadoutBar* loadouts_ = nullptr;
     DummyPage* dummy_ = nullptr;

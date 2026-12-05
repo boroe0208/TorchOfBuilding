@@ -1108,3 +1108,9 @@ QStringList ConfigPage::parsedLinesShown() const {
             out << row->property("line").toString() + " | " + QString(row->text()).remove(QRegularExpression("<[^>]*>"));
     return out;
 }
+
+QString enemySettingLabel(const std::string& key) {
+    for (const EnemySetting& e : kEnemySettings)
+        if (key == e.key) return e.label;
+    return {};
+}

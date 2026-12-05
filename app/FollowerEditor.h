@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QMap>
+#include <QPixmap>
+#include <QRect>
 #include <QStringList>
 #include <QWidget>
 
@@ -99,6 +101,12 @@ public:
     QDialog* changeFollowerDialog();   // built, not shown
     void showSkillCard(int slot);      // as hovering the slot's hex
     QWidget* skillCard() const { return card_; }
+    // The Summary tab (read-only): the follower's name and portrait as this tab shows them, and a skill hexagon's card
+    // beside `anchor` (global).
+    QString followerName() const;
+    QPixmap followerPortrait() const;
+    void showSkillCardAt(int slot, const QRect& anchor);
+    void hideSkillCard();
 
 signals:
     void changed();

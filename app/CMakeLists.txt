@@ -100,6 +100,8 @@ add_library(tob_app_main OBJECT
     DefenceGlance.cpp
     DummyPage.h
     DummyPage.cpp
+    SummaryPage.h
+    SummaryPage.cpp
     Feedback.h
     Feedback.cpp
     MainWindowFeedback.cpp

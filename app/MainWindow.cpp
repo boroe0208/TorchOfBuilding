@@ -7,6 +7,7 @@
 #include "HeroEditor.h"
 #include "TalentEditor.h"
 #include "SlateEditor.h"
+#include "SummaryPage.h"
 #include "PactEditor.h"
 #include "FollowerEditor.h"
 #include "GameImages.h"
@@ -909,6 +910,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     configPage_->setDpsFunction(dpsOf);
     loadouts_->setDpsFunction(dpsOf);
     editTabs->addTab(configPage_, "Config");
+    addSummaryTab(editTabs, dpsOf);
     addNotesTab(resultTabs, editTabs);
     connect(skillsEditor_, &SkillsEditor::changed, this, [this] { buildEdited(true); });
     // An item that replaces the main skill (Immolating World) changes slot 1.
@@ -978,6 +980,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     if (talentEditor_) talentEditor_->waitForDps();
     if (pactEditor_) pactEditor_->waitForDps();
     if (slateEditor_) slateEditor_->waitForDps();
+    if (summary_) summary_->waitForDps();
     if (loadouts_) loadouts_->waitForJob();
     // Closing the window ends the app, whatever else is open (a closed app was once left running with no window,
     // 2026-10-31; Qt's quit-on-last-window did not fire).
@@ -1528,6 +1531,7 @@ void MainWindow::setBuild(nlohmann::json build, bool keepHistory) {
         redo_.clear();
         saved_ = build_;
         setDirty(false);
+        if (auto* tabs = findChild<QTabWidget*>("editTabs"); tabs && summary_) tabs->setCurrentWidget(summary_);   // a build opens on its Summary
     }
     updateHistoryActions();
 }
@@ -1692,6 +1696,7 @@ void MainWindow::recalculate() {
     }
     rebuildConfigPanel();
     if (loadouts_) loadouts_->setBuild(build_);
+    if (summary_) summary_->setBuild(&build_);
 }
 
 QWidget* MainWindow::withLoadouts(QWidget* results) {
@@ -1771,6 +1776,19 @@ void MainWindow::addNotesTab(QTabWidget* results, QTabWidget* edits) {
         if (!loaded_ || build_ == committed_) return;
         setDirty(true);
         commitEdit();
+    });
+}
+
+void MainWindow::addSummaryTab(QTabWidget* edits, const std::function<double(const nlohmann::json&)>& dps) {
+    summary_ = new SummaryPage({heroEditor_, skillsEditor_, gearEditor_, talentEditor_, slateEditor_, pactEditor_, followerEditor_,
+                                &data_.skills, &data_.boards});
+    summary_->setObjectName("summaryPage");
+    summary_->setDpsFunction(dps);
+    edits->insertTab(0, summary_, "Summary");
+    edits->setCurrentIndex(0);
+    connect(summary_, &SummaryPage::jump, this, [edits](const QString& tab) {
+        for (int i = 0; i < edits->count(); ++i)
+            if (edits->tabText(i) == tab) edits->setCurrentIndex(i);
     });
 }
 

@@ -1201,6 +1201,11 @@ PactEditor::PactEditor(const nlohmann::json& pacts, const nlohmann::json& fates,
     board_ = new PactBoard(this);
     board_->setObjectName("pactBoard");
     rehovers_.push_back([this] { return board_->rehover(); });
+    rehovers_.push_back([this] {
+        if (!summaryHover_ || !summaryHover_->underMouse()) return false;
+        showSummaryCard(summaryPick_, summaryHover_);
+        return true;
+    });
     outer->addWidget(board_, 3);
 
     auto* side = new QVBoxLayout;
@@ -1982,6 +1987,51 @@ void PactEditor::rehover() {
     if (!HoverCard::instance().isVisible()) return;
     for (const auto& again : rehovers_)
         if (again()) return;
+}
+
+std::vector<PactEditor::SummaryPlace> PactEditor::summaryPlaces() const {
+    // Each chosen Pactspirit's portrait, then its chain as the board runs it (Micro, Micro, Medium three times, the major
+    // node), each node with its Fate if it has one, then its Undetermined Fate and the Fates in its extra slots.
+    std::vector<std::pair<int, SummaryPlace>> ordered;
+    for (const NodeView& v : board_->views()) {
+        if (entry(v.pick.pact).value("kind", "") != "pact") continue;
+        int order = 0;
+        switch (v.pick.part) {
+        case Part::Portrait: order = 0; break;
+        case Part::Node: order = 1 + chainStep(v.pick.index); break;
+        case Part::Major: order = 10; break;
+        case Part::Undetermined: order = v.card.marked ? 11 : -1; break;   // marked: an Undetermined Fate in it
+        case Part::Extra: order = v.card.marked ? 12 + v.pick.index : -1; break;
+        }
+        if (order < 0) continue;
+        bool off = false;
+        for (const auto& [text, colour] : v.card.notes) off = off || colour == kNoteOff;
+        ordered.push_back({v.pick.pact * 100 + order,
+                           {v.pick, v.card.title, v.card.subtitle, v.picture.isNull() ? v.card.picture : v.picture, off}});
+    }
+    std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<SummaryPlace> out;
+    for (auto& [key, place] : ordered) out.push_back(std::move(place));
+    return out;
+}
+
+void PactEditor::showSummaryCard(const Pick& pick, QWidget* hovered) {
+    if (!build_ || !hovered) return;
+    for (const NodeView& v : board_->views()) {
+        if (!(v.pick == pick)) continue;
+        summaryHover_ = hovered;
+        summaryPick_ = pick;
+        Card card = v.card;
+        std::erase_if(card.notes, [](const auto& note) { return note.second == kNoteHint; });   // nothing is edited from the Summary
+        addDps(card, placeKey(pick), [this, pick] { return placeAsk(pick); });
+        HoverCard::showAt(card, QCursor::pos());
+        return;
+    }
+}
+
+void PactEditor::hideSummaryCard() {
+    summaryHover_ = nullptr;
+    HoverCard::hideCard();
 }
 
 // A level button's card: the major node at that level, and the DPS change of setting it.

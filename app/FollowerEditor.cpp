@@ -1228,6 +1228,17 @@ void FollowerEditor::showSkillCard(int slot) {
     showCard(skillAt(slot).value("name", ""), skillAt(slot), QRect(hex_[slot]->mapToGlobal(QPoint(0, 0)), hex_[slot]->size()));
 }
 
+QString FollowerEditor::followerName() const { return name_->text(); }
+
+QPixmap FollowerEditor::followerPortrait() const { return portrait_->pixmap(); }
+
+void FollowerEditor::showSkillCardAt(int slot, const QRect& anchor) {
+    if (slot < 0 || slot >= kSkills || !build_) return;
+    showCard(skillAt(slot).value("name", ""), skillAt(slot), anchor);
+}
+
+void FollowerEditor::hideSkillCard() { card_->hide(); }
+
 // A Tartarus skill's card as the game's (owner's screenshots, 2026-10-31): its name (red for an Origin Tartarus skill),
 // tags, Cast Speed and Cooldown, "Tempered", the supports (T1) and tempered mod (T0) with their affixes, Skill Details.
 void FollowerEditor::showCard(const std::string& name, const nlohmann::json& entry, const QRect& anchor) {

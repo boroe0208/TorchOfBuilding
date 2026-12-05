@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QPixmap>
+#include <QPointer>
 #include <QStringList>
 #include <QWidget>
 
@@ -93,6 +95,19 @@ public:
     // A board place's lines as its hover asks for them: nullopt while worked out in the background.
     std::optional<QString> askPlaceDps(const Pick& pick);
     void waitForDps();
+    // The Summary tab (read-only): each chosen Pactspirit's portrait and its whole chain (each node, or the Fate in it,
+    // the major node, an Undetermined Fate and its extra slots' Fates), and
+    // their hover cards at the pointer as the board's, without its click hints, with their DPS lines once worked out
+    // (shown again while `hovered` stays under the mouse).
+    struct SummaryPlace {
+        Pick pick;
+        QString title, where;
+        QPixmap picture;
+        bool off = false;   // deactivated
+    };
+    std::vector<SummaryPlace> summaryPlaces() const;
+    void showSummaryCard(const Pick& pick, QWidget* hovered);
+    void hideSummaryCard();
     // Where a place is drawn on the board, in the board's coordinates (for checks).
     QPoint boardPoint(const Pick& pick) const;
     ~PactEditor() override;
@@ -133,6 +148,8 @@ private:
     std::function<double(const nlohmann::json&)> dpsOf_;
     DpsAsker* dpsAsker_;
     QString hoverKey_;
+    QPointer<QWidget> summaryHover_;   // the Summary tab's place whose card shows, and its pick
+    Pick summaryPick_;
     std::optional<DpsLines> hoverLines_;
     std::vector<std::function<bool()>> rehovers_;   // each hover source: shows its card again if under the pointer
 

@@ -1,5 +1,6 @@
 #include "Editors.h"
 #include "CheckColour.h"
+#include "DpsAsk.h"
 #include "Searchable.h"
 #include "SkillBoard.h"
 #include "SkillCard.h"
@@ -1885,6 +1886,26 @@ void SkillsEditor::showCardAt(QWidget* widget, const QPoint& pos) {
                        widget->screen());
 }
 
+void SkillsEditor::showSummaryCard(const std::string& kind, int slot, int support, const QRect& anchor, QScreen* screen) {
+    const nlohmann::json skills = build_ ? build_->value("skills", nlohmann::json::object()).value(kind, nlohmann::json::array())
+                                         : nlohmann::json::array();
+    if (slot < 0 || slot >= static_cast<int>(skills.size()) || !skills[slot].is_object()) return SkillCard::hideCard();
+    const nlohmann::json& skill = skills[slot];
+    const nlohmann::json sups = skill.value("supports", nlohmann::json::array());
+    const nlohmann::json* sup = support >= 0 && support < static_cast<int>(sups.size()) && sups[support].is_object() ? &sups[support] : nullptr;
+    if (support >= 0 && !sup) return SkillCard::hideCard();
+    const std::string name = (sup ? *sup : skill).value("name", "");
+    const std::string key = sup ? skill.value("name", "") + "|" + name : name;
+    const auto it = skillLevels_.find(key);
+    int level = it != skillLevels_.end() ? it->second : (sup ? *sup : skill).value("level", 20);
+    std::optional<SkillCard::Roll> roll;
+    if (sup) roll = supportRoll(*sup);
+    // Rolled supports have tiers, not levels: no level on the card (as the hexagon's).
+    const bool rolled = roll && (roll->stars > 0 || !roll->rolled.empty());
+    if (rolled) level = 0;
+    SkillCard::showFor(cardFor(skillData_, name), qs(name), level, {}, anchor, rolled ? &*roll : nullptr, screen);
+}
+
 std::size_t SkillsEditor::rankKey() const {
     return build_ ? std::hash<std::string>{}(build_->dump() + "|" + selKind_ + std::to_string(selIndex_)) : 0;
 }
@@ -2876,6 +2897,42 @@ QString GearEditor::dpsTooltip(long long id) const {
     if (rows.isEmpty()) return {};
     return "<b>" + itemLabel(*item).toHtmlEscaped() + "</b><br>" + rows.join("<br>");
 }
+
+QStringList GearEditor::wornSlots() {
+    QStringList out;
+    for (const SlotPlace& place : kSlotGrid) out << place.slot;
+    return out;
+}
+
+long long GearEditor::wornId(const QString& slot) const {
+    if (!build_) return 0;
+    const auto equipped = build_->value("equipped", nlohmann::json::object());
+    const std::string key = slot.toStdString();
+    const long long id = equipped.contains(key) && equipped[key].is_number() ? equipped[key].get<long long>() : 0;
+    return findItem(id) ? id : 0;
+}
+
+void GearEditor::fillWornTile(ItemTile* tile, const QString& slot) const {
+    for (const SlotPlace& place : kSlotGrid)
+        if (slot == place.slot) {
+            tile->setCorner(place.corner);
+            if (const nlohmann::json* item = findItem(wornId(slot)))
+                tile->setItem(item->value("id", 0LL), rarityOf(*item), pictureOf(*item), itemLabel(*item));
+            else
+                tile->setEmpty(place.label);
+            tile->setDisabledText(slotOpen(slot) ? QString() : "Two-handed weapon");
+        }
+}
+
+DpsAsk GearEditor::takeOffAsk(const QString& slot) const {
+    DpsAsk ask;
+    if (!build_ || !wornId(slot)) return ask;
+    ask.labels << "Taking it off: %1 DPS";
+    ask.builds = {*build_, withWorn(slot, 0)};
+    return ask;
+}
+
+bool GearEditor::detailsView() const { return details_->isChecked(); }
 
 // Weapons: one-handed fit either hand, shields only the off hand, two-handed only the main hand.
 bool GearEditor::fits(const QString& slot, const nlohmann::json& item) const {

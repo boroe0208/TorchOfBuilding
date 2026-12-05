@@ -1679,7 +1679,7 @@ static QPainterPath insetOutline(const std::vector<QRectF>& squares, double by) 
     return out;
 }
 
-double SlateEditor::animationSeconds() const { return effects::slateAnimations() ? clock_.elapsed() / 1000.0 : 0.0; }
+double SlateEditor::animationSeconds() const { return effects::slateAnimations() && !still_ ? clock_.elapsed() / 1000.0 : 0.0; }
 
 void SlateEditor::changeEvent(QEvent* event) {
     if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
@@ -1692,14 +1692,13 @@ void SlateEditor::changeEvent(QEvent* event) {
 // Each slate as one set-in shape: its nebula (or picture) across the whole shape, twinkling stars, its emblem in
 // each cell, faint lines between its own cells, one outline, and the cells' labels. The still parts are drawn
 // once into art_ (buildArt); a frame paints the drifting nebulae and the stars between them.
-void SlateEditor::buildArt() {
-    const double dpr = artLayer_->devicePixelRatioF();
+void SlateEditor::buildArt(QSize layer, QPoint origin, double dpr, bool background) {
     art_ = {};
     art_.valid = true;
-    art_.size = artLayer_->size();
+    art_.size = layer;
     art_.dpr = dpr;
     art_.cellPx = cellPx_;
-    art_.origin = cells_[0][0]->geometry().topLeft();
+    art_.origin = origin;
     auto canvas = [&] {
         QPixmap p(art_.size * dpr);
         p.setDevicePixelRatio(dpr);
@@ -1720,7 +1719,7 @@ void SlateEditor::buildArt() {
     auto rectOf = [&](int c, int r) { return QRectF(art_.origin + QPoint(c * cellPx_, r * cellPx_), QSizeF(cellPx_, cellPx_)); };
     // The layer hides what is under it (so a frame repaints only the layer): the board's background and its empty
     // cells, as their buttons would draw them.
-    {
+    if (background) {
         QPixmap back(art_.size * dpr);
         back.setDevicePixelRatio(dpr);
         board_->render(&back, QPoint(), QRegion(QRect(artLayer_->mapTo(board_, QPoint()), art_.size)), QWidget::DrawWindowBackground);
@@ -1867,7 +1866,42 @@ void SlateEditor::paintArt(QPainter& painter) {
     cost.start();
     if (!art_.valid || art_.size != artLayer_->size() || art_.dpr != artLayer_->devicePixelRatioF() || art_.cellPx != cellPx_ ||
         art_.origin != cells_[0][0]->geometry().topLeft())
-        buildArt();
+        buildArt(artLayer_->size(), cells_[0][0]->geometry().topLeft(), artLayer_->devicePixelRatioF(), true);
+    paintFrame(painter);
+    paintMs_ = cost.nsecsElapsed() / 1e6;
+}
+
+// The Summary tab's board: the board as this tab draws it, `px` pixels a cell, still (the nebulae and stars as they
+// stand at the start), with no background but the board's own.
+QPixmap SlateEditor::boardPicture(int px) {
+    const int savedPx = cellPx_;
+    ArtCache saved = std::move(art_);
+    cellPx_ = px;
+    still_ = true;
+    const double dpr = devicePixelRatioF();
+    buildArt(QSize(6 * px, 6 * px), QPoint(0, 0), dpr, false);
+    QPixmap out(QSize(6 * px, 6 * px) * dpr);
+    out.setDevicePixelRatio(dpr);
+    out.fill(Qt::transparent);
+    {
+        QPainter p(&out);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        paintFrame(p);
+    }
+    art_ = std::move(saved);
+    cellPx_ = savedPx;
+    still_ = false;
+    return out;
+}
+
+int SlateEditor::slateAtCell(int col, int row) {
+    if (!build_ || col < 0 || col >= 6 || row < 0 || row >= 6) return -1;
+    const int index = slateAt({col, row});
+    return index >= 0 && slates()[index].contains("cell") ? index : -1;
+}
+
+void SlateEditor::paintFrame(QPainter& painter) {
     const double t = animationSeconds();
     const double scale = cellPx_ / 64.0;   // the texture is drawn for 64 px cells
     painter.drawPixmap(0, 0, art_.under);
@@ -1973,14 +2007,13 @@ void SlateEditor::paintArt(QPainter& painter) {
         links(pen * 0.7, ghost, creep + 2.0);
     }
     // A slate dragged over the board: where it lands, blue where it counts, red where it would not (it lands anyway).
-    if (!dropCells_.empty()) {
+    if (!dropCells_.empty() && !still_) {
         painter.setPen(QPen(dropFits_ ? QColor("#4fc3f7") : QColor("#e05555"), 2.5));
         painter.setBrush(dropFits_ ? QColor(79, 195, 247, 70) : QColor(224, 85, 85, 70));
         for (const Cell& c : dropCells_)
             if (c.first >= 0 && c.first < 6 && c.second >= 0 && c.second < 6)
                 painter.drawRoundedRect(QRectF(cells_[c.first][c.second]->geometry()).adjusted(3, 3, -3, -3), 4, 4);
     }
-    paintMs_ = cost.nsecsElapsed() / 1e6;
 }
 
 // Square cells as big as the board area allows (44-128 px), centred, with the controls right under them.
@@ -2400,7 +2433,7 @@ QPixmap SlateEditor::ghostPicture(const nlohmann::json& s, const QColor& line) c
 // A slate's picture for lists, cards and windows: drawn as the board draws it, in its own shape (owner, 2026-11-09: the
 // pictures from tlidb looked off beside the board); Pedigree of Gods keeps its portrait, as on the board, and a Nether
 // King's Divinity its three skulls (owner, 2026-11-09: Judgment, Banishment and Contamination as before).
-QPixmap slateIcon(const nlohmann::json& s, int px, int index = 0) {
+QPixmap slateIcon(const nlohmann::json& s, int px, int index) {
     const bool pedigree = slateType(s) == "Pedigree of Gods" || (slateLook(s) == "legendary" && s.value("name", "").starts_with("Pedigree"));
     if (pedigree || isNetherKing(s) || s.value("shape", "").empty()) return slatePicture(s);
     const QPixmap pic = slateRender(s, px, 2.0, QColor(), index);
@@ -3456,6 +3489,23 @@ std::optional<QString> SlateEditor::inventoryDpsNote(int index) {
 }
 
 void SlateEditor::waitForDps() { dpsAsker_->wait(); }
+
+std::vector<int> SlateEditor::boardSlates() const {
+    std::vector<int> out;
+    if (!build_) return out;
+    const auto list = build_->value("slates", nlohmann::json::array());
+    for (int i = 0; i < static_cast<int>(list.size()); ++i)
+        if (list[i].contains("cell")) out.push_back(i);
+    return out;
+}
+
+DpsAsk SlateEditor::takeOffAsk(int index) {
+    DpsAsk ask;
+    if (!build_ || index < 0 || index >= static_cast<int>(slates().size()) || cellsOf(slates()[index]).empty()) return ask;
+    ask.labels << "Taking it off the board: %1 DPS";
+    ask.builds = {*build_, withoutSlate(index)};
+    return ask;
+}
 
 bool SlateEditor::dpsReady(int index) {
     return build_ && index == withoutIndex_ && withoutKey_ == std::hash<std::string>{}(build_->dump());

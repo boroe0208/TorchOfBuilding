@@ -69,6 +69,9 @@ private:
     QLabel* delta_ = nullptr;
 };
 
+// The Enemy box's row for a key of the build's "config"."enemy" ("resistance"), as the Config tab words it; empty when unknown.
+QString enemySettingLabel(const std::string& key);
+
 // The Config tab (owner, 2026-11-11), laid out as Path of Building's Configuration tab and drawn as Torchlight
 // Infinite's Settings menu: titled boxes of compact rows in as many columns as fit, a search and "Show all
 // configurations" on top, and a line under them with what the hovered option would do to the DPS.
