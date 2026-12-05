@@ -462,6 +462,7 @@ std::string canonicalFlag(std::string f) {
     // "while you are wielding a Two-Handed weapon" (Onslaughter's Dirge): the worn weapon's switch.
     if (f == "you are wielding a two-handed weapon" || f == "wielding a two-handed weapon") return "holding a two-handed weapon";
     if (f == "blur" || f == "blur is active" || f == "having blur") return "blur";
+    if (f == "having profane" || f == "profane" || f == "you have profane") return "profane";
     if (contains(f, "spell aggression")) return "spell aggression";
     if (contains(f, "night feather")) return "night feather";
     if (contains(f, "sealed mana") && contains(f, "life")) return "sealed mana and life";

@@ -458,6 +458,9 @@ std::vector<std::pair<Re, std::string>> skillAndRulingRewrites() {
          "wilt recently deterioration $1% duration $2% cap $3"},
         {re(R"(^([\d.]+)% chance to gain \+?([\d.]+)% attack speed for ([\d.]+) ?s when shadows hit enemies$)"),
          "shadow hit attack speed $2% chance $1% lasting $3 s"},
+        // Hammer of Ash: Upheaval: the Embers' explosions (Attacks.cpp, partScale).
+        {re(R"(^\+?([\d.]+)% additional hit damage for the explosions(?: of the supported skill)?'s projectiles$)"),
+         "+$1% additional ember explosion damage"},
     };
 }
 

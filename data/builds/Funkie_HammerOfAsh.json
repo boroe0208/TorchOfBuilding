@@ -1,0 +1,2466 @@
+{
+ "character_level": 90,
+ "config": {
+  "flags": [
+   "used mobility skill recently",
+   "nearby",
+   "sealed mana and life",
+   "damage cap per window"
+  ],
+  "vars": {
+   "agility blessing": 4.0,
+   "deterioration stacks": 90.0,
+   "focus blessing": 4.0,
+   "frostbite rating": 10.0,
+   "mobility skills cast recently": 2.0,
+   "stack of repentance": 7.0
+  }
+ },
+ "equipped": {
+  "Amulet": 5,
+  "Belt": 8,
+  "Boots": 10,
+  "Chest": 4,
+  "Gloves": 9,
+  "Helmet": 1,
+  "Main Hand": 2,
+  "Off Hand": 3,
+  "Ring 1": 6,
+  "Ring 2": 7
+ },
+ "follower": {
+  "ailments": [],
+  "custom_lines": [],
+  "innate": {
+   "name": "Tartarus: Fearless Warcry III",
+   "supports": [
+    "Concentration Warcry"
+   ]
+  },
+  "letter": {
+   "rarity": "Legendary",
+   "slots": 2,
+   "title": "Mammoth Follower"
+  },
+  "name": "Mammoth Follower",
+  "player_lines": [
+   "+160% Attack Critical Strike Rating for allies",
+   "+20% chance for allies' Attack Skills to deal Double Damage",
+   "+160% Attack Critical Strike Rating for allies"
+  ],
+  "skills": [
+   {
+    "name": "Tartarus: Shockwave Warcry II",
+    "supports": [
+     "Concentration Warcry"
+    ]
+   },
+   {
+    "name": "Tartarus: Fearless Warcry II",
+    "supports": [
+     "Concentration Warcry"
+    ]
+   }
+  ]
+ },
+ "hero": "Escapist|Pin",
+ "hero_memories": [
+  {
+   "lines": [
+    "+90 Strength",
+    "+40% Critical Strike Rating",
+    "+22% Critical Strike Damage",
+    "+44% Attack Damage",
+    "+80% Attack Critical Strike Rating"
+   ],
+   "memory": {
+    "base": 0,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "3",
+      "values": []
+     },
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "2",
+      "values": [
+       22.0
+      ]
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Damage",
+      "tier": "1",
+      "values": [
+       44.0
+      ]
+     },
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Origin",
+   "slot": "Origin",
+   "trait_level_bonus": 2
+  },
+  {
+   "lines": [
+    "+4320 Evasion",
+    "+38% Critical Strike Damage",
+    "+80% Critical Strike Rating",
+    "+80% Attack Critical Strike Rating",
+    "+47% Fire Skill Critical Strike Damage"
+   ],
+   "memory": {
+    "base": 3,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       38.0
+      ]
+     },
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     },
+     {
+      "family": "+#% Fire Skill Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       47.0
+      ]
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Discipline",
+   "slot": "Discipline",
+   "trait_level_bonus": 2
+  },
+  {
+   "lines": [
+    "+36% Attack Speed",
+    "+40% Critical Strike Damage",
+    "+80% Critical Strike Rating",
+    "+80% Attack Critical Strike Rating",
+    "+47% Fire Skill Critical Strike Damage"
+   ],
+   "memory": {
+    "base": 0,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       40.0
+      ]
+     },
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     },
+     {
+      "family": "+#% Fire Skill Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       47.0
+      ]
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Progress",
+   "slot": "Progress",
+   "trait_level_bonus": 2
+  }
+ ],
+ "inventory": [
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": true,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        85.0
+       ]
+      }
+     ],
+     "name": "Legendary Soldier Spectacles"
+    }
+   },
+   "energy": 60,
+   "id": 1,
+   "lines": [
+    "+1615 gear Evasion",
+    "Creates an Arena after using a Mobility Skill. Interval: 1.5 s",
+    "Enemies with Notoriety have Giantism",
+    "-50% additional damage against Distant enemies",
+    "Gains 1 stack of Renown every 1 s while inside the Arena. Renown lasts for 10 s",
+    "Ignores enemy Armor when you have at least 4 stack(s) of Renown",
+    "+85 Max Life"
+   ],
+   "name": "Legendary Soldier Spectacles",
+   "slot": "Helmet"
+  },
+  {
+   "craft": {
+    "base": "Sierra Forge Light Hammer",
+    "base_affixes": [],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "crafted",
+    "prefixes": [
+     {
+      "family": 1400404,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1070400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1060400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       37.0,
+       46.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 1400413,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       93.0
+      ]
+     },
+     {
+      "family": 1100401,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       46.0
+      ]
+     },
+     {
+      "family": 1100400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       62.0
+      ]
+     }
+    ],
+    "tower": {
+     "text": "Main Skill is supported by Lv. 20 Attack Focus",
+     "values": []
+    },
+    "type": "One-Handed Hammer"
+   },
+   "energy": 61,
+   "id": 2,
+   "lines": [
+    "178 - 178 Physical Damage",
+    "500 Critical Strike Rating",
+    "1.5 Attack Speed",
+    "+100% Melee Damage",
+    "+100% Gear Physical Damage",
+    "Adds 37 - 46 Physical Damage to the gear",
+    "+93% Elemental Damage",
+    "+46% Attack Critical Strike Rating for this gear",
+    "+62% additional Attack Damage after standing still for 0.1s. -20% additional Attack Speed",
+    "Main Skill is supported by Lv. 20 Attack Focus"
+   ],
+   "name": "Sierra Forge Light Hammer",
+   "slot": "Main Hand"
+  },
+  {
+   "craft": {
+    "base": "Sierra Forge Light Hammer",
+    "base_affixes": [],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "crafted",
+    "prefixes": [
+     {
+      "family": 1060400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       38.0,
+       44.0
+      ]
+     },
+     {
+      "family": 1070400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1400404,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       106.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 1400413,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       99.0
+      ]
+     },
+     {
+      "family": 1100401,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       43.0
+      ]
+     },
+     {
+      "family": 1100400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       62.0
+      ]
+     }
+    ],
+    "tower": {
+     "text": "+20% Attack Critical Strike Rating for this gear",
+     "values": []
+    },
+    "type": "One-Handed Hammer"
+   },
+   "energy": 54,
+   "id": 3,
+   "lines": [
+    "178 - 178 Physical Damage",
+    "500 Critical Strike Rating",
+    "1.5 Attack Speed",
+    "Adds 38 - 44 Physical Damage to the gear",
+    "+100% Gear Physical Damage",
+    "+106% Melee Damage",
+    "+99% Elemental Damage",
+    "+43% Attack Critical Strike Rating for this gear",
+    "+62% additional Attack Damage after standing still for 0.1s. -20% additional Attack Speed",
+    "+20% Attack Critical Strike Rating for this gear"
+   ],
+   "name": "Sierra Forge Light Hammer",
+   "slot": "Off Hand"
+  },
+  {
+   "craft": {
+    "corrosion": "desecration",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        20.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        41.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": true,
+       "values": []
+      }
+     ],
+     "name": "Ruinous Star"
+    }
+   },
+   "energy": 122,
+   "id": 4,
+   "lines": [
+    "+170 gear Energy Shield",
+    "+20% Erosion Resistance",
+    "+41% additional Deterioration Duration",
+    "Every 0.5 s, your next non-Channeled Main Skill is enhanced by Obliterate",
+    "Skills not enhanced by Obliterate cannot inflict Deterioration",
+    "Deterioration no longer deals True Damage when it expires. Instead, it deals True Damage once every 0.33s while it lasts. The damage gains a 45% additional damage increment each time, up to 5 time(s)"
+   ],
+   "name": "Ruinous Star",
+   "slot": "Chest"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "choices": [
+      {
+       "corroded": true,
+       "group": "<A Random Steep Strike, Demolisher, Shadow Strike Affix>",
+       "index": 2,
+       "values": [
+        67.0
+       ]
+      }
+     ],
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        241.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        11.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      }
+     ],
+     "name": "Broken Sun Ring"
+    }
+   },
+   "id": 5,
+   "lines": [
+    "+8 Dexterity",
+    "+241 Max Life",
+    "+11% Elemental Resistance",
+    "+67% additional Area Damage for this skill when Demolisher Charge is consumed.",
+    "Solar Ring"
+   ],
+   "name": "Broken Sun Ring",
+   "slot": "Amulet"
+  },
+  {
+   "craft": {
+    "base": "",
+    "base_affixes": [
+     {
+      "text": "+8% Sealed Mana Compensation",
+      "values": []
+     }
+    ],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "vorax",
+    "organ": {
+     "legendary": "Formation Breaker",
+     "lines": [
+      {
+       "at": 0,
+       "corroded": false,
+       "resolved": [
+        "+30% additional damage taken by enemies in proximity to Sentries"
+       ],
+       "side": "suffix",
+       "text": "+30% additional damage taken by enemies in proximity to Sentries",
+       "values": []
+      },
+      {
+       "at": 2,
+       "corroded": false,
+       "resolved": [
+        "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s"
+       ],
+       "side": "suffix",
+       "text": "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s",
+       "values": []
+      }
+     ]
+    },
+    "prefixes": [
+     {
+      "family": 2511821,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       39.0
+      ]
+     },
+     {
+      "family": 2511816,
+      "tier": "2",
+      "upgrade": 0,
+      "values": [
+       37.0
+      ]
+     },
+     {
+      "family": 2511822,
+      "tier": "0",
+      "upgrade": 0,
+      "values": [
+       40.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 2521820,
+      "tier": "2",
+      "upgrade": 0,
+      "values": [
+       21.0
+      ]
+     }
+    ],
+    "type": "Vorax Limb: Digits"
+   },
+   "id": 6,
+   "lines": [
+    "+8% Sealed Mana Compensation",
+    "+39% Deterioration Damage",
+    "+37% damage",
+    "+40% Deterioration Chance",
+    "+21% additional Deterioration Duration",
+    "+30% additional damage taken by enemies in proximity to Sentries",
+    "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s"
+   ],
+   "name": "Vorax Limb: Digits",
+   "slot": "Ring"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        10.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        65.0,
+        65.0,
+        65.0
+       ]
+      }
+     ],
+     "name": "Kaleidoscope"
+    }
+   },
+   "id": 7,
+   "lines": [
+    "+4% Erosion Resistance",
+    "+66 Max Life",
+    "+10% Attack and Cast Speed",
+    "Gains the following buffs by turns. Each buff lasts for 8 s:",
+    "+65% additional Erosion Damage",
+    "+65% additional Elemental Damage",
+    "+65% additional Physical Damage"
+   ],
+   "name": "Kaleidoscope",
+   "slot": "Ring"
+  },
+  {
+   "craft": {
+    "blending": {
+     "text": "[Elimination] Attacks eliminate enemies under 18% Life on hit",
+     "values": []
+    },
+    "corrosion": "none",
+    "kind": "legendary",
+    "legendary": {
+     "choices": [
+      {
+       "corroded": false,
+       "group": "<Random stat affix>",
+       "index": 0,
+       "values": [
+        100.0
+       ]
+      }
+     ],
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        726.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        70.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        2.0
+       ]
+      }
+     ],
+     "name": "Dawn Break"
+    }
+   },
+   "id": 8,
+   "lines": [
+    "+35 Max Life",
+    "+726 Armor and Evasion",
+    "+100 Strength",
+    "Have Fervor",
+    "Has 70 point(s) of fixed Fervor Rating",
+    "+1% additional damage per 2 Fervor Rating",
+    "[Elimination] Attacks eliminate enemies under 18% Life on hit"
+   ],
+   "name": "Dawn Break",
+   "slot": "Belt"
+  },
+  {
+   "craft": {
+    "corrosion": "none",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        176.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        30.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        27.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      }
+     ],
+     "name": "Demons' Touch"
+    }
+   },
+   "energy": 61,
+   "id": 9,
+   "lines": [
+    "+1920 Gear Armor",
+    "+176 Max Life",
+    "+30% additional Base Damage for Off-Hand Weapons",
+    "Weapon Attack Speed is fixed at 1.35",
+    "+27% Critical Strike Rating for the Main-Hand Weapon",
+    "Conspire"
+   ],
+   "name": "Demons' Touch",
+   "slot": "Gloves"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        1368.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        17.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        30.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        55.0
+       ]
+      }
+     ],
+     "name": "Boots of Devastation"
+    }
+   },
+   "energy": 58,
+   "id": 10,
+   "lines": [
+    "+1777 Gear Armor",
+    "+1368 Gear Armor",
+    "+17% Movement Speed",
+    "+30% Warcry Effect",
+    "+55% additional skill damage when Demolisher Charge is consumed"
+   ],
+   "name": "Boots of Devastation",
+   "slot": "Boots"
+  }
+ ],
+ "items": [
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "choices": [
+      {
+       "corroded": true,
+       "group": "<A Random Steep Strike, Demolisher, Shadow Strike Affix>",
+       "index": 2,
+       "values": [
+        67.0
+       ]
+      }
+     ],
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        241.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        11.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      }
+     ],
+     "name": "Broken Sun Ring"
+    }
+   },
+   "id": 5,
+   "lines": [
+    "+8 Dexterity",
+    "+241 Max Life",
+    "+11% Elemental Resistance",
+    "+67% additional Area Damage for this skill when Demolisher Charge is consumed.",
+    "Solar Ring"
+   ],
+   "name": "Broken Sun Ring",
+   "slot": "Amulet"
+  },
+  {
+   "craft": {
+    "blending": {
+     "text": "[Elimination] Attacks eliminate enemies under 18% Life on hit",
+     "values": []
+    },
+    "corrosion": "none",
+    "kind": "legendary",
+    "legendary": {
+     "choices": [
+      {
+       "corroded": false,
+       "group": "<Random stat affix>",
+       "index": 0,
+       "values": [
+        100.0
+       ]
+      }
+     ],
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        726.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        70.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        2.0
+       ]
+      }
+     ],
+     "name": "Dawn Break"
+    }
+   },
+   "id": 8,
+   "lines": [
+    "+35 Max Life",
+    "+726 Armor and Evasion",
+    "+100 Strength",
+    "Have Fervor",
+    "Has 70 point(s) of fixed Fervor Rating",
+    "+1% additional damage per 2 Fervor Rating",
+    "[Elimination] Attacks eliminate enemies under 18% Life on hit"
+   ],
+   "name": "Dawn Break",
+   "slot": "Belt"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        1368.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        17.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        30.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        55.0
+       ]
+      }
+     ],
+     "name": "Boots of Devastation"
+    }
+   },
+   "energy": 58,
+   "id": 10,
+   "lines": [
+    "+1777 Gear Armor",
+    "+1368 Gear Armor",
+    "+17% Movement Speed",
+    "+30% Warcry Effect",
+    "+55% additional skill damage when Demolisher Charge is consumed"
+   ],
+   "name": "Boots of Devastation",
+   "slot": "Boots"
+  },
+  {
+   "craft": {
+    "corrosion": "desecration",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        20.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        41.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": true,
+       "values": []
+      }
+     ],
+     "name": "Ruinous Star"
+    }
+   },
+   "energy": 122,
+   "id": 4,
+   "lines": [
+    "+170 gear Energy Shield",
+    "+20% Erosion Resistance",
+    "+41% additional Deterioration Duration",
+    "Every 0.5 s, your next non-Channeled Main Skill is enhanced by Obliterate",
+    "Skills not enhanced by Obliterate cannot inflict Deterioration",
+    "Deterioration no longer deals True Damage when it expires. Instead, it deals True Damage once every 0.33s while it lasts. The damage gains a 45% additional damage increment each time, up to 5 time(s)"
+   ],
+   "name": "Ruinous Star",
+   "slot": "Chest"
+  },
+  {
+   "craft": {
+    "corrosion": "none",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": [
+        176.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": [
+        30.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        27.0
+       ]
+      },
+      {
+       "corroded": false,
+       "values": []
+      }
+     ],
+     "name": "Demons' Touch"
+    }
+   },
+   "energy": 61,
+   "id": 9,
+   "lines": [
+    "+1920 Gear Armor",
+    "+176 Max Life",
+    "+30% additional Base Damage for Off-Hand Weapons",
+    "Weapon Attack Speed is fixed at 1.35",
+    "+27% Critical Strike Rating for the Main-Hand Weapon",
+    "Conspire"
+   ],
+   "name": "Demons' Touch",
+   "slot": "Gloves"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": true,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        85.0
+       ]
+      }
+     ],
+     "name": "Legendary Soldier Spectacles"
+    }
+   },
+   "energy": 60,
+   "id": 1,
+   "lines": [
+    "+1615 gear Evasion",
+    "Creates an Arena after using a Mobility Skill. Interval: 1.5 s",
+    "Enemies with Notoriety have Giantism",
+    "-50% additional damage against Distant enemies",
+    "Gains 1 stack of Renown every 1 s while inside the Arena. Renown lasts for 10 s",
+    "Ignores enemy Armor when you have at least 4 stack(s) of Renown",
+    "+85 Max Life"
+   ],
+   "name": "Legendary Soldier Spectacles",
+   "slot": "Helmet"
+  },
+  {
+   "craft": {
+    "base": "Sierra Forge Light Hammer",
+    "base_affixes": [],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "crafted",
+    "prefixes": [
+     {
+      "family": 1400404,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1070400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1060400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       37.0,
+       46.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 1400413,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       93.0
+      ]
+     },
+     {
+      "family": 1100401,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       46.0
+      ]
+     },
+     {
+      "family": 1100400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       62.0
+      ]
+     }
+    ],
+    "tower": {
+     "text": "Main Skill is supported by Lv. 20 Attack Focus",
+     "values": []
+    },
+    "type": "One-Handed Hammer"
+   },
+   "energy": 61,
+   "id": 2,
+   "lines": [
+    "178 - 178 Physical Damage",
+    "500 Critical Strike Rating",
+    "1.5 Attack Speed",
+    "+100% Melee Damage",
+    "+100% Gear Physical Damage",
+    "Adds 37 - 46 Physical Damage to the gear",
+    "+93% Elemental Damage",
+    "+46% Attack Critical Strike Rating for this gear",
+    "+62% additional Attack Damage after standing still for 0.1s. -20% additional Attack Speed",
+    "Main Skill is supported by Lv. 20 Attack Focus"
+   ],
+   "name": "Sierra Forge Light Hammer",
+   "slot": "Main Hand"
+  },
+  {
+   "craft": {
+    "base": "Sierra Forge Light Hammer",
+    "base_affixes": [],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "crafted",
+    "prefixes": [
+     {
+      "family": 1060400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       38.0,
+       44.0
+      ]
+     },
+     {
+      "family": 1070400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       100.0
+      ]
+     },
+     {
+      "family": 1400404,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       106.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 1400413,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       99.0
+      ]
+     },
+     {
+      "family": 1100401,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       43.0
+      ]
+     },
+     {
+      "family": 1100400,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       62.0
+      ]
+     }
+    ],
+    "tower": {
+     "text": "+20% Attack Critical Strike Rating for this gear",
+     "values": []
+    },
+    "type": "One-Handed Hammer"
+   },
+   "energy": 54,
+   "id": 3,
+   "lines": [
+    "178 - 178 Physical Damage",
+    "500 Critical Strike Rating",
+    "1.5 Attack Speed",
+    "Adds 38 - 44 Physical Damage to the gear",
+    "+100% Gear Physical Damage",
+    "+106% Melee Damage",
+    "+99% Elemental Damage",
+    "+43% Attack Critical Strike Rating for this gear",
+    "+62% additional Attack Damage after standing still for 0.1s. -20% additional Attack Speed",
+    "+20% Attack Critical Strike Rating for this gear"
+   ],
+   "name": "Sierra Forge Light Hammer",
+   "slot": "Off Hand"
+  },
+  {
+   "craft": {
+    "base": "",
+    "base_affixes": [
+     {
+      "text": "+8% Sealed Mana Compensation",
+      "values": []
+     }
+    ],
+    "corrosion": "none",
+    "ilvl": 86,
+    "kind": "vorax",
+    "organ": {
+     "legendary": "Formation Breaker",
+     "lines": [
+      {
+       "at": 0,
+       "corroded": false,
+       "resolved": [
+        "+30% additional damage taken by enemies in proximity to Sentries"
+       ],
+       "side": "suffix",
+       "text": "+30% additional damage taken by enemies in proximity to Sentries",
+       "values": []
+      },
+      {
+       "at": 2,
+       "corroded": false,
+       "resolved": [
+        "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s"
+       ],
+       "side": "suffix",
+       "text": "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s",
+       "values": []
+      }
+     ]
+    },
+    "prefixes": [
+     {
+      "family": 2511821,
+      "tier": "1",
+      "upgrade": 0,
+      "values": [
+       39.0
+      ]
+     },
+     {
+      "family": 2511816,
+      "tier": "2",
+      "upgrade": 0,
+      "values": [
+       37.0
+      ]
+     },
+     {
+      "family": 2511822,
+      "tier": "0",
+      "upgrade": 0,
+      "values": [
+       40.0
+      ]
+     }
+    ],
+    "suffixes": [
+     {
+      "family": 2521820,
+      "tier": "2",
+      "upgrade": 0,
+      "values": [
+       21.0
+      ]
+     }
+    ],
+    "type": "Vorax Limb: Digits"
+   },
+   "id": 6,
+   "lines": [
+    "+8% Sealed Mana Compensation",
+    "+39% Deterioration Damage",
+    "+37% damage",
+    "+40% Deterioration Chance",
+    "+21% additional Deterioration Duration",
+    "+30% additional damage taken by enemies in proximity to Sentries",
+    "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s"
+   ],
+   "name": "Vorax Limb: Digits",
+   "slot": "Ring 1"
+  },
+  {
+   "craft": {
+    "corrosion": "arrogance",
+    "kind": "legendary",
+    "legendary": {
+     "lines": [
+      {
+       "corroded": false,
+       "values": []
+      },
+      {
+       "corroded": false,
+       "values": [
+        10.0
+       ]
+      },
+      {
+       "corroded": true,
+       "values": [
+        65.0,
+        65.0,
+        65.0
+       ]
+      }
+     ],
+     "name": "Kaleidoscope"
+    }
+   },
+   "id": 7,
+   "lines": [
+    "+4% Erosion Resistance",
+    "+66 Max Life",
+    "+10% Attack and Cast Speed",
+    "Gains the following buffs by turns. Each buff lasts for 8 s:",
+    "+65% additional Erosion Damage",
+    "+65% additional Elemental Damage",
+    "+65% additional Physical Damage"
+   ],
+   "name": "Kaleidoscope",
+   "slot": "Ring 2"
+  }
+ ],
+ "memory_equipped": {
+  "Discipline": 2,
+  "Origin": 1,
+  "Progress": 3
+ },
+ "memory_inventory": [
+  {
+   "id": 1,
+   "lines": [
+    "+90 Strength",
+    "+40% Critical Strike Rating",
+    "+22% Critical Strike Damage",
+    "+44% Attack Damage",
+    "+80% Attack Critical Strike Rating"
+   ],
+   "memory": {
+    "base": 0,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "3",
+      "values": []
+     },
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "2",
+      "values": [
+       22.0
+      ]
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Damage",
+      "tier": "1",
+      "values": [
+       44.0
+      ]
+     },
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Origin",
+   "trait_level_bonus": 2
+  },
+  {
+   "id": 2,
+   "lines": [
+    "+4320 Evasion",
+    "+38% Critical Strike Damage",
+    "+80% Critical Strike Rating",
+    "+80% Attack Critical Strike Rating",
+    "+47% Fire Skill Critical Strike Damage"
+   ],
+   "memory": {
+    "base": 3,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       38.0
+      ]
+     },
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     },
+     {
+      "family": "+#% Fire Skill Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       47.0
+      ]
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Discipline",
+   "trait_level_bonus": 2
+  },
+  {
+   "id": 3,
+   "lines": [
+    "+36% Attack Speed",
+    "+40% Critical Strike Damage",
+    "+80% Critical Strike Rating",
+    "+80% Attack Critical Strike Rating",
+    "+47% Fire Skill Critical Strike Damage"
+   ],
+   "memory": {
+    "base": 0,
+    "fixed": [
+     {
+      "family": "+#% Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       40.0
+      ]
+     },
+     {
+      "family": "+#% Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     }
+    ],
+    "level": 40,
+    "random": [
+     {
+      "family": "+#% Attack Critical Strike Rating",
+      "tier": "1",
+      "values": []
+     },
+     {
+      "family": "+#% Fire Skill Critical Strike Damage",
+      "tier": "1",
+      "values": [
+       47.0
+      ]
+     }
+    ],
+    "rarity": 3
+   },
+   "name": "Memory of Progress",
+   "trait_level_bonus": 2
+  }
+ ],
+ "pactspirits": [
+  {
+   "fates": {
+    "0": {
+     "name": "Micro Fate: Strength",
+     "values": [
+      15.0
+     ]
+    },
+    "1": {
+     "name": "Micro Fate: Strength",
+     "values": [
+      15.0
+     ]
+    },
+    "2": {
+     "name": "Micro Fate: Strength",
+     "values": [
+      14.0
+     ]
+    },
+    "6": {
+     "name": "Medium Fate: Strength",
+     "values": [
+      28.0
+     ]
+    }
+   },
+   "kind": "pact",
+   "level": 6,
+   "lines": [
+    "Gains 1 stack of Feline Stimulant when triggering a Main Skill",
+    "+2 to Max Feline Stimulant stacks",
+    "+8% additional Attack Damage when having Feline Stimulant",
+    "Has Attack Aggression when reaching Max Feline Stimulant stacks",
+    "+15 Strength",
+    "+15 Strength",
+    "+14 Strength",
+    "+22% Attack Critical Strike Rating",
+    "+4% Attack Speed",
+    "+4% Attack Speed",
+    "+28 Strength",
+    "+44% Attack Critical Strike Rating",
+    "+8% Attack Speed",
+    "+6% damage",
+    "+6% Minion Damage"
+   ],
+   "name": "Kitty Express"
+  },
+  {
+   "fates": {
+    "0": {
+     "name": "Micro Fate: Strength",
+     "values": []
+    },
+    "1": {
+     "name": "Micro Fate: Strength",
+     "values": []
+    },
+    "2": {
+     "name": "Micro Fate: Strength",
+     "values": []
+    },
+    "3": {
+     "name": "Micro Fate: Strength",
+     "values": [
+      14.0
+     ]
+    },
+    "6": {
+     "name": "Medium Fate: Strength",
+     "values": []
+    },
+    "8": {
+     "name": "Medium Fate: Strength",
+     "values": [
+      28.0
+     ]
+    }
+   },
+   "kind": "pact",
+   "level": 6,
+   "lines": [
+    "+26% chance for Attacks to inflict Paralysis on hit",
+    "+14% additional Attack Damage dealt to Nearby enemies",
+    "+12% additional Attack Damage dealt to Nearby enemies",
+    "+4% additional damage",
+    "+15 Strength",
+    "+15 Strength",
+    "+15 Strength",
+    "+14 Strength",
+    "+4% Attack Speed",
+    "+4% Attack Speed",
+    "+30 Strength",
+    "+45% Attack Critical Strike Rating",
+    "+28 Strength",
+    "+6% damage",
+    "+6% Minion Damage"
+   ],
+   "name": "Red Umbrella"
+  },
+  {
+   "fates": {
+    "0": {
+     "name": "Micro Fate: Deterioration Duration",
+     "values": []
+    },
+    "1": {
+     "name": "Micro Fate: Strength",
+     "values": [
+      14.0
+     ]
+    },
+    "6": {
+     "name": "Medium Fate: Strength",
+     "values": []
+    }
+   },
+   "kind": "pact",
+   "level": 6,
+   "lines": [
+    "Gains 1 stack of Repentance when gaining any Blessing",
+    "+3 Max Repentance Stacks",
+    "+3% Erosion Resistance per stack of Repentance",
+    "+5% additional Deterioration Duration",
+    "+14 Strength",
+    "+14% Erosion Damage",
+    "+14% Erosion Damage",
+    "2.5% Erosion Resistance Penetration",
+    "2.5% Erosion Resistance Penetration",
+    "+30 Strength",
+    "+28% Erosion Damage",
+    "+5% Erosion Resistance Penetration",
+    "+6% damage",
+    "+6% Minion Damage"
+   ],
+   "name": "Portrait of a Fallen Saintess"
+  }
+ ],
+ "schema": 1,
+ "skills": {
+  "active": [
+   {
+    "name": "Hammer of Ash",
+    "supports": [
+     {
+      "level": 21,
+      "name": "Multiple Projectiles"
+     },
+     {
+      "level": 21,
+      "name": "Slow Projectile"
+     },
+     {
+      "lines": [
+       "+30% base radius for the explosions of the supported skill's Projectiles",
+       "+46% additional Hit Damage for the explosions of the supported skill's Projectiles"
+      ],
+      "name": "Hammer of Ash: Upheaval (Magnificent)",
+      "stars": 5,
+      "tier": "0",
+      "values": [
+       46.0
+      ]
+     },
+     {
+      "level": 21,
+      "name": "Passivation"
+     },
+     {
+      "level": 21,
+      "name": "Steamroll"
+     }
+    ]
+   },
+   {
+    "full_dps": true,
+    "name": "Frigid Transmission",
+    "supports": [
+     {
+      "name": "Quick Mobility"
+     },
+     {
+      "name": "Magic Dash"
+     },
+     {
+      "name": "Cooldown Reduction"
+     },
+     null,
+     null
+    ]
+   },
+   {
+    "full_dps": true,
+    "name": "Flame Core",
+    "supports": [
+     {
+      "name": "Activation Medium: Motionless"
+     },
+     {
+      "name": "Glacial Freeze"
+     },
+     {
+      "name": "Added Cold Damage"
+     },
+     null,
+     null
+    ]
+   },
+   {
+    "full_dps": true,
+    "name": "Timid",
+    "supports": [
+     {
+      "bonus": "cooldown",
+      "line_tiers": [
+       "1",
+       "1"
+      ],
+      "name": "Activation Medium: Boss",
+      "values": [
+       19.0,
+       19.0
+      ]
+     },
+     {
+      "name": "Deepened Curse"
+     },
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "full_dps": true,
+    "name": "Aim",
+    "supports": [
+     {
+      "bonus": "cooldown",
+      "line_tiers": [
+       "0",
+       "1"
+      ],
+      "name": "Activation Medium: Demolisher",
+      "values": [
+       24.0
+      ]
+     },
+     {
+      "name": "Well-Fought Battle"
+     },
+     {
+      "name": "Thrive in Adversity"
+     },
+     {
+      "name": "Mass Effect"
+     },
+     null
+    ]
+   }
+  ],
+  "main": "Hammer of Ash",
+  "passive": [
+   {
+    "enabled": true,
+    "level": 21,
+    "name": "Precise: Charged Flames",
+    "supports": [
+     {
+      "name": "Aura Amplification"
+     },
+     {
+      "name": "Seal Conversion"
+     },
+     {
+      "name": "Precise: Malleable"
+     },
+     null,
+     null
+    ]
+   },
+   {
+    "enabled": true,
+    "name": "Precise: Weapon Amplification",
+    "supports": [
+     {
+      "name": "Restrain"
+     },
+     {
+      "name": "Aura Amplification"
+     },
+     {
+      "name": "Precise: Malleable"
+     },
+     {
+      "name": "Increased Area"
+     },
+     null
+    ]
+   },
+   {
+    "enabled": true,
+    "level": 21,
+    "name": "Precise: Domain Expansion",
+    "supports": [
+     {
+      "name": "Restrain"
+     },
+     {
+      "name": "Aura Amplification"
+     },
+     {
+      "name": "Precise: Malleable"
+     },
+     null,
+     null
+    ]
+   },
+   {
+    "enabled": true,
+    "level": 21,
+    "name": "Precise: Erosion Amplification",
+    "supports": [
+     {
+      "name": "Restrain"
+     },
+     {
+      "name": "Aura Amplification"
+     },
+     {
+      "name": "Precise: Malleable"
+     },
+     null,
+     null
+    ]
+   }
+  ]
+ },
+ "slates": [
+  {
+   "cell": [
+    2,
+    0
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "+15% Critical Strike Rating",
+    "+15% Minion Critical Strike Rating",
+    "1.5% Cooldown Recovery Speed",
+    "8% additional damage applied to Life",
+    "+8% additional Deterioration Damage",
+    "+5% additional Deterioration Duration"
+   ],
+   "mods": [
+    {
+     "god": "Warlord",
+     "kind": "micro",
+     "name": "",
+     "text": "+15% Critical Strike Rating | +15% Minion Critical Strike Rating"
+    },
+    {
+     "god": "Lich",
+     "kind": "micro",
+     "name": "",
+     "text": "1.5% Cooldown Recovery Speed"
+    },
+    {
+     "god": "Goddess of Deception",
+     "kind": "legendary",
+     "name": "",
+     "text": "8% additional damage applied to Life"
+    },
+    {
+     "god": "Shadowmaster",
+     "kind": "legendary",
+     "name": "",
+     "text": "+8% additional Deterioration Damage | +5% additional Deterioration Duration"
+    }
+   ],
+   "name": "Fallen Starlight (Lv93)",
+   "rotation": 1,
+   "shape": "Fallen Starlight",
+   "side": "",
+   "slate": "Fallen Starlight"
+  },
+  {
+   "cell": [
+    2,
+    3
+   ],
+   "core_count": 1,
+   "core_talents": [
+    "Momentum"
+   ],
+   "flip": true,
+   "kind": "legendary",
+   "lines": [
+    "4.5% Projectile Damage",
+    "+3% Projectile Speed",
+    "+15% additional damage taken by enemies in Proximity(Max Active Divinity: 1)",
+    "+3% Sealed Mana Compensation"
+   ],
+   "mods": [
+    {
+     "god": "Marksman",
+     "kind": "micro",
+     "name": "",
+     "text": "4.5% Projectile Damage | +3% Projectile Speed"
+    },
+    {
+     "god": "Ranger",
+     "kind": "legendary",
+     "name": "",
+     "text": "+15% additional damage taken by enemies in Proximity(Max Active Divinity: 1)"
+    },
+    {
+     "god": "Arcanist",
+     "kind": "medium",
+     "name": "",
+     "text": "+3% Sealed Mana Compensation"
+    }
+   ],
+   "name": "Pedigree of Gods",
+   "rotation": 0,
+   "shape": "Pedigree of Gods",
+   "side": "",
+   "slate": "Pedigree of Gods"
+  },
+  {
+   "cell": [
+    4,
+    2
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "+8% additional Deterioration Damage",
+    "+5% additional Deterioration Duration",
+    "+1 to Attack Skill Level"
+   ],
+   "mods": [
+    {
+     "god": "Shadowmaster",
+     "kind": "legendary",
+     "name": "",
+     "text": "+8% additional Deterioration Damage | +5% additional Deterioration Duration"
+    },
+    {
+     "god": "God of Might",
+     "kind": "legendary",
+     "name": "",
+     "text": "+1 to Attack Skill Level"
+    }
+   ],
+   "name": "A Corner of Divinity",
+   "rotation": 2,
+   "shape": "A Corner of Divinity",
+   "side": "",
+   "slate": "A Corner of Divinity"
+  },
+  {
+   "cell": [
+    1,
+    3
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "0.3% Attack Speed for every 1% of Life lost(Max Active Divinity: 1)",
+    "+8% additional Deterioration Damage",
+    "+5% additional Deterioration Duration"
+   ],
+   "mods": [
+    {
+     "god": "Warrior",
+     "kind": "legendary",
+     "name": "",
+     "text": "0.3% Attack Speed for every 1% of Life lost(Max Active Divinity: 1)"
+    },
+    {
+     "god": "Shadowmaster",
+     "kind": "legendary",
+     "name": "",
+     "text": "+8% additional Deterioration Damage | +5% additional Deterioration Duration"
+    }
+   ],
+   "name": "A Corner of Divinity",
+   "rotation": 1,
+   "shape": "A Corner of Divinity",
+   "side": "",
+   "slate": "A Corner of Divinity"
+  },
+  {
+   "cell": [
+    1,
+    1
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "+9% damage",
+    "+9% Minion Damage",
+    "+15% Critical Strike Rating",
+    "+15% Minion Critical Strike Rating",
+    "+1 to All Skills' Levels(Max Active Divinity: 1)",
+    "+8% additional Deterioration Damage",
+    "+5% additional Deterioration Duration"
+   ],
+   "mods": [
+    {
+     "god": "Warlock",
+     "kind": "micro",
+     "name": "",
+     "text": "+9% damage | +9% Minion Damage"
+    },
+    {
+     "god": "Prophet",
+     "kind": "micro",
+     "name": "",
+     "text": "+15% Critical Strike Rating | +15% Minion Critical Strike Rating"
+    },
+    {
+     "god": "Lich",
+     "kind": "legendary",
+     "name": "",
+     "text": "+1 to All Skills' Levels(Max Active Divinity: 1)"
+    },
+    {
+     "god": "Shadowmaster",
+     "kind": "legendary",
+     "name": "",
+     "text": "+8% additional Deterioration Damage | +5% additional Deterioration Duration"
+    }
+   ],
+   "name": "Fallen Starlight (Lv86)",
+   "rotation": 0,
+   "shape": "Fallen Starlight",
+   "side": "",
+   "slate": "Fallen Starlight"
+  },
+  {
+   "cell": [
+    4,
+    1
+   ],
+   "flip": false,
+   "kind": "sparks",
+   "lines": [
+    "+1 Fire Skill Level"
+   ],
+   "name": "Sparks of Moth Fire",
+   "rotation": 0,
+   "shape": "1x1",
+   "side": "Left",
+   "slate": "Sparks of Moth Fire"
+  },
+  {
+   "cell": [
+    3,
+    2
+   ],
+   "flip": false,
+   "kind": "sparks",
+   "lines": [
+    "+1 Fire Skill Level"
+   ],
+   "name": "Sparks of Moth Fire",
+   "rotation": 0,
+   "shape": "1x1",
+   "side": "Left",
+   "slate": "Sparks of Moth Fire"
+  },
+  {
+   "cell": [
+    2,
+    1
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "+10% additional damage when having both Sealed Mana and Life",
+    "+1 Fire Skill Level"
+   ],
+   "mods": [
+    {
+     "god": "Lich",
+     "kind": "legendary",
+     "name": "",
+     "text": "+10% additional damage when having both Sealed Mana and Life"
+    },
+    {
+     "god": "Elementalist",
+     "kind": "legendary",
+     "name": "",
+     "text": "+1 Fire Skill Level"
+    }
+   ],
+   "name": "A Corner of Divinity",
+   "rotation": 1,
+   "shape": "A Corner of Divinity",
+   "side": "",
+   "slate": "A Corner of Divinity"
+  },
+  {
+   "cell": [
+    0,
+    2
+   ],
+   "flip": false,
+   "kind": "legendary",
+   "lines": [
+    "+3% Max Life",
+    "+3% Max Energy Shield",
+    "Elixir Skills gain 0.5 Charging Progress every second",
+    "+100% chance to gain a stack of Focus Blessing upon inflicting damage to a Frostbitten enemy. Interval: 0.1s(Max Active Divinity: 1)",
+    "Gains Profane when inflicting Wilt or Deterioration(Max Active Divinity: 1)"
+   ],
+   "mods": [
+    {
+     "god": "Sentinel",
+     "kind": "micro",
+     "name": "",
+     "text": "+3% Max Life | +3% Max Energy Shield"
+    },
+    {
+     "god": "Steel Vanguard",
+     "kind": "micro",
+     "name": "",
+     "text": "Elixir Skills gain 0.5 Charging Progress every second"
+    },
+    {
+     "god": "Prophet",
+     "kind": "legendary",
+     "name": "",
+     "text": "+100% chance to gain a stack of Focus Blessing upon inflicting damage to a Frostbitten enemy. Interval: 0.1s(Max Active Divinity: 1)"
+    },
+    {
+     "god": "Shadowmaster",
+     "kind": "legendary",
+     "name": "",
+     "text": "Gains Profane when inflicting Wilt or Deterioration(Max Active Divinity: 1)"
+    }
+   ],
+   "name": "Fallen Starlight (Lv86)",
+   "rotation": 0,
+   "shape": "Fallen Starlight",
+   "side": "",
+   "slate": "Fallen Starlight"
+  }
+ ],
+ "talents": [
+  {
+   "board": "Goddess_of_Deception",
+   "core": [
+    "Mixture",
+    "Forbidden Power"
+   ],
+   "nodes": [
+    [
+     0,
+     2,
+     3
+    ],
+    [
+     1,
+     1,
+     3
+    ],
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     2,
+     3,
+     2
+    ],
+    [
+     2,
+     4,
+     3
+    ],
+    [
+     3,
+     4,
+     3
+    ],
+    [
+     5,
+     4,
+     3
+    ],
+    [
+     6,
+     4,
+     1
+    ]
+   ],
+   "slot": "main"
+  },
+  {
+   "board": "Shadowmaster",
+   "core": [
+    "Dirt"
+   ],
+   "nodes": [
+    [
+     0,
+     0,
+     3
+    ],
+    [
+     1,
+     0,
+     3
+    ],
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     2,
+     0,
+     3
+    ],
+    [
+     2,
+     3,
+     3
+    ],
+    [
+     3,
+     0,
+     3
+    ],
+    [
+     4,
+     0,
+     3
+    ],
+    [
+     5,
+     1,
+     3
+    ],
+    [
+     6,
+     1,
+     1
+    ]
+   ],
+   "slot": "sub"
+  },
+  {
+   "board": "Lich",
+   "core": [
+    "Off The Beaten Track"
+   ],
+   "nodes": [
+    [
+     0,
+     0,
+     3
+    ],
+    [
+     1,
+     0,
+     3
+    ],
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     2,
+     3,
+     3
+    ],
+    [
+     4,
+     0,
+     3
+    ],
+    [
+     4,
+     4,
+     3
+    ],
+    [
+     5,
+     0,
+     3
+    ],
+    [
+     5,
+     1,
+     2
+    ],
+    [
+     5,
+     4,
+     3
+    ],
+    [
+     6,
+     0,
+     1
+    ],
+    [
+     6,
+     3,
+     1
+    ],
+    [
+     6,
+     4,
+     1
+    ]
+   ],
+   "prism": {
+    "base_text": "Adds an additional effect to the Core Talent on the God of Might/Goddess of Hunting/Goddess of Knowledge/God of War/Goddess of Deception/God of Machines Advanced Talent Panel: | +30 Affliction inflicted per second | +10% additional Damage Over Time",
+    "base_values": [],
+    "core_add": [
+     "+30 Affliction inflicted per second",
+     "+10% additional Damage Over Time"
+    ],
+    "lines": [],
+    "name": "Ethereal Prism",
+    "rarity": "rare",
+    "slot": [
+     5,
+     3
+    ]
+   },
+   "slot": "advanced"
+  },
+  {
+   "board": "Ranger",
+   "core": [
+    "Keep It Up"
+   ],
+   "nodes": [
+    [
+     0,
+     4,
+     3
+    ],
+    [
+     1,
+     1,
+     3
+    ],
+    [
+     1,
+     3,
+     2
+    ],
+    [
+     2,
+     1,
+     3
+    ],
+    [
+     3,
+     1,
+     1
+    ],
+    [
+     4,
+     0,
+     3
+    ],
+    [
+     4,
+     2,
+     3
+    ],
+    [
+     4,
+     3,
+     3
+    ],
+    [
+     5,
+     0,
+     1
+    ],
+    [
+     5,
+     2,
+     1
+    ],
+    [
+     5,
+     3,
+     3
+    ],
+    [
+     6,
+     3,
+     1
+    ]
+   ],
+   "slot": "advanced"
+  }
+ ],
+ "traits": {
+  "nodes": [
+   {
+    "level": 1,
+    "name": "Blast Nova"
+   },
+   {
+    "level": 2,
+    "name": "Firepower Coverage"
+   },
+   {
+    "level": 2,
+    "name": "Blast Barrage"
+   },
+   {
+    "level": 2,
+    "name": "Frenzy Hound"
+   }
+  ],
+  "picks": [
+   "Firepower Coverage",
+   "Blast Barrage",
+   "Frenzy Hound"
+  ],
+  "picks_b": [
+   "",
+   "",
+   ""
+  ],
+  "tree": "Blast_Nova"
+ }
+}

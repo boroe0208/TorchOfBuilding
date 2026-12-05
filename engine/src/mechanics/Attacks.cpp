@@ -911,9 +911,12 @@ void CalcContext::attackParts() {
     for (const Mod& m : db.mods())
         if (m.stat == "DetonationDamagePerChance" && db.applies(m, ctx))
             detonation += m.value / 100.0 * std::min(msChance * 100.0, std::stod(m.group));
+    // Hammer of Ash: Upheaval: "+X% additional Hit Damage for the explosions of the supported skill's Projectiles", the
+    // Embers' explosion part only.
+    const double emberExplosion = db.more({"EmberExplosionDamage"}, ctx);
     auto partScale = [&](const std::string& name) {
         if (name == s.chainEndComponent) return detonation;
-        if (!slashStrike) return 1.0;
+        if (!slashStrike) return name == "explosion" ? emberExplosion : 1.0;
         if (name == "steep strike" || name == "explosion") return steepScale;
         if (name == "sweep slash") return sweepScale;
         return 1.0;

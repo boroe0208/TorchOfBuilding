@@ -504,6 +504,7 @@ struct CalcContext {
     void playerBuffs();
     void hasten();
     void ferocity();
+    void repentanceAndProfane();
     void stackBuffs();
     void auraBuffStacks();
     void mysticSpread();

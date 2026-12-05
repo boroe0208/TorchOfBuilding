@@ -1892,3 +1892,31 @@ TEST_CASE("Miraculous Gain's Empower or Defensive pick draws from every such car
     CHECK(std::ranges::none_of(build(false).mods.mods(), [](const Mod& m) { return m.source.starts_with("Miraculous Gain: "); }));
     CHECK(calculateMainSkillDps(with).dps > calculateMainSkillDps(build(false)).dps);
 }
+
+TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions (FUNKIE's Hammer of Ash)") {
+    // tlidb hovers: Repentance +4% additional Erosion Damage (multiplies) a stack, 4 + Max Repentance Stacks; Profane +7%
+    // additional Erosion Damage and Deterioration Duration. ASSUMED: Repentance at max while Blessings are gained, Profane
+    // up while the skill inflicts Deterioration (CalcContext::repentanceAndProfane).
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    nlohmann::json build = nlohmann::json::parse(in);
+    build["config"]["vars"].erase("stack of repentance");
+    const SkillDpsResult held = calculateMainSkillDps(loadBuild(gameData(), build));
+    auto has = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("Buffs"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(has(held, "Repentance: 7 of 7 stacks"));
+    CHECK(has(held, "Profane: up"));
+    build["config"]["vars"]["stack of repentance"] = 3;
+    const SkillDpsResult three = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(has(three, "Repentance: 3 of 7 stacks"));
+    CHECK(three.dps < held.dps);
+    build["config"]["vars"]["stack of repentance"] = 20;   // capped at the max
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(held.dps));
+    // Upheaval's +46% is the explosion part's own multiplier: the pummel and the explosion are the same 369% otherwise.
+    auto part = [&](const std::string& name) {
+        const auto c = std::ranges::find_if(held.components, [&](const auto& p) { return p.name == name; });
+        REQUIRE(c != held.components.end());
+        return c->dps;
+    };
+    CHECK(part("explosion") == Approx(part("pummel") * 1.46));
+}

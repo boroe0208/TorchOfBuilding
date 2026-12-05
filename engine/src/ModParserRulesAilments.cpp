@@ -571,6 +571,9 @@ TOB_NOINLINE void addSkillCardAndDamageRules(std::vector<Rule>& r) {
     // The chance as one part of a line: Moon Strike: Rainbow's "+1% Steep Strike chance for every 100 Max Mana".
     r.push_back(qualifiedRule("steep strike damage", "SteepStrikeDamage", ModType::Additional));
     r.push_back(qualifiedRule("sweep slash damage", "SweepSlashDamage", ModType::Additional));
+    // Hammer of Ash: Upheaval: "+46% additional Hit Damage for the explosions of the supported skill's Projectiles": its own
+    // multiplier on the Embers' explosion part only (preprocess words it "ember explosion damage").
+    r.push_back(qualifiedRule("ember explosion damage", "EmberExplosionDamage", ModType::Additional));
     r.push_back(Rule{re(R"(^([+-]?[\d.]+)% steep strike chance$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
                          out.push_back(make("SteepStrikeChance", ModType::Base, std::stod(m[1].str())));

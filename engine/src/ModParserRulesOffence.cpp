@@ -180,6 +180,8 @@ constexpr StatWords kFlatStats[] = {
     {"max focus blessing stacks", "MaxFocusBlessing", ModType::Base},
     {"max tenacity blessing stacks", "MaxTenacityBlessing", ModType::Base},
     {"max agility blessing stacks", "MaxAgilityBlessing", ModType::Base},
+    // Portrait of a Fallen Saintess: "+3 Max Repentance Stacks" on Repentance's 4 (CalcContext::repentance).
+    {"max repentance stacks", "MaxRepentanceStacks", ModType::Base},
     {"to max focus blessing stacks", "MaxFocusBlessing", ModType::Base},
     {"to max tenacity blessing stacks", "MaxTenacityBlessing", ModType::Base},
     {"to max agility blessing stacks", "MaxAgilityBlessing", ModType::Base},
