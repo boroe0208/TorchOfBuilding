@@ -33,6 +33,8 @@ add_library(tob_app_ui STATIC
     DpsAsk.cpp
     LoadoutBar.h
     LoadoutBar.cpp
+    NotesPage.h
+    NotesPage.cpp
     CraftBoard.h
     CraftBoard.cpp
     HeroEditor.h

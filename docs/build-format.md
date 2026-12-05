@@ -101,6 +101,7 @@ each slate counts its own `lines` only. A build saved or shared by the app is al
 | `extra_lines` | string[] | yes | free modifier lines on the character, the Config tab's "Extra modifiers" |
 | `loadouts` | object | no | other variants of the build, §13 |
 | `dummy_tests` | array | no | the player's recorded dummy runs |
+| `notes` | object | no | the Notes tab: one note per editing tab, keyed `hero`, `talents`, `slates`, `pactspirits`, `follower`, `skills`, `gear`, `config`; each a small HTML subset (`<p>`, `<ul><li>`, `<b>`, `<i>`, `<u>`, `<br>`, `<span style="color:#rrggbb">` in the tab's own colours). The app reads it through Qt's rich text and writes back only that subset, so anything else (pictures, links, other styles) is dropped on opening. Empty notes are left out |
 | `reported` | object | no | only in share codes the app makes: its DPS for each loadout then ([share-code-format.md](share-code-format.md)); dropped on opening |
 | `_comment` | string | no | free text |
 
@@ -362,7 +363,7 @@ Skill and support names are tlidb's. A writer with no follower model can leave i
 
 **Shared and per-loadout fields**
 - **Shared by all loadouts:** `inventory`, `memory_inventory`, `prism_inventory`, `inverse_inventory`, `slates`
-  (the slates themselves), `character_level`, `dummy_tests`, `_comment`, `schema`.
+  (the slates themselves), `character_level`, `dummy_tests`, `notes`, `_comment`, `schema`.
 - **Per loadout:** everything else. That includes `equipped`/`items`, the memories worn, hero, traits, talents,
   Pactspirits, follower, skills, `config`, `extra_lines`, `slate_board` (where each slate lies) and unknown
   top-level fields.

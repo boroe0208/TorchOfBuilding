@@ -19,6 +19,7 @@
 
 class GearEditor;
 class LoadoutBar;
+class NotesPage;
 class HeroEditor;
 class TalentEditor;
 class ConfigPage;
@@ -115,6 +116,11 @@ private:
     // loadouts applied as one Undo step.
     QWidget* withLoadouts(QWidget* results);
     void applyLoadoutChange(const nlohmann::json& build);
+    // The Notes tab (NotesPage.h): beside the results, the notes of the editing tab that is open. Typing is one Undo
+    // step per pause (notesTimer_), a formatting button one step of its own.
+    void addNotesTab(QTabWidget* results, QTabWidget* edits);
+    NotesPage* notes_ = nullptr;
+    QTimer* notesTimer_ = nullptr;
     void showLines();
     // The Sheet and Calcs of the skill picked above them: the main skill, or a skill ticked "Full DPS".
     void showSkillDetails();

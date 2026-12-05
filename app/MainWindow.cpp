@@ -16,6 +16,7 @@
 #include "DummyPage.h"
 #include "UpgradesPage.h"
 #include "LoadoutBar.h"
+#include "NotesPage.h"
 #include "DefenceGlance.h"
 #include "Feedback.h"
 #include "BuildLinks.h"
@@ -908,6 +909,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     configPage_->setDpsFunction(dpsOf);
     loadouts_->setDpsFunction(dpsOf);
     editTabs->addTab(configPage_, "Config");
+    addNotesTab(resultTabs, editTabs);
     connect(skillsEditor_, &SkillsEditor::changed, this, [this] { buildEdited(true); });
     // An item that replaces the main skill (Immolating World) changes slot 1.
     connect(gearEditor_, &GearEditor::changed, this, [this] {
@@ -1548,6 +1550,7 @@ void MainWindow::applyBuild(nlohmann::json build, bool keepView) {
     // The Gear tab mirrors the worn items to "items" on loading; an item that replaces the main skill then fills slot 1.
     if (skillsEditor_ && SkillsEditor::applyGrantedMain(build_, data_.skills)) skillsEditor_->setBuild(&build_, keepView);
     if (upgrades_) upgrades_->setBuild(&build_);
+    if (notes_) notes_->setBuild(&build_, keepView);
     updating_ = wasUpdating;
     recalculate();
     rebuildConfigPanel();
@@ -1724,6 +1727,51 @@ void MainWindow::applyLoadoutChange(const nlohmann::json& build) {
     setBuild(build, true);   // one Undo step
     if (upgrades_) upgrades_->buildChanged();
     setDirty(build_ != saved_);
+}
+
+void MainWindow::addNotesTab(QTabWidget* results, QTabWidget* edits) {
+    notes_ = new NotesPage;
+    notes_->setObjectName("notesPage");
+    const int index = results->addTab(notes_, "Notes");
+    // Each editing tab's note is kept under its name ("hero", "pactspirits", ...): the tab's data, so a mark on its
+    // title (an import's checks) never changes it.
+    std::vector<std::pair<QString, QString>> titles;
+    for (int i = 0; i < edits->count(); ++i) {
+        const QString title = edits->tabText(i);
+        edits->tabBar()->setTabData(i, title.toLower());
+        titles.emplace_back(title.toLower(), title);
+    }
+    notes_->setTabTitles(std::move(titles));
+    auto follow = [this, edits] {
+        const int i = edits->currentIndex();
+        if (i >= 0) notes_->setTab(edits->tabBar()->tabData(i).toString(), edits->tabText(i));
+    };
+    connect(edits, &QTabWidget::currentChanged, this, follow);
+    follow();
+    // The tab's title counts the editing tabs with notes, so a shared build's notes are seen from any tab.
+    connect(notes_, &NotesPage::notedChanged, this, [this, results, index] {
+        const int n = notes_->notedTabs();
+        results->setTabText(index, n ? QString("Notes (%1)").arg(n) : QString("Notes"));
+    });
+    notesTimer_ = new QTimer(this);
+    notesTimer_->setSingleShot(true);
+    notesTimer_->setInterval(1000);   // typing is one Undo step once it pauses for a second
+    connect(notesTimer_, &QTimer::timeout, this, &MainWindow::commitEdit);
+    connect(notes_, &NotesPage::edited, this, [this] {
+        if (!loaded_ || updating_) return;
+        setDirty(true);
+        notesTimer_->start();
+        updateHistoryActions();
+    });
+    connect(notes_, &NotesPage::formatting, this, [this] {
+        notesTimer_->stop();
+        commitEdit();   // the typing before it is its own step
+    });
+    connect(notes_, &NotesPage::formatted, this, [this] {
+        if (!loaded_ || build_ == committed_) return;
+        setDirty(true);
+        commitEdit();
+    });
 }
 
 void MainWindow::addAnalysisTabs(QTabWidget* tabs) {

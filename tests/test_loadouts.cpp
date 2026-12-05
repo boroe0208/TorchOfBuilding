@@ -118,6 +118,33 @@ TEST_CASE("Loadouts: an empty loadout keeps the hero and wears nothing; the slat
     CHECK(fresh["inventory"].size() == 3);
 }
 
+// The Notes tab's notes are the build's, not a loadout's (owner, 2026-12-06): a guide's notes stay put while the loadouts
+// are switched, added (empty too) and removed, and they are no difference between loadouts.
+TEST_CASE("Loadouts: the notes are shared by every loadout") {
+    json build = sample();
+    build["notes"] = {{"hero", "<p>Take <b>Sage</b></p>"}, {"gear", "<ul><li>Belt first</li></ul>"}};
+    const json notes = build["notes"];
+    const json copy = addLoadout(build, "Boss", true);
+    CHECK(copy["notes"] == notes);
+    CHECK(loadoutDifferences(copy, 0, 1).empty());
+    const json fresh = addLoadout(copy, "Clear", false);
+    CHECK(fresh["notes"] == notes);
+    CHECK(switchLoadout(fresh, 0)["notes"] == notes);
+    CHECK(loadoutBuild(fresh, 1)["notes"] == notes);
+    CHECK(removeLoadout(fresh, 2)["notes"] == notes);
+    const json first = switchLoadout(fresh, 0);
+    for (const auto& entry : first["loadouts"]["list"])
+        CHECK(!entry.value("parts", json::object()).contains("notes"));   // kept once, at the top level
+}
+
+// Notes are text for people: a build's DPS is the same with or without them.
+TEST_CASE("Loadouts: notes leave the DPS alone") {
+    json mia = buildFile("Mia_Sage_2.json");
+    const double dps = buildDps(gameData(), mia);
+    mia["notes"] = {{"skills", "<p><span style=\"color:#b87a00\">Spell Damage</span> first</p>"}};
+    CHECK(buildDps(gameData(), mia) == Catch::Approx(dps).epsilon(1e-12));
+}
+
 TEST_CASE("Loadouts: prisms move between their inventory and the pages") {
     json two = addLoadout(sample(), "Boss", true);
     CHECK(two["prism_inventory"].size() == 1);   // P1 is installed again, P2 stays in the inventory
