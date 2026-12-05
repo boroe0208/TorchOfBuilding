@@ -174,6 +174,16 @@ TEST_CASE("Recent Reapings and Critical Strikes dealt recently are counted from 
     CHECK(ailmentDps(crits, "trauma") == Approx(ailmentDps(critBase, "trauma") * std::pow(1.19, n)));
 }
 
+TEST_CASE("Instant Smash counts the Critical Strike Damage bonus (issue #11)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const char* smash = "+1% additional Trauma Damage for every +2% Critical Strike Damage";
+    const double plain = ailmentDps(withLines({traumaLines[0], traumaLines[1], "+100% Critical Strike Damage"}), "trauma");
+    REQUIRE(plain > 0.0);
+    // +100% Critical Strike Damage is 50 steps of 2%: +50% additional (the base 150% is not counted).
+    CHECK(ailmentDps(withLines({traumaLines[0], traumaLines[1], "+100% Critical Strike Damage", smash}), "trauma") ==
+          Approx(plain * 1.5));
+}
+
 TEST_CASE("A skill's own damage over time: constant, scaled like a hit but no Hit-only or Ailment-only bonuses") {
     auto run = [](const std::string& skill, std::initializer_list<const char*> lines) {
         nlohmann::json build = attackBuild(false, false);
