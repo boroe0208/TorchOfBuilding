@@ -1065,12 +1065,14 @@ TOB_NOINLINE void CalcContext::addDeterioration(double erosionHitDps, double hit
     // Ruinous Star (owner, 2026-11-05): instead of paying out at the end, a stack deals its 60% once per tick while it lasts,
     // each tick's increment adding: 1, 1.3, 1.6, 1.9 and 2.2 times at +30%. 1 s is 3 ticks; Duration lines reach the rest.
     double ticks = 1.0;
+    int tickCount = 0;
     for (const Mod& m : db.mods())
         if (m.stat == "DeteriorationTicks" && db.applies(m, ctx)) {
             const auto bar = m.group.find('|');
             const int count = std::min(static_cast<int>(std::floor(duration / std::stod(m.group.substr(0, bar)) + 1e-9)),
                                        std::stoi(m.group.substr(bar + 1)));
             ticks = 0.0;
+            tickCount = count;
             for (int k = 0; k < count; ++k) ticks += 1.0 + m.value / 100.0 * k;
         }
     const double capFactor = active > 99.0 ? 99.0 / active : 1.0;   // stacks beyond 99 are not applied
@@ -1092,6 +1094,9 @@ TOB_NOINLINE void CalcContext::addDeterioration(double erosionHitDps, double hit
     r.breakdown.add("Deterioration", std::format("{:.4g} erosion hit DPS x {:.3f} stacks/hit x 60% x {:.3f} = {:.4g} DPS ({:.1f} active stacks)",
                                                  erosionHitDps, stacksPerHit * capFactor, scale, r.deteriorationDps,
                                                  std::min(active, 99.0)));
+    r.breakdown.add("Deterioration", std::format("each stack lasts {:.3f} s, {:.0f}% chance and {:.3g} stacks a hit, {:.3g} hits a second{}",
+                                                 duration, chance * 100.0, stacksPerHit, hitRate,
+                                                 tickCount > 0 ? std::format(", {} ticks worth x{:.3g}", tickCount, ticks) : std::string()));
 }
 
 } // namespace tob::calc
