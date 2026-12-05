@@ -68,7 +68,8 @@ TEST_CASE("Crafted prisms: per-point area effects, amplify, core replacement; In
     CHECK(coreLines(loadBuild(data, build)) > 0);
     lichPage(build)["prism"]["core_replace"] = {"+1000 Max Energy"};
     CHECK(coreLines(loadBuild(data, build)) == 0);
-    // The replacement (or a mutation's addition) applies only while the page has its core talent selected.
+    // A mutation's addition applies only while the page has its core talent selected; a replacement is the page's only
+    // core option, so it counts as picked once the page has a core talent's points (owner, 2026-12-05, issue #11).
     auto prismLines = [](const BuildState& b) {
         int n = 0;
         for (const LineReport& l : b.lines) n += l.source == "Prism: Test";
@@ -76,7 +77,24 @@ TEST_CASE("Crafted prisms: per-point area effects, amplify, core replacement; In
     };
     const int withCore = prismLines(loadBuild(data, build));
     lichPage(build)["core"] = nlohmann::json::array();
-    CHECK(prismLines(loadBuild(data, build)) == withCore - 1);
+    int points = 0;
+    for (const auto& n : lichPage(build)["nodes"])
+        if (Cell{n[0].get<int>(), n[1].get<int>()} != Cell{5, 2}) points += n[2].get<int>();
+    REQUIRE(points >= 24);
+    CHECK(prismLines(loadBuild(data, build)) == withCore);
+    // Under a core talent's points, no core: the replacement adds nothing.
+    const nlohmann::json all = lichPage(build)["nodes"];
+    lichPage(build)["nodes"] = nlohmann::json::array({all[0]});
+    REQUIRE(all[0][2].get<int>() < 24);
+    const int fewWith = prismLines(loadBuild(data, build));
+    lichPage(build)["prism"].erase("core_replace");
+    CHECK(prismLines(loadBuild(data, build)) == fewWith);
+    // A mutation's addition is not picked for you.
+    lichPage(build)["nodes"] = all;
+    lichPage(build)["prism"]["core_add"] = {"+1000 Max Energy"};
+    const int added = prismLines(loadBuild(data, build));
+    lichPage(build)["core"] = {"Off The Beaten Track"};
+    CHECK(prismLines(loadBuild(data, build)) == added + 1);
 
     // An untempered Inverse Image: talents in its mirrored area add nothing.
     nlohmann::json mirrored = youga();
