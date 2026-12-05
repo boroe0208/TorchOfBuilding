@@ -74,15 +74,18 @@ double CalcContext::sentryFrequency(const EvalContext& c, double speedInc, doubl
            db.more({"SentryCastFrequency"}, c) * (1.0 + share * (speedMore - 1.0));
 }
 
-// Formation Breaker: "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s": every Sentry cast is a use
-// (owner, 2026-10-30), so one cast in every interval (shortened by Restoration Speed) consumes a charge and takes the
-// "when Demolisher Charge is consumed" bonuses. ASSUMED: the Sentries share the one charge. The factor on a hit's
-// average damage.
+// Formation Breaker: "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s": a use is your cast that places
+// a Sentry, not the Sentries' attacks (owner, 2026-12-05; it replaces the 2026-10-30 reading), so a charge comes on each
+// placement, at most one an interval (shortened by Restoration Speed), and the Sentries' casts consume them, taking the
+// "when Demolisher Charge is consumed" bonuses. ASSUMED: you keep placing Sentries at your Cast Speed; the Sentries share
+// the one charge; an Attack Sentry (no placement rate worked out) gains on its Sentries' casts as before. The factor on
+// a hit's average damage.
 TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
     const double every = base("SentryDemolisherInterval");
     if (!sentry || every <= 0.0 || castRate <= 0.0) return 1.0;
     const double restore = every / demolisherSpeed();
-    const double share = std::min(1.0, 1.0 / (restore * castRate));
+    const double placements = r.sentryPlacementsPerSecond > 0.0 ? r.sentryPlacementsPerSecond : castRate;
+    const double share = std::min(1.0, std::min(placements, 1.0 / restore) / castRate);
     Config demoCfg = cfg;
     demoCfg.flags["consuming demolisher charge"] = true;
     EvalContext demoCtx = ctx;
@@ -90,8 +93,8 @@ TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
     const double scale = (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, demoCtx) / 100.0) /
                          (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, ctx) / 100.0) *
                          db.more({"Damage", "HitDamage"}, demoCtx) / db.more({"Damage", "HitDamage"}, ctx);
-    r.breakdown.add("DPS", std::format("Demolisher Charge from Sentry casts every {:.2f} s: {:.0f}% of casts consume it, x{:.3f}",
-                                       restore, share * 100.0, scale));
+    r.breakdown.add("DPS", std::format("Demolisher Charge from placing Sentries ({:.3g} a second, at most one every {:.2f} s): "
+                                       "{:.0f}% of the Sentries' casts consume it, x{:.3f}", placements, restore, share * 100.0, scale));
     return 1.0 - share + share * scale;
 }
 
