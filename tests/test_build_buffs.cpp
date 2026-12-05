@@ -848,6 +848,23 @@ TEST_CASE("Nearby (6 m) and Proximity (4 m) are assumed unless the Config says t
     CHECK(run({"Solar Ring", taken}, {"not nearby the enemy", "enemy outside the solar ring"}) == Approx(plain));
 }
 
+TEST_CASE("Empower: Burst of Anger's refresh on hitting an Elite keeps it up the whole fight") {
+    // Owner, 2026-12-06: 6 s on a 10 s cooldown would be 60%, but hits on the Elite dummy refresh it.
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = "Test Shot";
+    build["skills"]["active"] = nlohmann::json::array({{{"name", "Test Shot"}}, {{"name", "Test Anger"}}});
+    BuildState b = loadBuild(attackData(), build);
+    REQUIRE(b.buffUptimes.size() == 1);
+    CHECK(b.buffUptimes[0].uptime == Approx(1.0));
+    // Not an Elite: its cooldown's 60%.
+    build["config"]["flags"] = {"not fighting an elite"};
+    CHECK(loadBuild(attackData(), build).buffUptimes[0].uptime == Approx(0.6));
+    // "Gains Attack Aggression while the skill lasts" is Attack Aggression.
+    const ParseResult aggression = parseModLine("Gains Attack Aggression while the skill lasts", "test");
+    REQUIRE(aggression.ok);
+    CHECK(aggression.mods.at(0).stat == "GainAttackAggression");
+}
+
 TEST_CASE("Empower: Aim's Euphoria buffs Projectile skills, scaled by Empower Effect, for its uptime") {
     // Mass Effect +20% per +1 Charge (its own +1 Max Charges) and Well-Fought Battle 3 x 10%: +50% Empower Effect,
     // so +35% x 1.5 = +52.5% additional damage. The -16% Attack Speed is not scaled by Empower Effect.

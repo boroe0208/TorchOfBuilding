@@ -820,8 +820,32 @@ TOB_NOINLINE void addMagusAndFocusRules(std::vector<Rule>& r) {
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("SelfIgnited", out); }});
 }
 
-// Combo Finisher Clones: Spectral Slash: Legion.
-TOB_NOINLINE void addComboCloneRules(std::vector<Rule>& r) {
+// Support and revival lines on one skill's own workings: Spectral Slash: Legion, Ring of Blades: Blade Formation, Youga's
+// Twisted Spacetime reap.
+TOB_NOINLINE void addSkillMechanicRules(std::vector<Rule>& r) {
+    // Ring of Blades: Blade Formation (owner, 2026-12-06): every blade is out at once, 5 + 1 per +1 Projectile Quantity
+    // up to +7 (Channelling.cpp channelledSpell).
+    r.push_back(Rule{re(R"(^when casting the supported skill, creates all projectiles at once$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("BladesAtOnce", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?(\d+) max projectiles (?:for the supported skill )?for every \+?1 projectile quantity, up to \+?(\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MaxBladesPerQuantity", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("MaxBladesFromQuantity", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+    // Youga's revival affix "To Myself in Another Spacetime" (owner, 2026-12-06): a 1 s reap every 2 s while Twisted
+    // Spacetime is up, the interval fixed (Reaping Recovery Speed does not shorten it: "=" in the group, Ailments.cpp).
+    r.push_back(Rule{re(R"(^when dealing damage to enemies in twisted spacetime, reaps ([\d.]+) ?s of damage over time\. this effect has an? ([\d.]+) ?s interval for the same target$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("ReapSource", ModType::Base, std::stod(m[1].str()));
+                         mod.group = "dot|=" + m[2].str();
+                         mod.conditions.push_back({"twisted spacetime lasts"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Spectral Slash: Legion: "The supported skill's Combo Finisher generates 1 additional Clone for each enemy within
     // 15 m, up to 5" (owner, 2026-12-06: the dummy counts as 5 enemies, Config "enemy count"; each such Clone hits for
     // the 30% the Clones from Combo Points do; Attacks.cpp).
@@ -837,7 +861,7 @@ TOB_NOINLINE void addComboCloneRules(std::vector<Rule>& r) {
 
 void addMinionLineRules(std::vector<Rule>& r) {
     addTriggerAndTroopRules(r);
-    addComboCloneRules(r);
+    addSkillMechanicRules(r);
     addMagusAndFocusRules(r);
 }
 

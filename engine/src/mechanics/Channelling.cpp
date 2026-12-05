@@ -171,7 +171,11 @@ void CalcContext::channelledSpell() {
         r.breakdown.add("Channelling", std::format("Thundercloud: {:.2f} hits/s at {:.2f} stacks (1 per stack, "
                                                    "max at 9)", rate, stacks));
     } else if (s.name == "Ring of Blades") {
-        const double blades = std::min(stacks, kRingOfBladesMaxBlades);
+        // Blade Formation (owner, 2026-12-06): all the blades at once, 5 + 1 per +1 Projectile Quantity (up to +7).
+        const double formationExtra = std::clamp(base("MaxBladesPerQuantity") * std::floor(std::max(0.0, base("ProjectileQuantity"))),
+                                                 0.0, base("MaxBladesFromQuantity"));
+        const double blades = flagSet("BladesAtOnce") ? kRingOfBladesMaxBlades + formationExtra
+                                                      : std::min(stacks, kRingOfBladesMaxBlades + formationExtra);
         const double perBlade = std::clamp(cfg.varOr("ring of blades hits per blade", 1.0), 0.0, 4.0);
         rate = blades * perBlade;
         r.breakdown.add("Channelling", std::format("Ring of Blades: {:.2f} blades x {:.2f} hits/s", blades, perBlade));

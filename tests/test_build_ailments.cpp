@@ -120,6 +120,30 @@ TEST_CASE("Reaping deals seconds of final DoT, limited by each source's cooldown
     CHECK(withLines({"Reaps 0.2 s of Damage Over Time when the skill hits"}).reapingDps == 0.0);
 }
 
+TEST_CASE("Youga's Twisted Spacetime reap: 1 s every fixed 2 s while Twisted Spacetime is up (owner, 2026-12-06)") {
+    const char* wiltLines[] = {"Adds 10 - 30 Base Wilt Damage", "+100% Wilt chance"};
+    const char* reap = "When dealing damage to enemies in Twisted Spacetime, Reaps 1s of Damage Over Time. This effect has a 2s "
+                       "interval for the same target";
+    auto run = [&](std::initializer_list<const char*> extra, bool spacetime) {
+        nlohmann::json b = attackBuild(false, false);
+        nlohmann::json lines = {wiltLines[0], wiltLines[1], reap};
+        for (const char* l : extra) lines.push_back(l);
+        b["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"}, {"lines", lines}});
+        b["config"][spacetime ? "flags" : "flags_off"] = {"twisted spacetime lasts"};
+        return calculateMainSkillDps(loadBuild(attackData(), b));
+    };
+    const double wilt = ailmentDps(withLines({wiltLines[0], wiltLines[1]}), "wilt");
+    REQUIRE(wilt > 0.0);
+    CHECK(run({}, true).reapingDps == Approx(1.0 * wilt * 0.5));
+    // The interval is fixed: Reaping Recovery Speed does not shorten it.
+    CHECK(run({"+100% Reaping Recovery Speed"}, true).reapingDps == Approx(1.0 * wilt * 0.5));
+    CHECK(run({}, false).reapingDps == 0.0);
+    CHECK(parseModLine("The casting interval of Twisted Spacetime is reduced to 1s", "test").inert);
+    // A follower's Scorching Pulse, for you: +30% Reaping Duration for each reap of the last 4 s (here 2), up to 10.
+    CHECK(run({"For every 1 time Reaped recently, 30% Reaping Duration for you and allies. Stacks up to 10 time(s)"}, true).reapingDps ==
+          Approx(1.6 * wilt * 0.5));
+}
+
 TEST_CASE("Reaping when inflicting an ailment, typed reaps and Trauma Reaping Duration (owner, 2026-10-29)") {
     const char* wiltLines[] = {"Adds 10 - 30 Base Wilt Damage", "+100% Wilt chance"};
     const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};

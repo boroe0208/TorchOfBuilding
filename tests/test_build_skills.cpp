@@ -129,6 +129,12 @@ TEST_CASE("Channelling: held stacks at max, Beams spend them and start again fro
     CHECK(channel("Thundercloud", {"+100% Cast Speed"}).hitDps == Approx(perHit * 5.0));            // not cast speed
     CHECK(channel("Ring of Blades", {}).hitDps == Approx(perHit * 5.0));                            // 5 blades, 1 hit/s each
     CHECK(channel("Ring of Blades", {}, {{"ring of blades hits per blade", 2.0}}).hitDps == Approx(perHit * 10.0));
+    // Blade Formation (owner, 2026-12-06): every blade out at once, 5 + 1 per +1 Projectile Quantity, up to +7.
+    const char* atOnce = "When casting the supported skill, creates all Projectiles at once";
+    const char* perQuantity = "+1 Max Projectiles for the supported skill for every +1 Projectile Quantity, up to +7";
+    CHECK(channel("Ring of Blades", {atOnce}, {{"channeled stacks", 2}}).hitDps == Approx(perHit * 5.0));
+    CHECK(channel("Ring of Blades", {atOnce, perQuantity, "+3 Projectile Quantity"}).hitDps == Approx(perHit * 8.0));
+    CHECK(channel("Ring of Blades", {atOnce, perQuantity, "+10 Projectile Quantity"}).hitDps == Approx(perHit * 12.0));
     CHECK(channel("Howling Gale", {}).hitDps == Approx(perHit * 1.5));
     CHECK(channel("Howling Gale", {"+100% Cast Speed"}).hitDps == Approx(perHit * 3.0));
     // Beams: the beam every round, the at-max part once per 5 rounds; Icebound's Icy Blades are 2 projectiles, the
@@ -1048,6 +1054,17 @@ TEST_CASE("Spell Tangle: 2 Tangles at base, + Max Tangle Quantity up to 4; Nethe
     CHECK(one.dps == Approx(plain.dps));
     CHECK(tangled({"+2 Max Tangle Quantity"}).tangles == 1.0);
     CHECK(tangled({"+2 Max Tangle Quantity", "You can apply 1 additional Tangle(s) to enemies"}).tangles == 2.0);
+    // Manifold Entanglement (owner, 2026-12-06): "Creates Tangles equal to Max Tangle Quantity when you use the supported
+    // skill" works as Spell Tangle does.
+    {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Test Bolt";
+        build["skills"]["active"][0]["name"] = "Test Bolt";
+        build["skills"]["active"][0]["supports"] = {{{"name", "Manifold Entanglement"}}};
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"},
+                                  {"lines", {"+2 Max Tangle Quantity", "You can apply 1 additional Tangle(s) to enemies"}}});
+        CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).tangles == 2.0);
+    }
     // The Sheet's Additional Tangle Attach Quantity (owner, 2026-11-22: after Max Tangle Quantity, as the game's sheet),
     // only with a line that adds to it and while it limits the Tangles.
     {

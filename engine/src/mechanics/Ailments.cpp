@@ -771,7 +771,8 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
             if (m.stat != "ReapSource" || !db.applies(m, ctx)) continue;
             std::string rec = m.group.substr(m.group.find('|') + 1);
             rec.resize(std::min(rec.size(), rec.find('|')));
-            if (!rec.empty()) recovery = std::min(recovery, std::stod(rec) / speed);
+            if (rec.starts_with('=')) recovery = std::min(recovery, std::stod(rec.substr(1)));   // a fixed interval
+            else if (!rec.empty()) recovery = std::min(recovery, std::stod(rec) / speed);
         }
         if (std::isfinite(recovery)) {
             reapRefill = reapRemoves / afflictionRate;
@@ -946,9 +947,12 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         rec.resize(std::min(rec.size(), rec.find('|')));
         // How often the trigger happens on its own (per target).
         double triggerRate = 0.0;
-        // A source without a stated recovery time reaps every time it triggers (owner).
-        const double cooldownRate = rec.empty() ? std::numeric_limits<double>::infinity()
-                                                : recoveryScale / std::stod(rec);
+        // A source without a stated recovery time reaps every time it triggers (owner). "=2": a fixed interval that
+        // Reaping Recovery Speed does not shorten (Twisted Spacetime's reap, owner 2026-12-06).
+        const bool fixedInterval = rec.starts_with('=');
+        const double cooldownRate = rec.empty()     ? std::numeric_limits<double>::infinity()
+                                    : fixedInterval ? 1.0 / std::stod(rec.substr(1))
+                                                    : recoveryScale / std::stod(rec);
         double burstRate = -1.0;   // set when a one-instance ailment triggers it: already within the Recovery Time
         ReapStream burst;
         if (trigger == "hit") triggerRate = hitsPerSec;

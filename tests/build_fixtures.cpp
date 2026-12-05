@@ -347,6 +347,13 @@ GameData attackData() {
                                               "+35% additional Ailment Damage for Projectile and Beam Skills",
                                               "-16% Attack and Cast Speed while this skill lasts. This effect is not affected by the effects of Empower Skills",
                                               "Lasts 6s."})}};
+    // Burst of Anger's Euphoria: refreshed by hitting an Elite.
+    d.skills["Test Anger"] = {{"name", "Test Anger"}, {"tags", {"Spell", "Persistent", "Empower"}},
+                              {"stats", {{"Cooldown", "10 s"}}},
+                              {"levels", table({"Casts the skill and gains Euphoria:",
+                                                "+50% additional damage while the skill lasts",
+                                                "+10% chance to refresh the skill's Duration upon hitting an Elite while the skill lasts",
+                                                "Lasts 6s."})}};
     d.skills["Test Mass Effect"] = {{"name", "Test Mass Effect"}, {"tags", {"Support", "Empower"}},
                                     {"levels", table({"Supports Empower Skills.", "+1 Max Charges for the supported skill",
                                                       "+20% effect for the supported skill for every +1 Charge, up to +60%"})}};

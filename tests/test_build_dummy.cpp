@@ -1513,8 +1513,8 @@ TEST_CASE("Dummy: Avalanche lands its waves together, each the last wave's size,
 }
 
 TEST_CASE("Dummy: Miraculous Gain picks one of its four effects each Gain, rolled (owner, 2026-12-04)") {
-    // 1 Elixir cast a second (4 recently): a Gain a second, each picking the Empower or Defensive pool (the fixtures' one
-    // card, Test Aim), max Blessings, God of War's Blessing or 10 casts, a quarter each.
+    // 1 Elixir cast a second (4 recently): a Gain a second, each picking the Empower or Defensive pool (the fixtures' two
+    // cards, Test Aim and Test Anger, an eighth each), max Blessings, God of War's Blessing or 10 casts, a quarter each.
     nlohmann::json build = attackBuild(false, false);
     build["skills"]["main"] = "Test Spark";
     build["skills"]["active"] = nlohmann::json::array({{{"name", "Test Spark"}}});
@@ -1535,7 +1535,7 @@ TEST_CASE("Dummy: Miraculous Gain picks one of its four effects each Gain, rolle
     CHECK(blessings->seconds == 6.0);
     CHECK(casts->held == Approx(0.5));   // trains of 10 casts going on: a quarter of a Gain a second, 2 s each
     CHECK(casts->seconds == 2.0);
-    CHECK(aim->chance == Approx(0.25));
+    CHECK(aim->chance == Approx(0.125));
     for (const ChanceState* c : {blessings, godOfWar, casts, aim}) {
         CHECK(c->event == "pick");
         CHECK(c->stream == "miraculous gain");

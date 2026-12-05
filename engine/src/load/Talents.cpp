@@ -101,7 +101,13 @@ void loadTalents(BuildState& b, const GameData& data, const nlohmann::json& tale
             }
             const std::string slot3 = p.value("slot3", "");
             if (std::regex_match(slot3, m, kActivating)) {
-                if (areaLegendaryActive >= std::stoi(m[1].str())) addLine(b, m[2].str(), prismSource);
+                // Multi-line effects split at " | " ("Inflicts Cold Infiltration on hit | +100% Cold Infiltration Effect").
+                if (areaLegendaryActive >= std::stoi(m[1].str())) {
+                    std::string rest = m[2].str();
+                    for (std::size_t bar; (bar = rest.find(" | ")) != std::string::npos; rest = rest.substr(bar + 3))
+                        addLine(b, rest.substr(0, bar), prismSource);
+                    addLine(b, rest, prismSource);
+                }
             } else if (slot3.find("Mutated Core Talents") != std::string::npos) {
                 addLine(b, slot3.substr(0, slot3.find(" | ")), prismSource);   // the mutation's penalty
             }

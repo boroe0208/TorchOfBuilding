@@ -295,6 +295,8 @@ const std::unordered_map<std::string, std::string>& flagLines() {
         {"inflicts frail when dealing spell damage", "InflictFrail"},
         {"gains spell aggression when casting a spell skill", "GainSpellAggression"},
         {"gains attack aggression when casting an attack skill", "GainAttackAggression"},
+        // Burst of Anger's Euphoria: "Gains Attack Aggression while the skill lasts" (the loader applies it at the buff's uptime).
+        {"gains attack aggression", "GainAttackAggression"},
         // Coverage pass, 2026-11-03: the same Aggression worded otherwise (the dummy is hit).
         {"has spell aggression", "GainSpellAggression"},
         {"gains attack aggression on hit", "GainAttackAggression"},

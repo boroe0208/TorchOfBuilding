@@ -456,7 +456,9 @@ void loadSupports(BuildState& b, const GameData& data, const nlohmann::json& sup
         // Tangle; only Spell Tangle's additional damage line works on it.
         const nlohmann::json* skillCard = data.skill(skill);
         const bool canTangle = !(skillCard && skillCard->value("cannot_tangle", false));
-        if (name == "Spell Tangle" && skill == b.main.name && canTangle) {
+        // Manifold Entanglement: "Creates Tangles equal to Max Tangle Quantity when you use the supported skill", as Spell
+        // Tangle does (owner, 2026-12-06).
+        if ((name == "Spell Tangle" || name == "Manifold Entanglement") && skill == b.main.name && canTangle) {
             b.main.spellTangle = true;
             b.main.tags |= bit(SkillTag::Tangle);
         }
@@ -1567,6 +1569,13 @@ void LoadContext::empowerUptime() {
         uptime = std::clamp(b.config.varOr(normalizeText(buff.name) + " uptime", uptime), 0.0, 1.0);
         // A trait that prepares the installed Empower Skills (Pungent Stimulant Salt; owner, 2026-11-10: Mia's Secret Origin
         // Unleash is cast by it) casts them, not you.
+        // Burst of Anger (owner, 2026-12-06): "+10% chance to refresh the skill's Duration upon hitting an Elite" keeps it
+        // up the whole fight against an Elite (the dummy), unless Config says the fight is not one.
+        if (!b.config.flag("not fighting an elite") && !b.config.var(normalizeText(buff.name) + " uptime") &&
+            std::ranges::any_of(buff.lines, [](const nlohmann::json& l) {
+                return l.is_string() && normalizeText(l.get<std::string>()).find("refresh the skill's duration upon hitting an elite") != std::string::npos;
+            }))
+            uptime = 1.0;
         const bool handCast = buff.handCast && (buff.warcry || std::ranges::none_of(b.mods.mods(), [](const Mod& m) {
                                                     return m.stat == "PreparesSkill" && m.value > 0.0;
                                                 }));

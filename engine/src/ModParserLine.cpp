@@ -458,6 +458,12 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
                                              // Forking Thunder's card facts the loader reads.
                                              R"((?:electric spear )?forks up to \d+ times?(?:\(s\))?|forks into \d+ projectiles?(?:\(s\))? by default|)"
                                              R"(bonuses to projectile quantity apply to the number of secondary projectiles for each fork, up to \+\d+|)"
+                                             // Read by the loader (load/Skills.cpp): Manifold Entanglement's Tangles, Burst of
+                                             // Anger's refresh (up the whole fight against an Elite); Twisted Spacetime is up
+                                             // the whole fight already, so a shorter casting interval changes nothing.
+                                             R"(creates tangles equal to max tangle quantity when you use the supported skill|)"
+                                             R"([+-]?[\d.]+% chance to refresh the skill's duration upon hitting an elite(?: while the skill lasts)?|)"
+                                             R"(the casting interval of twisted spacetime is reduced to [\d.]+ ?s|)"
                                              // Fallen Star: read in load/Skills.cpp (terra.barrageWaveToHit), applied in Channelling.cpp.
                                              R"([\d.]+% of the damage increase per barrage wave of this skill is also applied to \w+'s hit damage|)"
                                              R"(secondary projectiles launched by this skill cannot return or be recalled\.?)$)");

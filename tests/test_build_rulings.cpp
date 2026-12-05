@@ -541,6 +541,8 @@ TEST_CASE("Set 2 rulings: Focus supports, Transcendence, Melting Strike (owner, 
     // Mortal's Reverie: Transcendence 4 s per 1000 Pts spent: Acuteness spends 125 a second, so it is up half the time.
     CHECK(said(girth("Acuteness Focus", none, {"For every 1000 Focus Pts of the same skill consumed, gain Transcendence for 4 s"}),
                "Transcendence up 50%"));
+    // Its "+36% additional Focus Speed for the supported skill" fills the strikes faster, like increased Focus Speed.
+    CHECK(girth("Thunder Focus", none, {"+36% additional Focus Speed for the supported skill"}).focusDps > thunder.focusDps);
     // Flame Focus: Flint: Melting Strike on hit, 15 Pts per Ignite inflicted.
     const SkillDpsResult flame = girth("Flame Focus", none, {"+100% chance to Ignite targets"});
     CHECK(flame.focusDps == 0.0);   // a defeat sets it off

@@ -58,6 +58,18 @@ TEST_CASE("Crafted prisms: per-point area effects, amplify, core replacement; In
     // 2026-10-29: 10.5% Sealed Mana Compensation is the boosted 6%), so its lines count as written.
     lichPage(build)["prism"]["amplify"] = true;
     CHECK(prismDamage(loadBuild(data, build)) == Approx(6.0 * microPoints));
+    // A "When activating N Legendary Medium Talent" effect of two lines, split at " | " (both read).
+    {
+        nlohmann::json split = build;
+        lichPage(split)["prism"]["slot3"] =
+            "When activating 0 Legendary Medium Talent within the area, Inflicts Cold Infiltration on hit | +100% Cold Infiltration Effect";
+        const BuildState b = loadBuild(data, split);
+        auto has = [&](const char* stat) {
+            return std::ranges::any_of(b.mods.mods(), [&](const Mod& m) { return m.source == "Prism: Test" && m.stat == stat; });
+        };
+        CHECK(has("InflictColdInfiltration"));
+        CHECK(has("ColdInfiltrationEffect"));
+    }
 
     // A replacement core talent removes the page's own core talent.
     auto coreLines = [](const BuildState& b) {

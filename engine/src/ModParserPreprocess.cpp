@@ -208,6 +208,10 @@ std::vector<std::pair<Re, std::string>> followerGearAndSentryRewrites() {
         // "30% of the bonuses to Focus Speed is also applied to Movement Speed, up to +50% Movement Speed".
         {re(R"(^([\d.]+)% of the bonuses to focus speed is also applied to movement speed, up to \+([\d.]+)% movement speed$)"),
          "focus speed to movement speed share $1% cap $2%"},
+        // A follower's Scorching Pulse, for you: "For every 1 time Reaped recently, 30% Reaping Duration for you and allies.
+        // Stacks up to 10 time(s)", the reaps of the last 4 s ("recent reaping", Ailments.cpp).
+        {re(R"(^for every 1 time reaped recently, \+?([\d.]+)% reaping duration for you and allies(\. stacks up to \d+ times?(?:\(s\))?)?$)"),
+         "+$1% reaping duration for each recent reaping$2"},
         {re(R"(^damage dealt by sentries deployed is additionally increased based on the distance between them and the enemy, up to \+?([\d.]+)% additional damage to enemies in proximity$)"),
          "+$1% additional damage"},
         {re(R"(^while stalker is active, marks all enemies within \+?[\d.]+ ?m\. \+?([\d.]+)% mark effect$)"),

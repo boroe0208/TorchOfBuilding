@@ -133,6 +133,8 @@ constexpr StatWords kPercentStats[] = {
 constexpr StatWords kAdditionalStats[] = {
     {"movement speed", "MovementSpeed", ModType::Additional},
     {"knockback distance", "KnockbackDistance", ModType::Additional},
+    // Mortal's Reverie: "+36% additional Focus Speed for the supported skill" (SkillDps reads more({"FocusSpeed"})).
+    {"focus speed", "FocusSpeed", ModType::Additional},
     {"intelligence", "Intelligence", ModType::Additional},
     {"strength", "Strength", ModType::Additional},
     {"dexterity", "Dexterity", ModType::Additional},
