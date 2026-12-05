@@ -863,8 +863,12 @@ void CalcContext::attackParts() {
             !sentry && every > 0.0 && others > 0.0)
             gainEvery = std::max(every / demolisherSpeed(), 1.0 / others);
         demoShare = demolisherShare(restore, cycleAttacks * usesPerThrow / attacksPerSecond, released, gainEvery);
-        if (gainEvery > 0.0)
+        if (gainEvery > 0.0) {
             r.breakdown.add("DPS", std::format("Demolisher Charge from other Sentry casts every {:.2f} s", gainEvery));
+            // Activation Medium: Demolisher ("upon gaining Demolisher Charge") fires on those too (owner, 2026-12-05):
+            // a charge gained for each one consumed. ASSUMED: a charge that comes while one is held is not gained.
+            if (demoShare > 0.0) r.demolisherEvery = cycleAttacks * usesPerThrow / attacksPerSecond / demoShare;
+        }
         Config demoCfg = cfg;
         demoCfg.flags["consuming demolisher charge"] = true;
         EvalContext demoCtx = ctx;

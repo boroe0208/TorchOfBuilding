@@ -1924,6 +1924,8 @@ TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions
     // each (owner, 2026-12-05), with Hammer of Ash's own every 3 s, so 61% of throws take one.
     CHECK(dps(held, "Demolisher Charge from other Sentry casts every 0.83 s"));
     CHECK(dps(held, "consumed by 61% of throws"));
+    // Aim's Activation Medium: Demolisher fires on every charge gained: 61% of 1.98 throws a second.
+    CHECK(held.demolisherEvery == Approx(1.0 / (0.61 * 1.98)).epsilon(0.02));
     // Upheaval's +46% is the explosion part's own multiplier, and the Embers explode only on a throw that consumes a
     // Demolisher Charge (the card; owner, 2026-12-05), so the explosion is below the pummel without it.
     auto part = [](const SkillDpsResult& r, const std::string& name) {
