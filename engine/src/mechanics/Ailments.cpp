@@ -845,9 +845,12 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         // Hit-only mods ("HitDamage") are left out; generic, type, DoT, ailment and per-ailment mods apply.
         // Warlock: "For every +2% Ignite, Wilt, and Trauma Chance, +1% Ignite, Wilt, and Trauma Damage respectively"
         // (owner, 2026-12-04): all the chance, past 100% too, in fractional steps. Value = damage % per chance %.
+        // "Area Damage" lines (not "Ailment Damage dealt by Area Skills") miss ailments (owner, 2026-12-05; ModParser.cpp).
+        cfg.flags["ailment damage"] = true;
         const double ailmentIncreased = db.sum(ModType::Increased, {"Damage", "DotDamage", "AilmentDamage", a.damageStat}, dotCtx) +
                                         base("AilmentDamagePerChance") * groupSum("AilmentChance", a.name);
         const double more = db.more({"Damage", "DotDamage", "AilmentDamage", a.damageStat}, dotCtx);
+        cfg.flags.erase("ailment damage");
         double v = ailmentBaseAvg * stacks * skillFactor * (1.0 + ailmentIncreased / 100.0) * more * db.more({"DamageTaken", "DotDamageTaken"}, dotCtx) *
                    afflictionFactor * (std::string_view(a.name) == "wilt" ? shotgunShare : 1.0) * ailmentRollFactor(a.name, r.critChance);
         if (a.type != DamageType::Physical)

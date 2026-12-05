@@ -1029,9 +1029,10 @@ TEST_CASE("Damage against Elites counts unless 'not fighting an elite' is set") 
     REQUIRE(r.ok);
     CHECK(r.mods.at(0).requiredTags == bit(SkillTag::Area));
     CHECK(r.mods.at(0).damageTypes == bit(DamageType::Erosion));
-    REQUIRE(r.mods.at(0).conditions.size() == 1);
-    CHECK(r.mods.at(0).conditions[0].flag == "not fighting an elite");
-    CHECK(r.mods.at(0).conditions[0].negate);
+    REQUIRE(r.mods.at(0).conditions.size() == 2);   // and "ailment damage": Area Damage misses ailments (owner, 2026-12-05)
+    CHECK(r.mods.at(0).conditions[0].flag == "ailment damage");
+    CHECK(r.mods.at(0).conditions[1].flag == "not fighting an elite");
+    CHECK(r.mods.at(0).conditions[1].negate);
     // "when an Elite is Nearby" (Starcatcher) the same way.
     ParseResult nearby = parseModLine("+6% additional Cast Speed per second when an Elite is Nearby, up to +18%");
     REQUIRE(nearby.ok);
@@ -1626,10 +1627,12 @@ TEST_CASE("Wordings of stats the engine has: Warcry duration, Projectile crits, 
     const ParseResult offHand = parseModLine("+120% Lightning Damage when your off-hand weapon slot is empty");
     REQUIRE(offHand.ok);
     CHECK(offHand.mods.at(0).conditions.at(0).flag == "off-hand slot empty");
-    // The dummy is never defeated.
+    // The dummy is never defeated. Area Damage misses ailments (owner, 2026-12-05): its only condition.
     const ParseResult undefeated = parseModLine("+72% Area Damage if no enemies are defeated recently");
     REQUIRE(undefeated.ok);
-    CHECK(undefeated.mods.at(0).conditions.empty());
+    REQUIRE(undefeated.mods.at(0).conditions.size() == 1);
+    CHECK(undefeated.mods.at(0).conditions.at(0).flag == "ailment damage");
+    CHECK(undefeated.mods.at(0).conditions.at(0).negate);
 }
 
 TEST_CASE("Owner's answers, 2026-11-01: Triggered Skills, area center, Proximity falloff, ailment chance above 100%, slots") {

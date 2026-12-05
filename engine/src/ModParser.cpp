@@ -119,6 +119,10 @@ bool applyQualifiers(const std::string& words, Mod& mod, std::string& error) {
         std::string singular = (w.size() > 1 && w.back() == 's') ? w.substr(0, w.size() - 1) : w;
         if (auto tag = skillTagFromString(w)) {
             mod.requiredTags |= bit(*tag);
+            // "Area Damage" is the Area Skill's own damage (hits, Persistent Damage), not its ailments: those take only
+            // "Ailment Damage dealt by Area Skills" (owner, 2026-12-05: Precise: Domain Expansion's two lines, only the
+            // ailment one reaches Trauma). Ailments.cpp sets "ailment damage" while it works them out.
+            if (*tag == SkillTag::Area && !skillQualified && mod.stat == "Damage") mod.conditions.push_back({"ailment damage", true});
             continue;
         }
         if (auto tag = skillTagFromString(singular)) {

@@ -827,7 +827,7 @@
 {"in":"+20% additional Cooldown Recovery Speed for this skill","mods":[{"stat":"CooldownRecoverySpeed","type":"Additional","value":20.0}],"ok":true,"selfScoped":true}
 {"in":"+20% additional Elemental Damage","mods":[{"damageTypes":14,"stat":"Damage","type":"Additional","value":20.0}],"ok":true}
 {"in":"+20% additional Elemental Damage to enemies with Elemental Ailments","mods":[{"conditions":[{"atLeast":1.0,"flag":"","negate":false,"var":"elemental ailment types"}],"damageTypes":14,"stat":"Damage","type":"Additional","value":20.0}],"ok":true}
-{"in":"+20% additional Erosion Area Damage against Elites","mods":[{"conditions":[{"atLeast":0.0,"flag":"not fighting an elite","negate":true,"var":""}],"damageTypes":16,"requiredTags":32,"stat":"Damage","type":"Additional","value":20.0}],"ok":true}
+{"in":"+20% additional Erosion Area Damage against Elites","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""},{"atLeast":0.0,"flag":"not fighting an elite","negate":true,"var":""}],"damageTypes":16,"requiredTags":32,"stat":"Damage","type":"Additional","value":20.0}],"ok":true}
 {"in":"+20% additional Erosion Damage against Elites","mods":[{"conditions":[{"atLeast":0.0,"flag":"not fighting an elite","negate":true,"var":""}],"damageTypes":16,"stat":"Damage","type":"Additional","value":20.0}],"ok":true}
 {"in":"+20% additional Hit Damage for each remaining fork","mods":[{"per":{"exact":false,"multiplies":false,"per":1.0,"var":"remaining forks"},"stat":"HitDamage","type":"Additional","value":20.0}],"ok":true}
 {"in":"+20% additional Hit Damage taken by Cursed enemies","mods":[{"conditions":[{"atLeast":0.0,"flag":"cursed","negate":false,"var":""}],"stat":"HitDamageTaken","type":"Additional","value":20.0}],"ok":true}
@@ -1268,7 +1268,7 @@
 {"in":"+33% Minion Cast Speed","mods":[{"requiredTags":35184372088832,"stat":"CastSpeed","type":"Increased","value":33.0}],"ok":true}
 {"in":"+33% Terra Charge Recovery Speed","mods":[{"stat":"TerraChargeSpeed","type":"Increased","value":33.0}],"ok":true}
 {"in":"+33% additional Ailment Damage dealt by Area Skills","mods":[{"requiredTags":32,"stat":"AilmentDamage","type":"Additional","value":33.0}],"ok":true}
-{"in":"+33% additional Area Damage","mods":[{"requiredTags":32,"stat":"Damage","type":"Additional","value":33.0}],"ok":true}
+{"in":"+33% additional Area Damage","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":33.0}],"ok":true}
 {"in":"+33% additional Attack Damage after standing still for 0.1s. -15% additional Attack Speed","mods":[{"conditions":[{"atLeast":0.0,"flag":"standing still while attacking","negate":false,"var":""}],"requiredTags":1,"stat":"Damage","type":"Additional","value":33.0},{"stat":"AttackSpeed","type":"Additional","value":-15.0}],"ok":true}
 {"in":"+33% additional Cooldown Recovery Speed for this skill","mods":[{"stat":"CooldownRecoverySpeed","type":"Additional","value":33.0}],"ok":true,"selfScoped":true}
 {"in":"+33% additional Damage for every +1 Penetration, up to +132%","mods":[{"per":{"exact":false,"limit":132.0,"multiplies":false,"per":1.0,"var":"penetration"},"stat":"Damage","type":"Additional","value":33.0}],"ok":true}
@@ -1298,7 +1298,7 @@
 {"in":"+35% additional Ailment Damage dealt by Area Skills","mods":[{"requiredTags":32,"stat":"AilmentDamage","type":"Additional","value":35.0}],"ok":true}
 {"in":"+35% additional Ailment Damage dealt by Projectiles","mods":[{"requiredTags":16,"stat":"AilmentDamage","type":"Additional","value":35.0}],"ok":true}
 {"in":"+35% additional Ailment Damage for Projectile and Beam Skills","mods":[{"anyTags":268435472,"stat":"AilmentDamage","type":"Additional","value":35.0}],"ok":true}
-{"in":"+35% additional Area Damage","mods":[{"requiredTags":32,"stat":"Damage","type":"Additional","value":35.0}],"ok":true}
+{"in":"+35% additional Area Damage","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":35.0}],"ok":true}
 {"in":"+35% additional Cast Speed","mods":[{"stat":"CastSpeed","type":"Additional","value":35.0}],"ok":true}
 {"in":"+35% additional Cooldown Recovery Speed for this skill","mods":[{"stat":"CooldownRecoverySpeed","type":"Additional","value":35.0}],"ok":true,"selfScoped":true}
 {"in":"+35% additional Physical Damage","mods":[{"damageTypes":1,"stat":"Damage","type":"Additional","value":35.0}],"ok":true}
@@ -1381,7 +1381,7 @@
 {"in":"+4% Skill Effect Duration","mods":[{"stat":"SkillEffectDuration","type":"Increased","value":4.0}],"ok":true}
 {"in":"+4% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":4.0}],"ok":true}
 {"in":"+4% additional Ailment Damage dealt by Area Skills when there are at least 5 enemies within 10 m","mods":[{"requiredTags":32,"stat":"AilmentDamage","type":"Additional","value":4.0}],"ok":true}
-{"in":"+4% additional Area Damage when there are at least 5 enemies within 10 m","mods":[{"requiredTags":32,"stat":"Damage","type":"Additional","value":4.0}],"ok":true}
+{"in":"+4% additional Area Damage when there are at least 5 enemies within 10 m","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":4.0}],"ok":true}
 {"in":"+4% additional Attack and Cast Speed when no enemies are in proximity","mods":[{"conditions":[{"atLeast":0.0,"flag":"not in proximity of the enemy","negate":false,"var":""}],"stat":"AttackSpeed","type":"Additional","value":4.0},{"conditions":[{"atLeast":0.0,"flag":"not in proximity of the enemy","negate":false,"var":""}],"stat":"CastSpeed","type":"Additional","value":4.0}],"ok":true}
 {"in":"+4% additional Fire Damage","mods":[{"damageTypes":2,"stat":"Damage","type":"Additional","value":4.0}],"ok":true}
 {"in":"+4% additional Minion Damage","mods":[{"requiredTags":35184372088832,"stat":"Damage","type":"Additional","value":4.0}],"ok":true}
@@ -1886,7 +1886,7 @@
 {"in":"+71 Intelligence","mods":[{"stat":"Intelligence","type":"Base","value":71.0}],"ok":true}
 {"in":"+71 Max Life","mods":[{"stat":"MaxLife","type":"Base","value":71.0}],"ok":true}
 {"in":"+71% damage","mods":[{"stat":"Damage","type":"Increased","value":71.0}],"ok":true}
-{"in":"+72% Area Damage if no enemies are defeated recently","mods":[{"requiredTags":32,"stat":"Damage","type":"Increased","value":72.0}],"ok":true}
+{"in":"+72% Area Damage if no enemies are defeated recently","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Increased","value":72.0}],"ok":true}
 {"in":"+72% Cold Resistance","mods":[{"stat":"ColdResistance","type":"Base","value":72.0}],"ok":true}
 {"in":"+72% Critical Strike Damage","mods":[{"stat":"CritDamage","type":"Base","value":72.0}],"ok":true}
 {"in":"+72% Fire Resistance","mods":[{"stat":"FireResistance","type":"Base","value":72.0}],"ok":true}
@@ -2331,7 +2331,7 @@
 {"in":"25% chance to gain Attack Aggression on defeat(Max Active Divinity: 1)","inert":true,"ok":true}
 {"in":"25% of bonuses to Projectile Speed for this skill (up to 200% ) also apply to this skill's additional damage","mods":[{"group":"200","stat":"ProjectileSpeedDamageShare","type":"Base","value":25.0}],"ok":true,"selfScoped":true}
 {"in":"25% of the increase/decrease on Critical Strike Rating is also applied to Terra Skill Duration","mods":[{"stat":"TerraDurationFromCritRating","type":"Base","value":25.0}],"ok":true}
-{"in":"25% of the increase/decrease on Skill Area is also applied to Area Damage, up to +125%","mods":[{"per":{"exact":true,"limit":125.0,"multiplies":false,"per":100.0,"var":"skill area"},"requiredTags":32,"stat":"Damage","type":"Increased","value":25.0}],"ok":true}
+{"in":"25% of the increase/decrease on Skill Area is also applied to Area Damage, up to +125%","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"per":{"exact":true,"limit":125.0,"multiplies":false,"per":100.0,"var":"skill area"},"requiredTags":32,"stat":"Damage","type":"Increased","value":25.0}],"ok":true}
 {"in":"25% of the increase/decrease on Skill Area is also applied to Projectile Speed","mods":[{"per":{"exact":true,"multiplies":false,"per":100.0,"var":"skill area"},"stat":"ProjectileSpeed","type":"Increased","value":25.0}],"ok":true}
 {"in":"25.5% Attack and Cast Speed for the supported skill","mods":[{"stat":"AttackSpeed","type":"Increased","value":25.5},{"stat":"CastSpeed","type":"Increased","value":25.5}],"ok":true,"supportScoped":true}
 {"in":"25.5% Cooldown Recovery Speed for the supported skill","mods":[{"stat":"CooldownRecoverySpeed","type":"Increased","value":25.5}],"ok":true,"supportScoped":true}
@@ -2360,7 +2360,7 @@
 {"in":"336.4 Max Energy Shield","mods":[{"stat":"MaxEnergyShield","type":"Base","value":336.4}],"ok":true}
 {"in":"339.7 Max Energy Shield","mods":[{"stat":"MaxEnergyShield","type":"Base","value":339.7}],"ok":true}
 {"in":"34.5% additional Ailment Damage dealt by Area Skills","mods":[{"requiredTags":32,"stat":"AilmentDamage","type":"Additional","value":34.5}],"ok":true}
-{"in":"34.5% additional Area Damage","mods":[{"requiredTags":32,"stat":"Damage","type":"Additional","value":34.5}],"ok":true}
+{"in":"34.5% additional Area Damage","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":34.5}],"ok":true}
 {"in":"35.1% additional Hit Damage for the supported skill","mods":[{"stat":"HitDamage","type":"Additional","value":35.1}],"ok":true,"supportScoped":true}
 {"in":"35.5% Cooldown Recovery Speed for the supported skill","mods":[{"stat":"CooldownRecoverySpeed","type":"Increased","value":35.5}],"ok":true,"supportScoped":true}
 {"in":"35.7% additional Hit Damage for the supported skill","mods":[{"stat":"HitDamage","type":"Additional","value":35.7}],"ok":true,"supportScoped":true}
@@ -2543,7 +2543,7 @@
 {"in":"Always auto-reloading ammo; Reloading can be interrupted.","mods":[{"stat":"AutoReload","type":"Flag","value":1.0}],"ok":true}
 {"in":"Any increase/decrease on Max Spell Burst Stacks is also applied to Max Terra Charge Stacks, up to +3","mods":[{"stat":"TerraChargeFromSpellBurst","type":"Override","value":3.0}],"ok":true}
 {"in":"Arcane Circle:","inert":true,"ok":true}
-{"in":"Area Skills deal up to +32% additional damage to enemies at the center","mods":[{"requiredTags":32,"stat":"Damage","type":"Additional","value":32.0}],"ok":true}
+{"in":"Area Skills deal up to +32% additional damage to enemies at the center","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":32.0}],"ok":true}
 {"in":"Arrow Einherjar:","inert":true,"ok":true}
 {"in":"Artificial Moon:","inert":true,"ok":true}
 {"in":"Assassin's Dirge","mods":[{"group":"all","stat":"NumbedBase","type":"Override","value":8.0}],"ok":true}
@@ -3054,7 +3054,7 @@
 {"castBuffSeconds":0.25,"in":"Gains a buff when casting this skill: +40% additional damage for 0.25 s","mods":[{"castBuffSeconds":0.25,"stat":"Damage","type":"Additional","value":40.0}],"ok":true}
 {"castBuffSeconds":4.0,"in":"Gains a buff when casting this skill: +40% additional damage for 4 s","mods":[{"castBuffSeconds":4.0,"stat":"Damage","type":"Additional","value":40.0}],"ok":true}
 {"castBuffSeconds":5.0,"in":"Gains a buff when casting this skill: +50% additional damage dealt. Lasts 5 s","mods":[{"castBuffSeconds":5.0,"stat":"Damage","type":"Additional","value":50.0}],"ok":true}
-{"castBuffSeconds":4.0,"in":"Gains a buff when casting this skill: +60% Skill Area and +40% additional Area Damage for 4 s","mods":[{"castBuffSeconds":4.0,"stat":"SkillArea","type":"Increased","value":60.0},{"castBuffSeconds":4.0,"requiredTags":32,"stat":"Damage","type":"Additional","value":40.0}],"ok":true}
+{"castBuffSeconds":4.0,"in":"Gains a buff when casting this skill: +60% Skill Area and +40% additional Area Damage for 4 s","mods":[{"castBuffSeconds":4.0,"stat":"SkillArea","type":"Increased","value":60.0},{"castBuffSeconds":4.0,"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":32,"stat":"Damage","type":"Additional","value":40.0}],"ok":true}
 {"castBuffSeconds":4.0,"in":"Gains a buff when casting this skill: Lucky Damage and +60% additional Max Damage for 4 s","mods":[{"castBuffSeconds":4.0,"stat":"LuckyDamage","type":"Flag","value":1.0},{"castBuffSeconds":4.0,"stat":"MaxDamage","type":"Additional","value":60.0}],"ok":true}
 {"in":"Gains a stack Agility Blessing when using Mobility Skills","mods":[{"conditions":[{"atLeast":0.0,"flag":"used mobility skill recently","negate":false,"var":""}],"stat":"AgilityBlessingSource","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains a stack of Agility Blessing per 0.5 s when moving","mods":[{"conditions":[{"atLeast":0.0,"flag":"moved recently","negate":false,"var":""}],"stat":"AgilityBlessingSource","type":"Flag","value":1.0}],"ok":true}
@@ -3270,7 +3270,7 @@
 {"in":"Minions summoned by this skill grant +45% Projectile Speed to you and allies","mods":[{"stat":"ProjectileSpeed","type":"Increased","value":45.0}],"ok":true}
 {"in":"Minions summoned by this skill grant a Lv. 1 Precise: Charged Flames to you and allies","mods":[{"group":"precise: charged flames","stat":"GrantSkill","type":"Flag","value":1.0}],"ok":true}
 {"in":"Minions with Overload regenerate 1% Max Life per second for every 5 Command owned","inert":true,"ok":true}
-{"in":"Minions' Area Skills deal up to 32% additional damage to enemies at the center","mods":[{"requiredTags":35184372088864,"stat":"Damage","type":"Additional","value":32.0}],"ok":true}
+{"in":"Minions' Area Skills deal up to 32% additional damage to enemies at the center","mods":[{"conditions":[{"atLeast":0.0,"flag":"ailment damage","negate":true,"var":""}],"requiredTags":35184372088864,"stat":"Damage","type":"Additional","value":32.0}],"ok":true}
 {"in":"Minions' Multistrikes deal 50% increasing damage","mods":[{"requiredTags":35184372088832,"stat":"MultistrikeIncrement","type":"Base","value":50.0}],"ok":true}
 {"in":"Minions' Multistrikes deal 55% increasing damage(Max Active Divinity: 1)","mods":[{"requiredTags":35184372088832,"stat":"MultistrikeIncrement","type":"Base","value":55.0}],"ok":true}
 {"in":"Mobility Skills gain 1 Charge for every 4 time(s) you channel","inert":true,"ok":true}
