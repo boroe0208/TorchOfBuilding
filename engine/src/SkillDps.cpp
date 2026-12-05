@@ -1003,8 +1003,8 @@ SkillDpsResult calc::calculateWithCastShares(const BuildState& build) {
 
     const SkillDpsResult plainMain = calculateMainOnly(build);
     const double casts = plainMain.castsPerSecond;
-    // "Your next Main Skill" enhances a whole throw of Escapist bombs, every bomb of it (owner, 2026-12-05, Obliterate;
-    // ASSUMED the same for the other "next Main Skill" lines): one throw per interval.
+    // "Your next Main Skill" enhances a whole throw of Escapist bombs, every bomb of it (owner, 2026-12-05: Obliterate and
+    // the other "next Main Skill" lines, Pedigree of Gods too): one throw per interval.
     const double throws = casts / std::max(1.0, plainMain.usesPerThrow);
     auto oneCastEvery = [throws](double interval) { return throws * interval > 1.0 ? 1.0 / (throws * interval) : 1.0; };
     BuildState state = build;
