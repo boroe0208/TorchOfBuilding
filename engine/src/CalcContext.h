@@ -254,9 +254,15 @@ struct CalcContext {
     // --- Escapist.cpp ---------------------------------------------------------------------------------------
     bool throwsBombs{};
     double usesPerThrow = 1.0;   // Escapist: uses of the skill a throw (attackRate)
-    // Hammer of Ash: "Embers cause explosion on hit": one explosion for each Ember that lands, at the Embers' falloff
-    // (owner, 2026-12-05), so the explosion part counts the Embers' hits.
-    bool emberExplosionPart(const std::string& name) const { return s.projectiles.embersOnTarget && name == "explosion"; }
+    // Hits a use of each part on the dummy: a projectile component's landing projectiles, and Hammer of Ash's pummel,
+    // Ember and explosions (Projectiles.cpp, hammerOfAshHits).
+    double partHits(const std::string& name) const {
+        if (s.projectiles.embersOnTarget) {
+            if (name == "pummel") return pummelHits;
+            if (name == "explosion") return explosionHits;
+        }
+        return name == s.projectiles.component ? partProjectileHits : 1.0;
+    }
     double bombCritChance = 0.0;
     double overloadsPerSecond = 0.0;
     double machineCasts = 0.0;
@@ -532,6 +538,8 @@ struct CalcContext {
     double projectiles{};
     double firedProjectiles{};   // fired a cast, landing on the dummy or not (all reach Stasis Vault's edge)
     double partProjectileHits = 1.0;
+    double pummelHits = 1.0, explosionHits = 1.0;   // Hammer of Ash
+    void hammerOfAshHits(double fired, bool shotgun, double falloffPct);
     double multipleDamage{};
     double laterHit{};
     bool shotgunOn{};   // projectileCount: the skill has a Shotgun Effect (its own, a support's or Blitz Strike's)
