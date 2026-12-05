@@ -486,7 +486,8 @@ TOB_NOINLINE void CalcContext::sheetAdventure(SheetRows& w, bool readsSealedMana
         w.bonus(group, "Movement Speed Bonus", db, ModType::Increased, {"MovementSpeed"}, ctx);
         w.additional(group, "Movement Speed Additional Bonus", db, {"MovementSpeed"}, ctx);
     }
-    if (!build.buffUptimes.empty()) {   // they set the uptime of timed buffs
+    // They set the uptime of the character's timed buffs (a follower's skills have their own).
+    if (std::ranges::any_of(build.buffUptimes, [](const BuildState::BuffUptime& u) { return !u.follower; })) {
         w.bonus(group, "Skill Effect Duration", db, ModType::Increased, {"SkillEffectDuration"}, ctx);
         w.bonus(group, "Cooldown Recovery Speed", db, ModType::Increased, {"CooldownRecoverySpeed"}, ctx);
     }

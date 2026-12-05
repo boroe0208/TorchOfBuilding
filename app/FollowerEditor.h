@@ -30,7 +30,8 @@ class QVBoxLayout;
 // supports, tempered, stacks}], line_choices {"source|text": bool}, custom_lines, player_lines, ailments,
 // projectile_amplification_stacks}. Supports and tempered are pool mod names; stacks are those of a stacking buff
 // the skill grants. Ailments and Projectile Amplification stacks are worked out from the skills and their mods.
-// A player line is its text, or {text, uptime} when its skill's buff is not always up (see skillUptime).
+// A player line is its text, or {text, uptime} when its skill's buff is not always up (see skillUptime), with its
+// skill, duration and cooldown (s) when that comes from the skill's cycle: the Dummy turns it on and off on that cycle.
 // The engine reads player_lines, the stacks and the ailments. Without a letter, custom_lines (or an older file's
 // player_lines), ailments and stacks are used as written.
 class FollowerEditor : public QWidget {
@@ -46,12 +47,17 @@ public:
         QString text;
         bool preset;   // ticked by the allies / enemy-debuff rule
         double uptime = 1.0;   // share of the time its skill's buff or debuff is up
+        double duration = 0.0, cooldown = 0.0;   // its skill's cycle (s), when the uptime comes from it
     };
     // A follower skill used as soon as it is off cooldown (owner): its buff or debuff is up duration / cooldown of
     // the time, at most 1. Duration is the card's "Lasts Xs" / "for Xs"; its mods' "+X% (additional) Duration for
     // this skill", "+X% (additional) Cooldown Recovery Speed for this skill" and "+Xs Cooldown for this skill"
     // change them. A skill without a cooldown, or without a duration, is always up.
     static double skillUptime(const nlohmann::json& card, const QStringList& modLines);
+    struct Timing {
+        double duration = 0.0, cooldown = 0.0;   // s; 0: always up
+    };
+    static Timing skillTiming(const nlohmann::json& card, const QStringList& modLines);
     // Slash-Strike follower skills (owner, 2026-11-01): a follower's base speed is 5 attacks and 3 casts a second, raised
     // by a skill's own speed lines (Instant Judgment); it takes turns between its skills, one use each, using a skill
     // with a cooldown as soon as it is off it. Each attack is a Steep Strike at the skill's Steep Strike chance ("+50%

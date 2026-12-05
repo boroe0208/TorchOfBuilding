@@ -714,6 +714,50 @@ TEST_CASE("Dummy: an Empower buff is up from each cast for its duration (owner, 
     CHECK(simulateDummy(pre, s).span.mean == Approx(r.dps).epsilon(0.02));
 }
 
+TEST_CASE("Dummy: a follower skill's timed buffs are up on its cycle, not averaged (owner, 2026-12-05)") {
+    // The follower editor writes a timed line with its skill's cycle: 6 s of every 10 s. Both lines of the skill go on
+    // and off together; a line without a cycle (older files, Steep Strike chances) stays averaged.
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = "Test Shot";
+    build["skills"]["active"] = nlohmann::json::array({{{"name", "Test Shot"}}});
+    const auto timed = [](const char* text) {
+        return nlohmann::json{{"text", text}, {"uptime", 0.6}, {"skill", "Test Warcry"}, {"duration", 6.0}, {"cooldown", 10.0}};
+    };
+    build["follower"] = {{"name", "Test Follower"},
+                         {"player_lines", {timed("+50% Attack Speed"), timed("+40% Damage"), {{"text", "+10% Damage"}, {"uptime", 0.5}}}}};
+    const SkillDpsResult r = calculateMainSkillDps(loadBuild(attackData(), build));
+    const ChanceState* warcry = chanceOf(r, "test warcry uptime");
+    REQUIRE(warcry);
+    CHECK(warcry->held == Approx(0.6));
+    CHECK(warcry->seconds == Approx(6.0));
+    CHECK(warcry->eventsPerSecond == Approx(0.1));
+    CHECK(std::ranges::count_if(r.chanceStates, [](const ChanceState& c) { return c.var.ends_with(" uptime"); }) == 1);
+    // The app's DPS is unchanged: each line still counts at its uptime.
+    nlohmann::json averaged = build;
+    for (auto& l : averaged["follower"]["player_lines"]) l.erase("skill");
+    CHECK(r.dps == Approx(calculateMainSkillDps(loadBuild(attackData(), averaged)).dps));
+    DummyPlan pre = preBuffedPlan({r});
+    addChanceStates(pre, attackData(), build);
+    DummySettings s;
+    s.seconds = 30.0;
+    s.runs = 40;
+    DummyPlan cold = pre;
+    cold.coldStart = true;
+    const DummyRun run = simulateDummyRun(cold, s, 0);
+    const DummyTrack* row = rowOf(run, "Test Warcry");
+    REQUIRE(row);
+    CHECK(rowAt(*row, 3.0) == 1.0);
+    CHECK(rowAt(*row, 8.0) == 0.0);
+    CHECK(rowAt(*row, 11.0) == 1.0);
+    // Up, the hits are bigger than the average; down, smaller.
+    const auto frameAt = [&](double t) { return run.frames[static_cast<std::size_t>(t * 30.0)]; };
+    double up = 0.0, down = 0.0;
+    for (double t = 1.0; t < 5.0; t += 1.0 / 30.0) up += frameAt(t);
+    for (double t = 6.5; t < 9.5; t += 1.0 / 30.0) down += frameAt(t);
+    CHECK(up / 4.0 > down / 3.0 * 1.2);
+    CHECK(simulateDummy(pre, s).span.mean == Approx(r.dps).epsilon(0.03));
+}
+
 TEST_CASE("Dummy Cold Start: an ailment's stacks and damage build up from none (owner, 2026-11-10, ruling 5)") {
     nlohmann::json build = buildWith("Test Strike", {"Adds 10 - 30 Base Wilt Damage", "+100% Wilt chance"}, false);
     const SkillDpsResult r = calculateMainSkillDps(loadBuild(attackData(), build));

@@ -319,7 +319,8 @@ struct BuildState {
     // "Precise: Swiftness gains an additional effect: +120% Attack and Cast Speed" (Goddess of Hunting's Dirge): lines an
     // Aura gains, keyed by the Aura's looseKey, added with its own lines (and its Aura Effect) when it is in use.
     std::multimap<std::string, std::string> auraExtras;
-    // Empower Skills' buffs on the caster (Aim's Euphoria) and the share of the time each is up.
+    // Empower Skills' buffs on the caster (Aim's Euphoria), and the follower skills' timed buffs and debuffs, and the share
+    // of the time each is up.
     struct BuffUptime {
         std::string name;
         double uptime;
@@ -330,6 +331,7 @@ struct BuildState {
         bool handCast = false;
         double castSeconds = 0.0;
         std::string medium;   // the Activation Medium it is slotted on, if any (SkillDps renews event Media)
+        bool follower = false;   // a follower skill's (its own duration and cooldown, not the character's)
     };
     std::vector<BuffUptime> buffUptimes;
     std::optional<CommandGains> command;   // with Synthetic Troops, unless the Config sets Command

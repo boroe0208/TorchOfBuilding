@@ -34,6 +34,9 @@
   "name": "Mammoth Follower",
   "player_lines": [
    {
+    "cooldown": 4.0,
+    "duration": 3.0,
+    "skill": "Tartarus: Raging Warcry III",
     "text": "+80% Attack Skill Area for allies",
     "uptime": 0.75
    },
