@@ -457,7 +457,7 @@ ConfigPage::ConfigPage(QWidget* parent) : QWidget(parent) {
     extraTitle->setObjectName("configBoxTitle");
     extraLayout->addWidget(extraTitle);
     auto* hint = new QLabel("One affix per row, as shown in game; they count like any other source. Beside each line: "
-                            "the DPS it gives (the build with it against without it).");
+                            "the DPS it gives (the build with it against without it). A line starting with # or / is a comment.");
     hint->setObjectName("configHint");
     hint->setWordWrap(true);
     hint->setContentsMargins(10, 4, 10, 4);
@@ -606,6 +606,10 @@ void ConfigPage::showOptions(const std::vector<Option>& list) {
 
 void ConfigPage::refresh(const BuildState& state, const std::set<std::string>& reads, const std::map<std::string, double>& used) {
     state_ = &state;
+    calculatedLines_.clear();   // the lines that state was worked out with
+    if (build_)
+        for (const auto& l : build_->value("extra_lines", nlohmann::json::array()))
+            if (l.is_string()) calculatedLines_.insert(l.get<std::string>());
     reads_ = reads;
     used_ = used;
     updating_ = true;
@@ -982,8 +986,10 @@ void ConfigPage::startLinesJob() {
     lineGain_.assign(lines.size(), std::numeric_limits<double>::quiet_NaN());
     std::vector<std::size_t> used;
     for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (tob::commentLine(lines[i])) continue;   // a comment: no row value
         const tob::ParseResult r = tob::parseModLine(lines[i]);
-        if (r.ok && !r.inert && !r.mods.empty()) used.push_back(i);
+        // A named effect no rule reads on its own ("Oracle of the Saints") is read through its lines (named()).
+        if ((r.ok && !r.inert && !r.mods.empty()) || (!r.ok && named(lines[i]))) used.push_back(i);
         else if (r.ok) lineGain_[i] = 0.0;
     }
     linesBusy_ = !used.empty();
@@ -1043,6 +1049,13 @@ void ConfigPage::stopLinesJob() {
     if (linesJob_.joinable()) linesJob_.join();
 }
 
+// A line the engine read though no rule reads it alone: a named effect it stood in for (no "Extra modifiers" report of
+// the line itself, which the last calculation made for every line it could not read).
+bool ConfigPage::named(const std::string& line) const {
+    if (!state_ || !calculatedLines_.contains(line)) return false;
+    return std::ranges::none_of(state_->lines, [&](const tob::LineReport& l) { return l.source == "Extra modifiers" && l.line == line; });
+}
+
 // The % beside each line of the box: one row per line of the box (a blank line keeps its row empty), each as tall
 // as a line of text and starting where the text does, so it sits level with its line. "unsupported" in red when no
 // rule reads the line.
@@ -1072,7 +1085,10 @@ void ConfigPage::showParsedLines() {
             const tob::ParseResult parsed = tob::parseModLine(text);
             const double gain = at < lineGain_.size() ? lineGain_[at] : std::numeric_limits<double>::quiet_NaN();
             QString shown, colour = changeColour(gain);
-            if (!parsed.ok) {
+            if (tob::commentLine(text)) {
+                shown = "comment";
+                colour = "#8a8a8a";
+            } else if (!parsed.ok && !named(text)) {
                 shown = "unsupported";
                 colour = "#e46a6a";
             } else if (std::isinf(gain)) shown = "all of it";

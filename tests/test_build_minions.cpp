@@ -987,3 +987,27 @@ TEST_CASE("Troop and Magus skills are marked so the hero's skill slots leave the
         CHECK_FALSE(card->value("minion_skill", false));
     }
 }
+
+TEST_CASE("Friend of Spirit Magi raises its Magus' Origin with 2 kinds of Spirit Magus (owner, 2026-12-05)") {
+    // Fire Burst's hits with Summon Fire Magus in a Passive slot, its Origin +175 Attack and Spell Critical Strike Rating.
+    auto build = [](bool friendOf, bool rock) {
+        nlohmann::json fire = {{"name", "Summon Fire Magus"}, {"level", 20}};
+        if (friendOf) fire["supports"] = {{{"name", "Friend of Spirit Magi"}, {"level", 20}}};
+        nlohmann::json passive = nlohmann::json::array({fire});
+        if (rock) passive.push_back({{"name", "Summon Rock Magus"}, {"level", 20}});
+        return nlohmann::json{{"skills", {{"main", "Fire Burst"}, {"active", {{{"name", "Fire Burst"}}}}, {"passive", passive}}}};
+    };
+    auto crit = [](const nlohmann::json& b) {
+        const BuildState s = loadBuild(gameData(), b);
+        return s.mods.sum(ModType::Base, {"CritRating"}, EvalContext{bit(SkillTag::Spell) | bit(SkillTag::Main), 0, &s.config, "Fire Burst", nullptr});
+    };
+    const double plain = crit(build(false, true)), oneKind = crit(build(true, false)), friendOf = crit(build(true, true));
+    CHECK(oneKind == Approx(crit(build(false, false))));   // one kind of Magus: no bonus
+    // The support's Origin Effect (+55% at Lv. 20) on the Fire Magus' +175 only.
+    CHECK(friendOf - plain > 0.0);
+    CHECK(loadBuild(gameData(), build(true, true)).config.var("spirit magus types").value_or(0.0) == 2.0);
+    // Config can say fewer are summoned.
+    nlohmann::json fewer = build(true, true);
+    fewer["config"]["vars"]["spirit magus types"] = 1;
+    CHECK(crit(fewer) == Approx(plain));
+}

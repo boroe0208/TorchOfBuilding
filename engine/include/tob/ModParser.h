@@ -31,6 +31,10 @@ struct ParseResult {
 // Unsupported lines return ok=false; callers should show them, not drop them (like PoB's red mods).
 ParseResult parseModLine(std::string_view line, const std::string& source = {});
 
+// A comment in the Config tab's Custom modifiers box (owner, 2026-12-05): a line starting with "#" or "/" (after
+// spaces) is a note, not a modifier: skipped, never reported as unsupported.
+bool commentLine(std::string_view line);
+
 // One ParseResult per non-empty line.
 std::vector<ParseResult> parseModText(std::string_view text, const std::string& source = {});
 

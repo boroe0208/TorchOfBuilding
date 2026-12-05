@@ -163,6 +163,7 @@ const Row kRows[] = {
     {"max mercury pts", "Base Max Mercury Pts", G::Skills, K::Count},
     {"mercury pts", "Mercury Pts", G::Skills, K::Count, true},
     {"spirit magus growth", "Spirit Magus Growth", G::Skills, K::Count},
+    {"spirit magus types", "Kinds of Spirit Magus summoned", G::Skills, K::Count},
     {"extra magus growth", "Extra Spirit Magus Growth", G::Skills, K::Count},
     {"merged magus life regeneration", "Merged Magus extra Regeneration (% a second)", G::Skills, K::Number},
     {"troop life lost", "Synthetic Troop Life lost (%)", G::Skills, K::Percent},

@@ -290,6 +290,17 @@ TOB_NOINLINE void addTriggerAndTroopRules(std::vector<Rule>& r) {
                          out.push_back(make("MaxTangle", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
+    // Friend of Spirit Magi (owner, 2026-12-05): "When having at least 2 type(s) of Spirit Magus at the same time, Origin
+    // of Spirit Magus provided by the supported skill +55% Effect": the supported Magus' Origin only (the support's
+    // scope; each Origin's effectScope is its summon skill), while that many kinds of Spirit Magus are summoned
+    // (Config "spirit magus types", from the summon skills slotted).
+    r.push_back(Rule{re(R"(^when having at least (\d+) types? of spirit magus at the same time, origin of spirit magus provided by (?:the supported skill )?\+?([\d.]+)% effect$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("OriginEffect", ModType::Increased, std::stod(m[2].str()));
+                         mod.conditions.push_back({"", false, "spirit magus types", std::stod(m[1].str())});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Motionless: "Auto-used supported skills +10% additional damage": it uses the skill only while you stand still.
     r.push_back(Rule{re(R"(^auto-used supported skills \+?(-?[\d.]+)% additional damage$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {

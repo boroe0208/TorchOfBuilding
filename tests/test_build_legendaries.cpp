@@ -535,6 +535,22 @@ TEST_CASE("Legendary rulings of 2026-11-05: named effects") {
           Approx(plain * (1.39 * 1.39 / 6.0 + 1.39 / 3.0 + 0.5)));
     // Attacks are not converted.
     CHECK(run("Test Strike", {oracle}).hitDps == Approx(run("Test Strike", {}).hitDps));
+    // Typed in the Config tab's Extra modifiers box, a named effect stands for its lines as on gear (owner, 2026-12-05).
+    nlohmann::json typed = attackBuild(false, false);
+    typed["skills"]["main"] = "Test Bolt";
+    typed["skills"]["active"][0]["name"] = "Test Bolt";
+    typed["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+1 Fire Skill Level", "+2 Cold Skill Level"}}});
+    typed["extra_lines"] = {oracle};
+    const BuildState typedState = loadBuild(data, typed);
+    CHECK(calculateMainSkillDps(typedState).hitDps == Approx(bolt({oracle, "+1 Fire Skill Level", "+2 Cold Skill Level"})));
+    CHECK(std::ranges::all_of(typedState.lines, [](const LineReport& l) { return l.source != "Extra modifiers" || l.ok; }));
+    // A line starting with "#" or "/" is a comment (owner, 2026-12-05): skipped, not reported unsupported.
+    typed["extra_lines"] = {"#Oracle of the Saints", "  // Mantra of the Saints", "/+20% additional spell damage"};
+    const BuildState commented = loadBuild(data, typed);
+    CHECK(std::ranges::none_of(commented.lines, [](const LineReport& l) { return l.source == "Extra modifiers"; }));
+    CHECK(calculateMainSkillDps(commented).hitDps == Approx(bolt({"+1 Fire Skill Level", "+2 Cold Skill Level"})));
+    CHECK(commentLine("#x"));
+    CHECK_FALSE(commentLine("+20% additional spell damage"));
 
     // Almighty: the chest's Energy at its max, 122.
     nlohmann::json chest = attackBuild(false, false);

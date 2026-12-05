@@ -585,7 +585,7 @@ void loadOrigin(BuildState& b, const nlohmann::json& card, int level, const std:
         if (!norm.empty() && norm.back() == ':') in = false;
         if (in) origin.push_back(l);
     }
-    addLines(b, origin, source, {.effectStat = "OriginEffect"});
+    addLines(b, origin, source, {.effectStat = "OriginEffect", .effectScope = card.value("name", "")});
     b.config.flags.try_emplace("affected by origin of spirit magus", true);
 }
 

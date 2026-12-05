@@ -574,6 +574,19 @@ void LoadContext::syntheticTroops() {
     }
 }
 
+// The kinds of Spirit Magus summoned (Friend of Spirit Magi's "at least 2 type(s) of Spirit Magus at the same time"): each
+// Spirit Magus summon skill slotted, active or passive, is one kind. ASSUMED: each slotted one is summoned. Config sets it.
+void LoadContext::spiritMagusTypes() {
+    std::set<std::string> kinds;
+    for (const char* list : {"active", "passive"})
+        for (const auto& s : skills.value(list, nlohmann::json::array())) {
+            const nlohmann::json* card = s.is_object() ? data.skill(s.value("name", "")) : nullptr;
+            if (card && (cardTags(*card) & bit(SkillTag::SpiritMagus)) && (cardTags(*card) & bit(SkillTag::Summon)))
+                kinds.insert(card->value("name", ""));
+        }
+    if (!kinds.empty()) b.config.vars.try_emplace("spirit magus types", static_cast<double>(kinds.size()));
+}
+
 // Merging Stream (Vigilant Breeze, owner 2026-11-07): the basic Origin effects go to every Spirit Magus and not to Iris, at
 // the Magus' Origin Effect (its "for every 2 Growth" line too). The main skill's own card lines ("Skill: ") are not its Origin.
 void LoadContext::mergingStream() {

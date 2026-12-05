@@ -182,6 +182,7 @@ struct LoadContext {
     void bond();
     void syntheticTroops();
     void mergingStream();
+    void spiritMagusTypes();   // Config "spirit magus types": the kinds of Spirit Magus summoned
     int troops(const nlohmann::json& card, int count);
 };
 

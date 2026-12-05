@@ -31,8 +31,19 @@ void LoadContext::enemyConfig() {
 }
 
 // Lines typed in the Config tab's Extra modifiers box: anything no other editor produces yet.
+// Lines starting with "#" or "/" are comments (owner, 2026-12-05). A named effect (keystones.json: "Oracle of the Saints", a Vorax graft, a Dirge) stands for its lines, as on gear.
 void LoadContext::extraLines() {
-    addLines(b, arr(build, "extra_lines"), "Extra modifiers");
+    nlohmann::json lines = nlohmann::json::array();
+    for (const auto& l : arr(build, "extra_lines")) {
+        if (l.is_string() && commentLine(l.get<std::string>())) continue;   // "#" or "/": a comment
+        const nlohmann::json* named = l.is_string() ? data.keystone(l.get<std::string>()) : nullptr;
+        if (!named) {
+            lines.push_back(l);
+            continue;
+        }
+        for (const auto& k : *named) lines.push_back(k);
+    }
+    addLines(b, lines, "Extra modifiers");
 }
 
 // A line reading "you are Ignited" gets the Config switch (owner, 2026-11-05), off unless a line Ignites you.

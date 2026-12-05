@@ -547,6 +547,11 @@ void parser::clearParseCache() {
     c.results.clear();
 }
 
+bool commentLine(std::string_view line) {
+    const std::size_t at = line.find_first_not_of(" 	");
+    return at != std::string_view::npos && (line[at] == '#' || line[at] == '/');
+}
+
 ParseResult parseModLine(std::string_view line, const std::string& source) {
     std::mutex& mutex = parseCache().mutex;
     std::unordered_map<std::string, ParseResult>& cache = parseCache().results;

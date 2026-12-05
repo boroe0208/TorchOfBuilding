@@ -279,6 +279,7 @@ void load::LoadContext::run() {
     bond();   // Minions.cpp
     syntheticTroops();   // Minions.cpp
     mergingStream();   // Minions.cpp
+    spiritMagusTypes();   // Minions.cpp
     situationFlags();   // Config.cpp
     specialAmmoSlots();   // Hero.cpp
     coldPulseTrait();   // Hero.cpp

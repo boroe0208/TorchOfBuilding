@@ -167,6 +167,8 @@ private:
     // worked out or for a line that is not used.
     std::vector<double> lineGain_;
     bool linesBusy_ = false;
+    std::set<std::string> calculatedLines_;   // the Extra modifiers lines of the last refresh's state
+    bool named(const std::string& line) const;   // a named effect the engine read through its lines
     std::thread linesJob_;
     std::shared_ptr<std::atomic<bool>> linesCancel_;
 };
