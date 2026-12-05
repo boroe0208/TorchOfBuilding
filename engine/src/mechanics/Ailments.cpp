@@ -109,7 +109,8 @@ void CalcContext::ignite() {
     for (const char* ailment : {"ignite", "wilt", "trauma"})
         cfg.vars[std::string(ailment) + " chance above 100"] = std::max(0.0, groupSum("AilmentChance", ailment) - 100.0);
     // Instant Smash: "for every +2% Critical Strike Damage" counts the main skill's Critical Strike Damage bonuses (the
-    // Sheet's row past its 150% base; issue #11, it read 0). ASSUMED: the base 150% and additional lines are left out.
+    // Sheet's row past its 150% base; issue #11, it read 0). Every bonus counts, Spell-only ones too (owner, 2026-12-05).
+    // ASSUMED: "additional" crit damage lines are left out.
     cfg.vars.try_emplace("critical strike damage", base("CritDamage"));
     r.igniteChance = std::clamp(groupSum("AilmentChance", "ignite") / 100.0, 0.0, 1.0);
 }
