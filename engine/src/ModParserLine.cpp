@@ -92,7 +92,7 @@ const std::vector<Re>& inertPatterns() {
            R"(the bomb automatically detonates [\d.]+ ?s after landing, firing projectiles in all directions$|)"
            R"(bombs explode immediately after landing$|bombs do not automatically explode when the upper limit is not reached$|)"
            R"(upon starting to move or stopping moving, detonates all bombs on the ground$|)"
-           R"(cannot use main skills$|automatically throws bombs at nearby enemies$|)"
+           R"(cannot use main skills$|)"
            // Divineshot's magazine (owner, 2026-11-08): the magazine is always emptied, then reloaded (SkillDps), so these
            // add nothing to it.
            // ("while reloading" is taken off as a condition first.)
@@ -561,6 +561,9 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
         R"(every 1 beam reflections of this skill will be converted into 2 projectile jumps|)"
         R"([+-]?[\d.]+% chance for the combo finisher of the supported skill to fire an additional beam per \+1 beams?\b.*|)"
         R"(the beams fired (?:and explosions caused )?by the skill can hit the same enemy\.?|)"   // read by Build.cpp
+        // Hammer of Ash (tlidb card): its pummel and its Embers' explosions each hit the dummy; the skill's parts already
+        // count both (Attacks.cpp, partShare).
+        R"(the pummel and explosion caused by the skill can hit the same enemy\.?|)"
         // The minions' own damage and attacks are not counted.
         // Losing Fervor Rating when the skill is unused: the main skill is always in use.
         R"(if the supported skill is not used within [\d.]+ ?s, lose [\d.]+ fervor rating every [\d.]+ ?s|)"

@@ -1892,3 +1892,100 @@ TEST_CASE("Miraculous Gain's Empower or Defensive pick draws from every such car
     CHECK(std::ranges::none_of(build(false).mods.mods(), [](const Mod& m) { return m.source.starts_with("Miraculous Gain: "); }));
     CHECK(calculateMainSkillDps(with).dps > calculateMainSkillDps(build(false)).dps);
 }
+
+TEST_CASE("Repentance at its max, Profane up, Upheaval on the Embers' explosions (FUNKIE's Hammer of Ash)") {
+    // tlidb hovers: Repentance +4% additional Erosion Damage (multiplies) a stack, 4 + Max Repentance Stacks; Profane +7%
+    // additional Erosion Damage and Deterioration Duration. ASSUMED: Repentance at max while Blessings are gained, Profane
+    // up while the skill inflicts Deterioration (CalcContext::repentanceAndProfane).
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    nlohmann::json build = nlohmann::json::parse(in);
+    // These compare multipliers, so the build's damage cap is left off (the build reaches it).
+    std::erase(build["config"]["flags"].get_ref<nlohmann::json::array_t&>(), "damage cap per window");
+    build["config"]["vars"].erase("stack of repentance");
+    const SkillDpsResult held = calculateMainSkillDps(loadBuild(gameData(), build));
+    auto has = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("Buffs"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(has(held, "Repentance: 7 of 7 stacks"));
+    CHECK(has(held, "Profane: up"));
+    build["config"]["vars"]["stack of repentance"] = 3;
+    const SkillDpsResult three = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(has(three, "Repentance: 3 of 7 stacks"));
+    CHECK(three.dps < held.dps);
+    build["config"]["vars"]["stack of repentance"] = 20;   // capped at the max
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(held.dps));
+    // Owner, 2026-12-05: a throw of Escapist bombs is one use for Obliterate and Demolisher Charge (every bomb of it takes
+    // them); 1.98 throws a second against Obliterate's 0.5 s enhance every throw.
+    auto dps = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("DPS"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(dps(held, "Obliterate on 100% of 1.98 throws a second"));
+    // Flame Core on Activation Medium: Motionless: you place its Sentry 2.38 times a second (Flame Core's Cast Speed), each a use of a
+    // Sentry Skill (owner, 2026-12-05: the placing counts, not the Sentry's attacks), so Formation Breaker gives a charge
+    // every 0.42 s and every throw (0.505 s apart) takes one.
+    CHECK(dps(held, "Demolisher Charge from other Sentry casts every 0.42 s"));
+    CHECK(dps(held, "consumed by 100% of throws"));
+    // Aim's Activation Medium: Demolisher fires on every charge gained: one a throw.
+    CHECK(held.demolisherEvery == Approx(1.0 / 1.98).epsilon(0.02));
+    // Upheaval's +46% is the explosion part's own multiplier, and the Embers explode only on a throw that consumes a
+    // Demolisher Charge (the card; owner, 2026-12-05), so the explosion is below the pummel without it.
+    auto part = [](const SkillDpsResult& r, const std::string& name) {
+        const auto c = std::ranges::find_if(r.components, [&](const auto& p) { return p.name == name; });
+        REQUIRE(c != r.components.end());
+        return c->dps;
+    };
+    build["config"]["vars"].erase("stack of repentance");
+    for (auto& support : build["skills"]["active"][0]["supports"])
+        if (support.is_object() && support.value("name", "") == "Hammer of Ash: Upheaval (Magnificent)") support["lines"].erase(1);
+    const SkillDpsResult plain = calculateMainSkillDps(loadBuild(gameData(), build));
+    // Every throw takes a charge here, so each landing Ember explodes: the explosion matches the Embers without Upheaval.
+    CHECK(part(plain, "explosion") == Approx(part(plain, "ember projectile")));
+    CHECK(part(held, "explosion") / part(held, "pummel") == Approx(part(plain, "explosion") / part(plain, "pummel") * 1.46));
+    // Every Ember lands by default (owner, 2026-12-05): 7 a bomb (1 + 2 on the card, +2 Multiple Projectiles, +2 Blast
+    // Nova), later ones at 30%, so 1 + 6 x 0.3 = 2.8 hits' worth to the pummel's 1; each landing Ember explodes. Config
+    // "hammer of ash embers hitting the dummy" sets the count.
+    CHECK(part(held, "ember projectile") == Approx(part(held, "pummel") * 2.8));
+    build["config"]["vars"]["hammer of ash embers hitting the dummy"] = 1;
+    const SkillDpsResult one = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(part(one, "ember projectile") == Approx(part(one, "pummel")));
+    CHECK(part(one, "explosion") == Approx(part(plain, "explosion") / 2.8));
+}
+
+TEST_CASE("Buffs by turns add into one multiplier; Obliterate converts what the skill leaves (owner, 2026-12-05)") {
+    // Kaleidoscope: +65% additional Erosion, Elemental or Physical Damage by turns. Hammer of Ash's Physical goes to Fire
+    // (its card), then Obliterate takes the Fire to Erosion, so every buff reaches all of it: x1.65 all the time, and
+    // the Elemental one alone is the full x1.65 too.
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    nlohmann::json build = nlohmann::json::parse(in);
+    // These compare multipliers, so the build's damage cap is left off (the build reaches it).
+    std::erase(build["config"]["flags"].get_ref<nlohmann::json::array_t&>(), "damage cap per window");
+    auto with = [&](const std::vector<std::string>& extra) {
+        nlohmann::json b = build;
+        for (auto& item : b["items"]) {
+            if (item.value("name", "") != "Kaleidoscope") continue;
+            nlohmann::json kept = nlohmann::json::array();
+            for (const auto& l : item["lines"]) {
+                if (l.get<std::string>().starts_with("Gains the following")) break;
+                kept.push_back(l);
+            }
+            for (const auto& l : extra) kept.push_back(l);
+            item["lines"] = kept;
+        }
+        return calculateMainSkillDps(loadBuild(gameData(), b)).dps;
+    };
+    const double none = with({});
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), build)).dps == Approx(none * 1.65));
+    CHECK(with({"+65% additional Elemental Damage"}) == Approx(none * 1.65));
+    CHECK(with({"+65% additional Physical Damage"}) == Approx(none * 1.65));
+}
+
+TEST_CASE("Firepower Coverage's automatic bombs keep throwing through hand casts (owner, 2026-12-05)") {
+    // "Automatically throws bombs at nearby enemies" bypasses any animation: Frigid Transmission, cast every 4 s for its
+    // effects, takes none of the throwing time (the Sheet and the Dummy keep it all).
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Funkie_HammerOfAsh.json");
+    const nlohmann::json build = nlohmann::json::parse(in);
+    const SkillDpsResult automatic = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(std::ranges::any_of(automatic.breakdown.sections.at("Speed"),
+                              [](const std::string& l) { return l.find("the main skill keeps 100.0% of the time") != std::string::npos; }));
+    CHECK_FALSE(automatic.pausesForCasts);
+}

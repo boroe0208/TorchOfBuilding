@@ -835,15 +835,19 @@ TEST_CASE("Thunder Core's Jumps, Formation Breaker and Origin Tartarus's Sentry 
     CHECK(run("Frost Core", {"+30% additional damage taken by enemies in proximity to Sentries"}).hitDps == Approx(frost.hitDps * 1.3));
     const double bolt = run("Split Firebolt", {}).hitDps;
     CHECK(run("Split Firebolt", {"+30% additional damage taken by enemies in proximity to Sentries"}).hitDps == Approx(bolt));
-    // Its Demolisher Charge every 0.25 s of Sentry casts: at 1 cast a second every cast consumes one; at 6 a second
-    // (4 Sentries, +50% Cast Frequency) 4 of every 6.
+    // Its Demolisher Charge on each placement of a Sentry, at most every 0.25 s (owner, 2026-12-05: your casts that place
+    // them, not their attacks; ASSUMED you keep placing at your Cast Speed): the Sentries' casts consume them. At 1
+    // Sentry cast a second every one consumes a charge; at 6 a second (4 Sentries, +50% Cast Frequency) the placements'
+    // share of them.
     constexpr const char* kCharge = "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s";
     constexpr const char* kConsumed = "+40% additional skill damage when Demolisher Charge is consumed";
     CHECK(run("Frost Core", {kCharge, kConsumed}).hitDps == Approx(frost.hitDps * 1.4));
     const SkillDpsResult fast = run("Frost Core", {"Max Sentry Quantity +3", "+50% Sentry Skill cast frequency"});
     CHECK(fast.castsPerSecond == Approx(6.0));
+    REQUIRE(fast.sentryPlacementsPerSecond > 1.0);
+    REQUIRE(fast.sentryPlacementsPerSecond < 4.0);
     CHECK(run("Frost Core", {"Max Sentry Quantity +3", "+50% Sentry Skill cast frequency", kCharge, kConsumed}).hitDps ==
-          Approx(fast.hitDps * (1.0 + 0.4 * 4.0 / 6.0)));
+          Approx(fast.hitDps * (1.0 + 0.4 * fast.sentryPlacementsPerSecond / 6.0)));
 
     // Origin Tartarus (follower lines): Bond of Archery's +1 Max Sentry Quantity and its penalty to non-Sentry skills,
     // Sentry Array Deployment's Multifaceted Guard, Clinging Curse per Curse on the dummy; its own skill's lines nothing.

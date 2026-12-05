@@ -8,21 +8,26 @@ namespace tob::calc {
 // Demolisher Charge (tlidb manual, owner 2026-10-27): a charge restores in `restore` seconds, counted only while the
 // skill has none. Each cycle (a cast, or a channel and its release) can consume one at its start; a release-checked
 // channel that found none at its start checks again when released. Share of cycles that consume a charge.
-double demolisherShare(double restore, double cycle, bool checkAtRelease) {
+// `gainEvery` > 0: a charge also comes every that many seconds from elsewhere (Formation Breaker's Sentry casts), wasted
+// while one is held.
+double demolisherShare(double restore, double cycle, bool checkAtRelease, double gainEvery) {
     if (restore <= 0.0) return 1.0;
     if (cycle <= 0.0) return 0.0;
     // Counted after a warm-up, so the charge the fight starts with does not count.
     constexpr int kWarmup = 1000, kCycles = 12000;
-    double readyAt = 0.0;
+    double readyAt = 0.0, lastUse = -1.0;
     int used = 0;
     for (int k = 0; k < kWarmup + kCycles; ++k) {
         const double start = k * cycle;
         bool consumed = false;
-        if (start >= readyAt - 1e-9) {
+        const bool gained = gainEvery > 0.0 && std::floor(start / gainEvery + 1e-9) * gainEvery > lastUse + 1e-9;
+        if (start >= readyAt - 1e-9 || gained) {
             readyAt = start + restore;
+            lastUse = start;
             consumed = true;
         } else if (checkAtRelease && start + cycle >= readyAt - 1e-9) {
             readyAt = start + cycle + restore;
+            lastUse = start + cycle;
             consumed = true;
         }
         if (consumed && k >= kWarmup) ++used;
@@ -69,15 +74,18 @@ double CalcContext::sentryFrequency(const EvalContext& c, double speedInc, doubl
            db.more({"SentryCastFrequency"}, c) * (1.0 + share * (speedMore - 1.0));
 }
 
-// Formation Breaker: "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s": every Sentry cast is a use
-// (owner, 2026-10-30), so one cast in every interval (shortened by Restoration Speed) consumes a charge and takes the
-// "when Demolisher Charge is consumed" bonuses. ASSUMED: the Sentries share the one charge. The factor on a hit's
-// average damage.
+// Formation Breaker: "Gains Demolisher Charge when using Sentry Skills. Interval: 0.25s": a use is your cast that places
+// a Sentry, not the Sentries' attacks (owner, 2026-12-05; it replaces the 2026-10-30 reading), so a charge comes on each
+// placement, at most one an interval (shortened by Restoration Speed), and the Sentries' casts consume them, taking the
+// "when Demolisher Charge is consumed" bonuses. ASSUMED: you keep placing Sentries at your Cast Speed; the Sentries share
+// the one charge; an Attack Sentry (no placement rate worked out) gains on its Sentries' casts as before. The factor on
+// a hit's average damage.
 TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
     const double every = base("SentryDemolisherInterval");
     if (!sentry || every <= 0.0 || castRate <= 0.0) return 1.0;
     const double restore = every / demolisherSpeed();
-    const double share = std::min(1.0, 1.0 / (restore * castRate));
+    const double placements = r.sentryPlacementsPerSecond > 0.0 ? r.sentryPlacementsPerSecond : castRate;
+    const double share = std::min(1.0, std::min(placements, 1.0 / restore) / castRate);
     Config demoCfg = cfg;
     demoCfg.flags["consuming demolisher charge"] = true;
     EvalContext demoCtx = ctx;
@@ -85,8 +93,8 @@ TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
     const double scale = (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, demoCtx) / 100.0) /
                          (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, ctx) / 100.0) *
                          db.more({"Damage", "HitDamage"}, demoCtx) / db.more({"Damage", "HitDamage"}, ctx);
-    r.breakdown.add("DPS", std::format("Demolisher Charge from Sentry casts every {:.2f} s: {:.0f}% of casts consume it, x{:.3f}",
-                                       restore, share * 100.0, scale));
+    r.breakdown.add("DPS", std::format("Demolisher Charge from placing Sentries ({:.3g} a second, at most one every {:.2f} s): "
+                                       "{:.0f}% of the Sentries' casts consume it, x{:.3f}", placements, restore, share * 100.0, scale));
     return 1.0 - share + share * scale;
 }
 
@@ -94,6 +102,7 @@ TOB_NOINLINE double CalcContext::sentryDemolisher(double castRate) {
 void CalcContext::spellSentries() {
     if (sentry && !s.sentry.weaponSpeed) {
         const double frequency = sentryFrequency(ctx, castInc, castMore);
+        r.sentryPlacementsPerSecond = r.castsPerSecond;   // your casts that place them, at your Cast Speed
         r.castsPerSecond = sentries * std::min(kMaxActionsPerSecond, frequency / s.sentry.interval);
         r.breakdown.add("Speed", std::format("{:g} Sentries, each casting every {:g} s at x{:.3f} Cast Frequency: {:.3g} casts per "
                                              "second", sentries, s.sentry.interval, frequency, r.castsPerSecond));

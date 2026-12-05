@@ -128,7 +128,14 @@ void addLines(BuildState& b, const nlohmann::json& lines, const std::string& sou
             addLine(b, text, source, o);
             LineOptions shared = o;
             if (!buffs.empty()) shared.multiplier *= 1.0 / static_cast<double>(buffs.size());
+            const std::size_t before = b.mods.mods().size();
             for (const std::string& buff : buffs) addLine(b, buff, source, shared);
+            // One buff is up at a time (owner, 2026-12-05, Kaleidoscope): their additional bonuses, each at its share of
+            // the time, add into one multiplier, so damage that every buff reaches (Physical converted to Fire, then to
+            // Erosion by Obliterate) has the full +65% all the time instead of three thirds multiplied.
+            for (std::size_t k = before; k < b.mods.mods().size(); ++k)
+                if (Mod& m = b.mods.mutableMods()[k]; m.type == ModType::Additional && m.group.empty() && !m.per)
+                    m.group = "turns: " + source;
             continue;
         }
         if (!std::regex_match(text, m, kRandom)) {
@@ -279,6 +286,7 @@ void load::LoadContext::run() {
     focusStrikeSkills();   // Skills.cpp
     spellBurstSkillUses();   // Skills.cpp
     fullDpsNumbed();   // Skills.cpp
+    otherSentries();   // Skills.cpp
     instructions();   // Skills.cpp
     recentlyLines();   // Config.cpp
     dualWielding();   // Config.cpp

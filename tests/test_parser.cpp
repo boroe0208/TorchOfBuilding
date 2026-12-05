@@ -2330,7 +2330,6 @@ TEST_CASE("Escapist trait lines: picks and trait levels have no effect, Creative
     for (const char* line : {
              "The bomb automatically detonates 1s after landing, firing Projectiles in all directions",
              "Cannot use Main Skills",
-             "Automatically throws bombs at nearby enemies",
              "Bombs explode immediately after landing",
              "Bombs do not automatically explode when the upper limit is not reached",
              "Upon starting to move or stopping moving, detonates all bombs on the ground"}) {
@@ -2339,6 +2338,8 @@ TEST_CASE("Escapist trait lines: picks and trait levels have no effect, Creative
         CHECK(r.ok);
         CHECK(r.inert);
     }
+    // Firepower Coverage's automatic throws (owner, 2026-12-05): no animation, so hand casts take none of their time.
+    CHECK(parseModLine("Automatically throws bombs at nearby enemies").mods.at(0).stat == "AutoThrowBombs");
     // Creative Genius's lines are read (the calculation is tested in test_build.cpp).
     for (const char* line : {
              "Effect of Whimsy Signal enhanced to: +85% additional Spell Damage taken",
@@ -2531,4 +2532,45 @@ TEST_CASE("Mana per Intelligence, Keen Intellect's Defensive count and Phantom's
     CHECK(levels.mods[0].per->per == 16.0);
     REQUIRE(levels.mods[0].conditions.size() == 1);
     CHECK(levels.mods[0].conditions[0].flag == "full mana");
+}
+
+// FUNKIE's Hammer of Ash build (Discord, 2026-12-05): Profane, Repentance, Upheaval's explosions, the pummel's line.
+TEST_CASE("Profane, Repentance, Hammer of Ash: Upheaval and the pummel line parse (tlidb hovers)") {
+    const ParseResult profane = parseModLine("Gains Profane when inflicting Wilt or Deterioration(Max Active Divinity: 1)");
+    REQUIRE(profane.ok);
+    REQUIRE(profane.mods.size() == 4);
+    CHECK(profane.mods[0].stat == "ProfaneSource");
+    for (std::size_t i = 1; i < 4; ++i) {
+        CHECK(profane.mods[i].type == ModType::Additional);
+        CHECK(profane.mods[i].value == 7.0);
+        REQUIRE(profane.mods[i].conditions.size() == 1);
+        CHECK(profane.mods[i].conditions[0].flag == "profane");
+    }
+    CHECK(profane.mods[1].stat == "Damage");
+    CHECK(profane.mods[2].stat == "DeteriorationDuration");
+    CHECK(profane.mods[3].stat == "AilmentDuration");
+    CHECK(profane.mods[3].group == "wilt");
+    const ParseResult repentance = parseModLine("Gains 1 stack of Repentance when gaining any Blessing");
+    REQUIRE(repentance.ok);
+    REQUIRE(repentance.mods.size() == 2);
+    CHECK(repentance.mods[0].stat == "RepentanceSource");
+    CHECK(repentance.mods[1].stat == "Damage");
+    CHECK(repentance.mods[1].type == ModType::Additional);
+    CHECK(repentance.mods[1].value == 4.0);
+    REQUIRE(repentance.mods[1].per.has_value());
+    CHECK(repentance.mods[1].per->var == "stack of repentance");
+    CHECK(repentance.mods[1].per->multiplies);
+    const ParseResult max = parseModLine("+3 Max Repentance Stacks");
+    REQUIRE(max.ok);
+    CHECK(max.mods[0].stat == "MaxRepentanceStacks");
+    CHECK(max.mods[0].value == 3.0);
+    const ParseResult upheaval = parseModLine("+46% additional Hit Damage for the explosions of the supported skill's Projectiles");
+    REQUIRE(upheaval.ok);
+    REQUIRE_FALSE(upheaval.inert);
+    CHECK(upheaval.mods[0].stat == "EmberExplosionDamage");
+    CHECK(upheaval.mods[0].type == ModType::Additional);
+    CHECK(upheaval.mods[0].value == 46.0);
+    const ParseResult pummel = parseModLine("The pummel and explosion caused by the skill can hit the same enemy.");
+    CHECK(pummel.ok);
+    CHECK(pummel.inert);
 }

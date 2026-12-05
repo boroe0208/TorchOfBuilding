@@ -85,6 +85,9 @@ struct MainSkill {
         // "The beams fired by the skill can hit the same enemy" (High Energy Beam, Scorching Beam): every beam hits the dummy,
         // later ones at the Shotgun falloff (owner, 2026-11-03), so "+N Beams" adds hits.
         bool beamsHitSame = false;
+        // Hammer of Ash's Embers (owner, 2026-12-05): every Ember, Projectile Quantity bonuses too, can hit the dummy; Config
+        // "hammer of ash embers hitting the dummy" sets how many (all by default), later ones at the Shotgun falloff.
+        bool embersOnTarget = false;
         bool cannotReturn = false;   // "Projectiles from this skill cannot return" and the like (the card)
         // "... cannot Penetrate, Jump, Return, or Recall" (Psionic Missile): Recall is its own keyword, and some
         // Projectiles that cannot return can still be Recalled (owner, 2026-11-10).
@@ -140,6 +143,9 @@ struct MainSkill {
     double cooldownFloor = 0.0, cooldownCeiling = 0.0;   // 0: none
     // The attack part that comes once per Multistrike chain, on its last attack (Ghost Blade's "explosion").
     std::string chainEndComponent;
+    // "When the skill consumes Demolisher Charge, Embers cause explosion on hit" (Hammer of Ash): its "explosion" part
+    // comes only on the uses that consume a charge (owner, 2026-12-05).
+    bool explosionOnDemolisher = false;
     // Other hits landing with each hit of the skill, each taking added damage like it: Flame Jet's Fire Bombs, Storm
     // Field's Thunderstrike (only when Currents hit at least minTargets targets).
     struct ExtraHit {

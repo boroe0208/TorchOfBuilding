@@ -1221,7 +1221,7 @@
 {"in":"+30% additional damage for the supported skill","mods":[{"stat":"Damage","type":"Additional","value":30.0}],"ok":true,"supportScoped":true}
 {"in":"+30% additional damage for the supported skill when having at least 6 unfired Frost Bolt(s)","mods":[{"conditions":[{"atLeast":6.0,"flag":"","negate":false,"var":"unfired bolts"}],"stat":"Damage","type":"Additional","value":30.0}],"ok":true,"supportScoped":true}
 {"in":"+30% additional damage if you have recently moved more than 5 m","mods":[{"conditions":[{"atLeast":0.0,"flag":"recently moved more than 5 m","negate":false,"var":""}],"stat":"Damage","type":"Additional","value":30.0}],"ok":true}
-{"in":"+30% additional damage taken by enemies in proximity to Sentries","mods":[{"conditions":[{"atLeast":0.0,"flag":"non-sentry main skill","negate":true,"var":""}],"stat":"DamageTaken","type":"Additional","value":30.0}],"ok":true}
+{"in":"+30% additional damage taken by enemies in proximity to Sentries","mods":[{"conditions":[{"atLeast":0.0,"flag":"sentries near the enemy","negate":false,"var":""}],"stat":"DamageTaken","type":"Additional","value":30.0}],"ok":true}
 {"in":"+30% additional damage to Elites","mods":[{"conditions":[{"atLeast":0.0,"flag":"not fighting an elite","negate":true,"var":""}],"stat":"Damage","type":"Additional","value":30.0}],"ok":true}
 {"in":"+30% additional damage when an Elite is Nearby","mods":[{"conditions":[{"atLeast":0.0,"flag":"not fighting an elite","negate":true,"var":""},{"atLeast":0.0,"flag":"not nearby the enemy","negate":true,"var":""}],"stat":"Damage","type":"Additional","value":30.0}],"ok":true}
 {"in":"+30% additional damage when simultaneously affected by Aura, Focus, and Origin of Spirit Magus","mods":[{"conditions":[{"atLeast":1.0,"flag":"","negate":false,"var":"auras"},{"atLeast":0.0,"flag":"affected by focus","negate":false,"var":""},{"atLeast":0.0,"flag":"affected by origin of spirit magus","negate":false,"var":""}],"stat":"Damage","type":"Additional","value":30.0}],"ok":true}
@@ -2563,7 +2563,7 @@
 {"in":"Attack Skills: a +2% chance to deal Double Damage","mods":[{"requiredTags":1,"stat":"DoubleDamageChance","type":"Base","value":2.0}],"ok":true}
 {"in":"Attacks trigger Burst once on hit while Berserk is active. Cooldown: 0.3 s","mods":[{"stat":"BurstCooldown","type":"Base","value":0.3}],"ok":true}
 {"in":"Automatically generates a windfield centered on yourself for 8 s. Cooldown: 10 s","mods":[{"group":"10","stat":"WindfieldDuration","type":"Base","value":8.0}],"ok":true}
-{"in":"Automatically throws bombs at nearby enemies","inert":true,"ok":true}
+{"in":"Automatically throws bombs at nearby enemies","mods":[{"stat":"AutoThrowBombs","type":"Flag","value":1.0}],"ok":true}
 {"in":"Automatically try to use God's Boon when Focus Blessing is at max stacks","inert":true,"ok":true}
 {"in":"Barrage Skills +60% damage increase per wave","mods":[{"requiredTags":1073741824,"stat":"BarrageWaveDamage","type":"Increased","value":60.0}],"ok":true}
 {"in":"Base Bomb Throwing Speed is 1 time per second.","mods":[{"stat":"BombThrowRate","type":"Base","value":1.0}],"ok":true}

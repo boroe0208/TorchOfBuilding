@@ -87,7 +87,7 @@ void CalcContext::attackStrike() {
         }
         double hitsPerAttack = 0.0;   // each Shadow's hits per attack: every part, all landing blades
         for (const auto& c : s.attackComponents)
-            hitsPerAttack += c.hits * (c.name == s.projectiles.component ? partProjectileHits : 1.0);
+            hitsPerAttack += c.hits * (c.name == s.projectiles.component || emberExplosionPart(c.name) ? partProjectileHits : 1.0);
         if (hitsPerAttack <= 0.0) hitsPerAttack = 1.0;
         for (Proc& p : procs) {
             p.index = db.mods().size();
@@ -756,6 +756,9 @@ void CalcContext::attackRate() {
         const auto [spare, spareDamage] = spareBombs(ctx);
         // A Spare Bomb is a use at its damage factor: counted as that share of a use (its ailments too, ASSUMED).
         attacksPerSecond = throws * perThrow * (1.0 + spare * spareDamage);
+        // A throw is one use of the Main Skill for what enhances the next one (Obliterate) and for Demolisher Charge:
+        // every bomb of the throw takes it (owner, 2026-12-05).
+        if (throws > 0.0) r.usesPerThrow = usesPerThrow = attacksPerSecond / throws;
         r.breakdown.add("Speed", std::format("Bombs: {:.3f} throws a second x {:.2f} bombs = {:.3f} bombs a second, each a use of the skill",
                                              throws, perThrow, throws * perThrow));
         if (spare > 0.0)
@@ -852,7 +855,20 @@ void CalcContext::attackParts() {
     if (const double interval = base("DemolisherInterval"); interval > 0.0 && attacksPerSecond > 0.0) {
         const double restore = interval / demolisherSpeed();
         r.demolisherEvery = restore;
-        demoShare = demolisherShare(restore, cycleAttacks / attacksPerSecond, released);
+        // Escapist bombs: a throw consumes the charge and all its bombs take it (owner, 2026-12-05).
+        // Formation Breaker with another skill's Sentries (LoadContext::otherSentries): a charge on each of their casts, at
+        // most one an interval. ASSUMED: the casts come evenly spaced and a charge held is not stacked.
+        double gainEvery = 0.0;
+        if (const double every = base("SentryDemolisherInterval"), others = cfg.varOr("other sentry casts per second", 0.0);
+            !sentry && every > 0.0 && others > 0.0)
+            gainEvery = std::max(every / demolisherSpeed(), 1.0 / others);
+        demoShare = demolisherShare(restore, cycleAttacks * usesPerThrow / attacksPerSecond, released, gainEvery);
+        if (gainEvery > 0.0) {
+            r.breakdown.add("DPS", std::format("Demolisher Charge from other Sentry casts every {:.2f} s", gainEvery));
+            // Activation Medium: Demolisher ("upon gaining Demolisher Charge") fires on those too (owner, 2026-12-05):
+            // a charge gained for each one consumed. ASSUMED: a charge that comes while one is held is not gained.
+            if (demoShare > 0.0) r.demolisherEvery = cycleAttacks * usesPerThrow / attacksPerSecond / demoShare;
+        }
         Config demoCfg = cfg;
         demoCfg.flags["consuming demolisher charge"] = true;
         EvalContext demoCtx = ctx;
@@ -861,7 +877,7 @@ void CalcContext::attackParts() {
                     (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, ctx) / 100.0) *
                     db.more({"Damage", "HitDamage"}, demoCtx) / db.more({"Damage", "HitDamage"}, ctx);
         r.breakdown.add("DPS", std::format("Demolisher Charge every {:.2f} s: consumed by {:.0f}% of {}, hits x{:.3f} then",
-                                           restore, demoShare * 100.0, released ? "releases" : "casts", demoScale));
+                                           restore, demoShare * 100.0, released ? "releases" : throwsBombs ? "throws" : "casts", demoScale));
     }
     const double charged = (1.0 - demoShare + demoShare * demoScale) * sentryDemolisher(attacksPerSecond);   // a consuming hit's average factor
     auto partShare = [&](const std::string& name) {
@@ -886,6 +902,9 @@ void CalcContext::attackParts() {
         // Groundshaker's card (owner, 2026-12-04): the fissure expands, and deals its 1135% again at its max, only when a
         // cast consumes a Demolisher Charge. ASSUMED: the dummy is within Wrathful Vault's 8 m, so a jump consumes one.
         if (name == "fissure secondary damage") return demoShare * demoScale * sentryDemolisher(attacksPerSecond);
+        // Hammer of Ash (owner, 2026-12-05): "When the skill consumes Demolisher Charge, Embers cause explosion on hit":
+        // the explosion only on the uses that consume one.
+        if (s.explosionOnDemolisher && name == "explosion") return demoShare * demoScale * sentryDemolisher(attacksPerSecond);
         if (!slashStrike) return charged;
         if (name == "sweep slash") return sweepShare * charged;
         if (name == "steep strike" || name == "explosion") return steepShare * charged;
@@ -911,9 +930,12 @@ void CalcContext::attackParts() {
     for (const Mod& m : db.mods())
         if (m.stat == "DetonationDamagePerChance" && db.applies(m, ctx))
             detonation += m.value / 100.0 * std::min(msChance * 100.0, std::stod(m.group));
+    // Hammer of Ash: Upheaval: "+X% additional Hit Damage for the explosions of the supported skill's Projectiles", the
+    // Embers' explosion part only.
+    const double emberExplosion = db.more({"EmberExplosionDamage"}, ctx);
     auto partScale = [&](const std::string& name) {
         if (name == s.chainEndComponent) return detonation;
-        if (!slashStrike) return 1.0;
+        if (!slashStrike) return name == "explosion" ? emberExplosion : 1.0;
         if (name == "steep strike" || name == "explosion") return steepScale;
         if (name == "sweep slash") return sweepScale;
         return 1.0;
@@ -921,7 +943,8 @@ void CalcContext::attackParts() {
     double includedPct = 0.0;
     for (const auto& part : parts) {
         const bool included = !cfg.flag("exclude " + part.name);
-        const double share = partShare(part.name) * part.hits * (part.name == s.projectiles.component ? partProjectileHits : 1.0);
+        const double share = partShare(part.name) * part.hits *
+                             (part.name == s.projectiles.component || emberExplosionPart(part.name) ? partProjectileHits : 1.0);
         const double scale = partScale(part.name);
         const double dps = dpsAt100 * part.weaponDamagePct / 100.0 * share * scale;
         r.components.push_back({part.name, dps, included});

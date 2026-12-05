@@ -328,6 +328,20 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     s.projectiles.cannotReturn = std::regex_search(text, kCannotReturn);
     static const std::regex kCannotRecall(R"((?:projectiles|projectiles fired by this skill|projectiles of this skill) cannot [a-z, ]*\brecall\b)");
     s.projectiles.cannotRecall = std::regex_search(text, kCannotRecall);
+    // Hammer of Ash: "Ember Projectile: ... The skill fires 1 Projectile in its base state" (owner, 2026-12-05: the Embers
+    // trace the dummy and the build's area makes them all land).
+    if (s.name == "Hammer of Ash") {
+        s.projectiles.component = "ember projectile";
+        s.projectiles.embersOnTarget = true;
+    }
+    static const std::regex kExplosionOnDemolisher(R"(when the skill consumes demolisher charge, \w+ cause explosions? on hit)");
+    // The card's summary says it (its level rows do not).
+    s.explosionOnDemolisher = std::regex_search(text, kExplosionOnDemolisher);
+    for (const auto& group : arr(card, "description"))
+        if (group.is_array())
+            for (const auto& l : group)
+                if (l.is_string() && std::regex_search(normalizeText(l.get<std::string>()), kExplosionOnDemolisher))
+                    s.explosionOnDemolisher = true;
     static const std::regex kBeamsHitSame(R"(the beams fired (?:and explosions caused )?by the skill can hit the same enemy)");
     static const std::regex kBaseBeams(R"(fires (\d+) beams? in its base state)");
     if (std::regex_search(text, kBeamsHitSame)) {
@@ -1682,6 +1696,41 @@ void LoadContext::fullDpsNumbed() {
         const SkillDpsResult r = calculateMainSkillDps(state);
         if (r.ownNumbStacks > 0.0) b.fullDpsNumbed.push_back({name, r.ownNumbStacks, r.ownNumbPerStack, r.ownNumbHitStacks, r.ownNumbLightningOnly, r.ownNumbCycle});
     }
+}
+
+// Another skill's Sentries (owner, 2026-12-05: FUNKIE's Flame Core, cast all the time by Activation Medium: Motionless,
+// beside Hammer of Ash): your casts of it are uses of a Sentry Skill (Formation Breaker's Demolisher Charges for the main
+// skill) and the Sentries stand by the dummy ("enemies in proximity to Sentries"). Each used Sentry skill (ticked for
+// Full DPS or on an Activation Medium) is worked out as its own build; Config "other sentry casts per second" holds the
+// sum. Only when the build has a line that reads it; not in other skills' passes.
+void LoadContext::otherSentries() {
+    if (skills.value("debuffs_only", false) || skills.value("uses_only", false) || skills.contains("real_main") ||
+        (b.main.tags & bit(SkillTag::Sentry)) || b.config.var("other sentry casts per second"))
+        return;
+    const bool reads = std::ranges::any_of(b.mods.mods(), [](const Mod& m) {
+        return m.stat == "SentryDemolisherInterval" ||
+               std::ranges::any_of(m.conditions, [](const Condition& c) { return c.flag == "sentries near the enemy"; });
+    });
+    if (!reads) return;
+    double casts = 0.0;
+    for (const auto& slot : skills.value("active", nlohmann::json::array())) {
+        if (!slot.is_object() || !slot.value("enabled", true)) continue;
+        const std::string name = slot.value("name", "");
+        const nlohmann::json* card = name.empty() || name == b.main.name ? nullptr : data.skill(name);
+        if (!card || !(cardTags(*card) & bit(SkillTag::Sentry))) continue;
+        const nlohmann::json supports = slot.value("supports", nlohmann::json::array());
+        const bool medium = supports.is_array() && !supports.empty() && supports[0].is_object() &&
+                            supports[0].value("name", "").starts_with("Activation Medium");
+        if (!slot.value("full_dps", false) && !medium) continue;
+        nlohmann::json other = build;
+        other["skills"] = skills;
+        other["skills"]["main"] = name;
+        other["skills"]["real_main"] = realMain.empty() ? b.main.name : realMain;
+        // Your casts that place the Sentry are the uses of a Sentry Skill, not the Sentry's attacks (owner, 2026-12-05:
+        // Motionless casts Flame Core all the time, at your Cast Speed).
+        casts += calculateMainSkillDps(loadBuild(data, other)).sentryPlacementsPerSecond;
+    }
+    if (casts > 0.0) b.config.vars["other sentry casts per second"] = casts;
 }
 
 // The main skill's "Cast by hand" box off with a Mobility skill cast by hand (owner, 2026-12-04): you cast only that, all the

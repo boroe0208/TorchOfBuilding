@@ -102,6 +102,27 @@ TOB_NOINLINE void addBlessingSpendRules(std::vector<Rule>& r) {
 
 // Numbed and Ignite stacks, Blur from moving, Blessing sources and consumption.
 TOB_NOINLINE void addNumbedAndBlessingRules(std::vector<Rule>& r) {
+    // Profane and Repentance, buffs on the player (tlidb hovers; CalcContext::repentanceAndProfane says when they are up).
+    // Profane: "Additionally increases Wilt and Deterioration Duration by 7%. Additionally increases Erosion Damage by
+    // 7% for 10s", gained when inflicting Wilt or Deterioration. Repentance: "+4% additional Erosion Damage (multiplies)
+    // for each stack of Repentance. Stacks up to 4 time(s). Lasts 8s", a stack whenever a Blessing is gained.
+    auto buffSource = [](const char* flag, std::vector<std::string> lines) {
+        return [flag, lines = std::move(lines)](const std::smatch&, std::vector<Mod>& out, std::string& error) {
+            out.push_back(make(flag, ModType::Flag, 1.0));
+            for (const std::string& l : lines) {
+                ParseResult part = parseUncached(l, {});
+                if (!part.ok) return error = part.error, false;
+                out.insert(out.end(), part.mods.begin(), part.mods.end());
+            }
+            return true;
+        };
+    };
+    r.push_back(Rule{re(R"(^gains profane when inflicting wilt or deterioration$)"),
+                     buffSource("ProfaneSource", {"+7% additional erosion damage while having profane",
+                                                  "+7% additional deterioration duration while having profane",
+                                                  "+7% additional wilt duration while having profane"})});
+    r.push_back(Rule{re(R"(^gains 1 stack of repentance when gaining any blessing$)"),
+                     buffSource("RepentanceSource", {"+4% additional erosion damage (multiplies) for each stack of repentance"})});
     // Electric Punishment: "+16% additional damage to Numbed enemies. For every stack of Numbed the enemy has,
     // +1% additional damage". One line, so both parts add into one multiplier (owner).
     r.push_back(Rule{re(std::string("^") + kNum + R"(% additional damage to numbed enemies\. for every stack of numbed )"

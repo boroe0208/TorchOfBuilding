@@ -162,7 +162,7 @@ double skillLevelDamage(const MainSkill& s);   // Hit.cpp
 std::pair<double, double> trinityHit(const DamageByType& raw, const std::array<double, kDamageTypeCount>& typeHit,
                                      const std::array<double, kDamageTypeCount>& typeCrit, double mult);   // Hit.cpp
 double nourishedShare(double usesPerSecond, double interval, int gain, int maxStacks, double loss, double perStack, double* averageStacks = nullptr);   // Magi.cpp
-double demolisherShare(double restore, double cycle, bool checkAtRelease);   // Sentries.cpp
+double demolisherShare(double restore, double cycle, bool checkAtRelease, double gainEvery = 0.0);   // Sentries.cpp
 std::vector<Mod> elixirEffects(const BuildState& build, Config& cfg, Breakdown& breakdown);   // Elixirs.cpp
 
 inline constexpr auto characterOnly = [](const Mod& m) { return m.skillScope.empty(); };
@@ -253,6 +253,10 @@ struct CalcContext {
 
     // --- Escapist.cpp ---------------------------------------------------------------------------------------
     bool throwsBombs{};
+    double usesPerThrow = 1.0;   // Escapist: uses of the skill a throw (attackRate)
+    // Hammer of Ash: "Embers cause explosion on hit": one explosion for each Ember that lands, at the Embers' falloff
+    // (owner, 2026-12-05), so the explosion part counts the Embers' hits.
+    bool emberExplosionPart(const std::string& name) const { return s.projectiles.embersOnTarget && name == "explosion"; }
     double bombCritChance = 0.0;
     double overloadsPerSecond = 0.0;
     double machineCasts = 0.0;
@@ -504,6 +508,7 @@ struct CalcContext {
     void playerBuffs();
     void hasten();
     void ferocity();
+    void repentanceAndProfane();
     void stackBuffs();
     void auraBuffStacks();
     void mysticSpread();

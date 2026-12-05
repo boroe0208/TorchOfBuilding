@@ -277,6 +277,29 @@ void CalcContext::hasten() {
     }
 }
 
+// Repentance and Profane (tlidb hovers), buffs on the player.
+// Repentance: "+4% additional Erosion Damage (multiplies) for each stack of Repentance. Stacks up to 4 time(s). Lasts
+// 8s"; Portrait of a Fallen Saintess gives a stack whenever a Blessing is gained, and "+N Max Repentance Stacks" raises
+// the 4. ASSUMED: held at max while the build gains a Blessing (a gain every few seconds keeps 8 s stacks up), unless
+// the Config's "stack of repentance" says otherwise (capped at the max).
+// Profane: "Additionally increases Wilt and Deterioration Duration by 7%. Additionally increases Erosion Damage by 7%
+// for 10s", gained when inflicting Wilt or Deterioration. ASSUMED: up all fight while this skill can inflict either.
+void CalcContext::repentanceAndProfane() {
+    if (flagSet("RepentanceSource")) {
+        const double max = 4.0 + base("MaxRepentanceStacks");
+        const bool gains = cfg.varOr("focus blessing", 0.0) > 0.0 || cfg.varOr("agility blessing", 0.0) > 0.0 ||
+                           cfg.varOr("tenacity blessing", 0.0) > 0.0;
+        const double stacks = std::clamp(cfg.varOr("stack of repentance", gains ? max : 0.0), 0.0, max);
+        cfg.vars["stack of repentance"] = stacks;
+        r.breakdown.add("Buffs", std::format("Repentance: {:g} of {:g} stacks", stacks, max));
+    }
+    if (flagSet("ProfaneSource") && !cfg.flag("profane") &&
+        (base("DeteriorationChance") > 0.0 || groupSum("AilmentChance", "wilt") > 0.0)) {
+        cfg.flags["profane"] = true;
+        r.breakdown.add("Buffs", "Profane: up (the skill inflicts Wilt or Deterioration)");
+    }
+}
+
 // Ferocity (tlidb): +10% additional Physical Damage.
 void CalcContext::ferocity() {
     if (flagSet("Ferocity")) {
@@ -298,6 +321,8 @@ void CalcContext::ferocity() {
 // (owner, 2026-10-31: the player keeps everything up). "when having Feline Stimulant" lines hold with it.
 // Config "pure heart stacks" sets Pure Heart's stacks, max by default (owner, 2026-12-04); "feline stimulant stacks" sets
 // Feline Stimulant's (owner, 2026-12-05: 0 for a build with no way to trigger its main skill, as GRosa2_Mana).
+// Escapist's Firepower Coverage throws bombs on its own: those throws trigger the Main Skill for Kitty Express (owner,
+// 2026-12-05, FUNKIE's Hammer of Ash), so its stacks stay at max.
 void CalcContext::stackBuffs() {
     struct StackBuff {
         const char* source;
