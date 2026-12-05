@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+- Types: `Build.notes` (`Notes`): the Notes tab's notes, one small HTML string per editing tab, which codes made by
+  TorchOfBuilding 0.12.0 on carry (docs/build-format.md). Untrusted HTML: sanitise before rendering. Decoding is
+  unchanged.
+
 ## 0.2.2
 
 - Types: `Build.reported` (`Reported`, `ReportedLoadout`, `ReportedSummary`): the app's DPS and stat summary for each loadout, which codes made by

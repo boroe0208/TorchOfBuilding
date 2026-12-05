@@ -321,10 +321,21 @@ export interface Build extends Open {
   extra_lines?: string[];
   loadouts?: Loadouts;
   dummy_tests?: unknown[];
+  /** The Notes tab (TorchOfBuilding 0.12.0 on), shared by all loadouts. */
+  notes?: Notes;
   /** Only in codes TorchOfBuilding makes (0.11.2 on): its DPS for each loadout then. */
   reported?: Reported;
   _comment?: string;
 }
+
+/**
+ * One note per editing tab. Each is a small HTML subset: <p>, <ul><li>, <b>, <i>, <u>, <br> and
+ * <span style="color:#rrggbb">. The app writes only that, but a code may hold anything: sanitise before rendering.
+ */
+export type Notes = Partial<
+  Record<"hero" | "talents" | "slates" | "pactspirits" | "follower" | "skills" | "gear" | "config", string>
+> &
+  Open;
 
 /** What TorchOfBuilding showed for a shared build when the code was made (docs/share-code-format.md). */
 export interface Reported extends Open {

@@ -1,4 +1,6 @@
-# TOB1 share codes now carry the app's DPS and a stat summary
+# TOB1 share codes now carry the app's DPS, a stat summary and build notes
+
+Two additions: the app's DPS and stats (`reported`, below) and the Notes tab's notes ([`notes`](#build-notes-notes)).
 
 From **TorchOfBuilding 0.11.2-alpha** on, every share code the app makes (Copy share code, Share as link) carries
 what the app showed for the build at that moment, in a new top-level field, `reported`. A site or tool can show a
@@ -125,7 +127,38 @@ if loadouts:
 ```
 
 The TypeScript types are `Reported`, `ReportedLoadout` and `ReportedSummary` in
-[`@gdefiled/tob1`](https://www.npmjs.com/package/@gdefiled/tob1) **0.2.2**.
+[`@gdefiled/tob1`](https://www.npmjs.com/package/@gdefiled/tob1) (0.2.2 on).
+
+## Build notes: `notes`
+
+From **0.12.0-alpha** on, the app has a Notes tab, and its notes travel in the code too. They are not part of
+`reported`: they sit in the build's own top-level `notes` field, shared by all loadouts.
+
+```json
+"notes": {
+  "skills": "<p>Main skill: <b>Homing Frost Bolt</b></p><ul><li>Swap to <span style=\"color:#d64541\">Blizzard</span> for bosses</li></ul>",
+  "gear": "<p>Chase a <i>Lone Walker's Boots</i> with 3 Sealed Mana lines.</p>"
+}
+```
+
+- **Keys:** one note per editing tab: `hero`, `talents`, `slates`, `pactspirits`, `follower`, `skills`, `gear`,
+  `config`. A tab with no note is left out, and a build with no notes has no `notes` field.
+- **Values:** a small HTML subset. The app writes only these:
+  - `<p>` paragraphs, `<ul><li>` bullet lists, `<br>` line breaks;
+  - `<b>`, `<i>`, `<u>`;
+  - `<span style="color:#rrggbb">` in one of five colours: amber `#b87a00`, red `#d64541`, green `#2f9a55`, blue
+    `#3a7bd5` and purple `#a05cc8`;
+  - an empty paragraph as `<p style="-qt-paragraph-type:empty"></p>`. Show it as a blank line.
+  Text inside is HTML-escaped, and spaces are kept as typed (render with `white-space: pre-wrap`).
+- **Sanitise before you render.** The app writes only that subset and cleans every note when it opens a code,
+  but a hand-made code can put any HTML there, scripts included. Never put a note into a page's HTML as it is.
+  Run it through an allow-list sanitiser (for example DOMPurify with `ALLOWED_TAGS: ["p", "ul", "li", "b", "i",
+  "u", "br", "span"]` and `ALLOWED_ATTR: ["style"]`, then keep only a `color:#rrggbb` style), or show it as
+  plain text.
+- **Colours** were picked to read on both the app's light and dark windows; keep them, or map them to your own
+  palette.
+
+The TypeScript type is `Notes` in `@gdefiled/tob1` **0.2.3**.
 
 ## Things to know
 
