@@ -377,7 +377,7 @@ void CalcContext::recentRamps(SkillDpsResult& out) {
         "elixir skills cast recently", "projectiles generated recently", "mobility skills cast recently",
         "explosions recently", "warcries cast recently", "cold pulse hits recently", "double damage hits recently",
         "focus pts gained recently", "follower steep strikes recently", "follower sweep slashes recently",
-        "skill casts recently"};
+        "skill casts recently", "critical strike dealt recently", "recent reaping"};
     for (const char* name : kAmounts) {
         const auto v = cfg.var(name);
         if (!v || *v <= 0.0 || *v > 1e12 || !readsVar(name)) continue;

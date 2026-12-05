@@ -145,6 +145,35 @@ TEST_CASE("Reaping when inflicting an ailment, typed reaps and Trauma Reaping Du
     CHECK(reap({onWilt, typed, "Cannot inflict Reap"}) == 0.0);
 }
 
+TEST_CASE("Recent Reapings and Critical Strikes dealt recently are counted from the rates (issue #11)") {
+    const char* traumaLines[] = {"Adds 50 - 50 Base Trauma Damage", "+100% chance to inflict Trauma"};
+    const char* onDot = "Reaps 0.2 s of Damage Over Time when dealing Damage Over Time. The effect has a 1 s Recovery Time "
+                        "against the same target";
+    const char* slow = "Reaps 0.2 s of Damage Over Time when dealing Damage Over Time. The effect has a 4 s Recovery Time "
+                       "against the same target";
+    const char* recent = "+4% Reaping Duration for each recent Reaping. Stacks up to 4 time(s)";
+    const char* dealt = "+7% Reaping Duration for each Reap dealt, stacking up to 4 times.";
+    const double t = ailmentDps(withLines({traumaLines[0], traumaLines[1]}), "trauma");
+    REQUIRE(t > 0.0);
+    // One reap a second: 4 in the last 4 s, both lines at their 4 stacks (+16% and +28% Reaping Duration).
+    CHECK(withLines({traumaLines[0], traumaLines[1], onDot, recent, dealt}).reapingDps == Approx(0.2 * t * 1.44));
+    // One reap every 4 s: one stack each.
+    CHECK(withLines({traumaLines[0], traumaLines[1], slow, recent, dealt}).reapingDps == Approx(0.2 * t * 1.11 / 4.0));
+    // A Config value wins.
+    nlohmann::json b = attackBuild(false, false);
+    b["items"].push_back({{"slot", "Gloves"}, {"name", "Test Gloves"}, {"lines", {traumaLines[0], traumaLines[1], onDot, recent}}});
+    b["config"]["vars"]["recent reaping"] = 2;
+    CHECK(calculateMainSkillDps(loadBuild(attackData(), b)).reapingDps == Approx(0.2 * t * 1.08));
+
+    // Aeterna Martyr: Critical Strikes of the last 4 s, hits a second x crit chance x 4 s, whole crits, up to 4.
+    const char* perCrit = "+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)";
+    const SkillDpsResult critBase = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating"});
+    const SkillDpsResult crits = withLines({traumaLines[0], traumaLines[1], "+300% Critical Strike Rating", perCrit});
+    const double n = std::min(4.0, std::floor(crits.castsPerSecond * crits.hitsPerCast * crits.critChance * 4.0));
+    REQUIRE(n >= 1.0);
+    CHECK(ailmentDps(crits, "trauma") == Approx(ailmentDps(critBase, "trauma") * std::pow(1.19, n)));
+}
+
 TEST_CASE("A skill's own damage over time: constant, scaled like a hit but no Hit-only or Ailment-only bonuses") {
     auto run = [](const std::string& skill, std::initializer_list<const char*> lines) {
         nlohmann::json build = attackBuild(false, false);

@@ -324,6 +324,8 @@ const std::vector<Re>& inertPatterns() {
         re(R"(^[+-]?[\d.]+% physique\b|^enlarges physique\b)"),
         // Damage reflected onto attackers, and defence against enemy crits.
         re(R"(^[+-]?\d+(?:\.\d+)? (?:[a-z]+ )?damage reflection$|critical strike damage mitigation$)"),
+        // Goddess of Deception's Divinity: your ailments also land on you (issue #11); the enemy keeps its own.
+        re(R"(^ailments inflicted are reflected back onto you$)"),
         // The damage enemies deal to you ("-15% additional damage dealt by Blinded enemies"), curses on you, and gear
         // binding.
         re(R"(^[+-]?\d+(?:\.\d+)?% (?:additional )?damage dealt by (?:[a-z]+ )?enemies$|^does not render this gear bound|)"

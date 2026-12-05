@@ -788,20 +788,14 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
                                      ? base("ReapingRecoveryFixed") / 100.0
                                      : (1.0 + db.sum(ModType::Increased, {"ReapingRecoverySpeed"}, ctx) / 100.0) *
                                            db.more({"ReapingRecoverySpeed"}, ctx);
+    // Each source's reaps a second, then what it deals: the rates come first, since "for each recent Reaping" and "for
+    // each Reap dealt" lengthen every reap by how many there were.
+    std::vector<std::pair<const Mod*, double>> sources;   // source, reaps a second
     for (const Mod& m : db.mods()) {
         if (m.stat != "ReapSource" || !db.applies(m, ctx)) continue;
         const std::string trigger = m.group.substr(0, m.group.find('|'));
         std::string rec = m.group.substr(m.group.find('|') + 1);
-        // "Only Reaps Trauma Damage" (Cutthroat): a third field names the one ailment reaped.
-        std::string only;
-        if (const auto bar = rec.find('|'); bar != std::string::npos) {
-            only = rec.substr(bar + 1);
-            rec.resize(bar);
-        }
-        // The DoT reaped, each part lengthened by its own Reaping Duration (the skill's own DoT by the generic one).
-        double reaped = 0.0;
-        for (const AilmentDps& a : r.ailments)
-            if (only.empty() || a.name == only) reaped += a.dps * durationScale(a.name);
+        rec.resize(std::min(rec.size(), rec.find('|')));
         // How often the trigger happens on its own (per target).
         double triggerRate = 0.0;
         if (trigger == "hit") triggerRate = hitsPerSec;
@@ -827,6 +821,26 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
                                                 : recoveryScale / std::stod(rec);
         const double rate = std::min(triggerRate, cooldownRate);
         if (!std::isfinite(rate) || rate <= 0.0) continue;
+        sources.emplace_back(&m, rate);
+    }
+    // Reaps of the last 4 s, from every source (issue #11: Fire Swordsman's "+4% Reaping Duration for each recent
+    // Reaping" and "+7% Reaping Duration for each Reap dealt" read none before). ASSUMED: "each Reap dealt" counts the
+    // same 4 s; the lines' caps (4 stacks) are reached at any rate past one reap a second either way.
+    double reapsPerSecond = 0.0;
+    for (const auto& src : sources) reapsPerSecond += src.second;
+    cfg.vars.try_emplace("recent reaping", reapsPerSecond * kRecentlySeconds);
+    cfg.vars.try_emplace("reap dealt", reapsPerSecond * kRecentlySeconds);
+    for (const auto& [mp, rate] : sources) {
+        const Mod& m = *mp;
+        const std::string trigger = m.group.substr(0, m.group.find('|'));
+        // "Only Reaps Trauma Damage" (Cutthroat): a third field names the one ailment reaped.
+        std::string only;
+        if (const auto rest = m.group.substr(m.group.find('|') + 1); rest.find('|') != std::string::npos)
+            only = rest.substr(rest.find('|') + 1);
+        // The DoT reaped, each part lengthened by its own Reaping Duration (the skill's own DoT by the generic one).
+        double reaped = 0.0;
+        for (const AilmentDps& a : r.ailments)
+            if (only.empty() || a.name == only) reaped += a.dps * durationScale(a.name);
         const double v = m.value * reaped * rate;
         r.reapingDps += v;
         r.dps += v;

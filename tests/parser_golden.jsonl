@@ -654,6 +654,7 @@
 {"in":"+19% Lightning Resistance","mods":[{"stat":"LightningResistance","type":"Base","value":19.0}],"ok":true}
 {"in":"+19% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":19.0}],"ok":true}
 {"in":"+19% additional Elemental Damage dealt by Spell Skills","mods":[{"damageTypes":14,"requiredTags":2,"stat":"Damage","type":"Additional","value":19.0}],"ok":true}
+{"in":"+19% additional Trauma Damage (multiplies) for each Critical Strike dealt recently. Stacks up to 4 time(s)","mods":[{"per":{"exact":false,"maxSteps":4.0,"multiplies":true,"per":1.0,"var":"critical strike dealt recently"},"stat":"TraumaDamage","type":"Additional","value":19.0}],"multiplies":true,"ok":true}
 {"in":"+19% additional damage for the supported skill when having at least 6 unfired Frost Bolt(s)","mods":[{"conditions":[{"atLeast":6.0,"flag":"","negate":false,"var":"unfired bolts"}],"stat":"Damage","type":"Additional","value":19.0}],"ok":true,"supportScoped":true}
 {"in":"+19% chance for Attacks to inflict Paralysis on hit","mods":[{"requiredTags":1,"stat":"InflictParalysis","type":"Flag","value":19.0}],"ok":true}
 {"in":"+19% chance for Synthetic Troop Minions to deal Double Damage","mods":[{"requiredTags":35184372088832,"stat":"DoubleDamageChance","type":"Base","value":19.0}],"ok":true}
@@ -1375,6 +1376,7 @@
 {"in":"+4% Minion Max Life","mods":[{"requiredTags":35184372088832,"stat":"MaxLife","type":"Increased","value":4.0}],"ok":true}
 {"in":"+4% Movement Speed","mods":[{"stat":"MovementSpeed","type":"Increased","value":4.0}],"ok":true}
 {"in":"+4% Origin of Spirit Magus effect","mods":[{"stat":"OriginEffect","type":"Increased","value":4.0}],"ok":true}
+{"in":"+4% Reaping Duration for each recent Reaping. Stacks up to 4 time(s)","mods":[{"per":{"exact":false,"maxSteps":4.0,"multiplies":false,"per":1.0,"var":"recent reaping"},"stat":"ReapingDuration","type":"Increased","value":4.0}],"ok":true}
 {"in":"+4% Skill Effect Duration","mods":[{"stat":"SkillEffectDuration","type":"Increased","value":4.0}],"ok":true}
 {"in":"+4% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":4.0}],"ok":true}
 {"in":"+4% additional Ailment Damage dealt by Area Skills when there are at least 5 enemies within 10 m","mods":[{"requiredTags":32,"stat":"AilmentDamage","type":"Additional","value":4.0}],"ok":true}
@@ -1863,6 +1865,7 @@
 {"in":"+7% Fire Resistance","mods":[{"stat":"FireResistance","type":"Base","value":7.0}],"ok":true}
 {"in":"+7% Lightning Resistance","mods":[{"stat":"LightningResistance","type":"Base","value":7.0}],"ok":true}
 {"in":"+7% Projectile Speed","mods":[{"stat":"ProjectileSpeed","type":"Increased","value":7.0}],"ok":true}
+{"in":"+7% Reaping Duration for each Reap dealt, stacking up to 4 times.","mods":[{"per":{"exact":false,"maxSteps":4.0,"multiplies":false,"per":1.0,"var":"reap dealt"},"stat":"ReapingDuration","type":"Increased","value":7.0}],"ok":true}
 {"in":"+7% Sentry Skill Area","inert":true,"ok":true}
 {"in":"+7% Spell Block Chance","mods":[{"stat":"SpellBlock","type":"Base","value":7.0}],"ok":true}
 {"in":"+7% additional Cold Damage for each stack of Tenacity Blessing. Stacks up to 8 time(s)","mods":[{"damageTypes":4,"per":{"exact":false,"maxSteps":8.0,"multiplies":false,"per":1.0,"var":"tenacity blessing"},"stat":"Damage","type":"Additional","value":7.0}],"ok":true}
@@ -2520,6 +2523,7 @@
 {"in":"After this skill reaches 100 Focus Pts, if the Corrosion Orb no longer exists, using an Active Skill will trigger this skill on an enemy","inert":true,"ok":true}
 {"in":"After this skill reaches 100 Focus Pts, the next Melee hit consumes 100 Focus Pts and triggers this skill on up to 4 enemies within 5m of the target hit. Generates Spikes within a rectangular area, dealing Physical Attack Damage","inert":true,"ok":true}
 {"in":"After this skill reaches 100 Focus Pts, using a non-Mobility Attack Skill will consume 100 Focus Pts and trigger this skill in front of you","inert":true,"ok":true}
+{"in":"Ailments inflicted are reflected back onto you(Max Active Divinity: 1)","inert":true,"ok":true}
 {"in":"Aimed Shot:","inert":true,"ok":true}
 {"in":"All Medium Talent within the area can ignore prerequisite point requirements","inert":true,"ok":true}
 {"in":"All Spirit Magi +80 initial Growth, +10% Physique, and gain immunity to damage while Reconjuring","mods":[{"requiredTags":36283883716608,"stat":"MagusGrowth","type":"Base","value":80.0}],"ok":true}
@@ -3284,6 +3288,7 @@
 {"in":"Nearby enemies within 15 m have Frail","mods":[{"stat":"InflictFrail","type":"Flag","value":1.0}],"ok":true}
 {"in":"No Attack Block Chance bonus is granted while Dual Wielding. Instead, converts 50% of Life Regain and Shield Regain to Restoration Over Time","mods":[{"stat":"NoDualWieldBlock","type":"Flag","value":1.0},{"conditions":[{"atLeast":0.0,"flag":"dual wielding","negate":false,"var":""}],"stat":"RegainToRestoration","type":"Base","value":50.0}],"ok":true}
 {"in":"No additional Attack Speed bonus is granted while Dual Wielding. Instead, +30% additional Attack Damage","mods":[{"stat":"NoDualWieldSpeed","type":"Flag","value":1.0},{"conditions":[{"atLeast":0.0,"flag":"dual wielding","negate":false,"var":""}],"requiredTags":1,"stat":"Damage","type":"Additional","value":30.0}],"ok":true}
+{"error":"no matching pattern for 'no explosions will be generated at max channeled stacks. instead, the skill generates 1 explosion'","in":"No explosions will be generated at max channeled stacks. Instead, the skill generates 1 explosion for every 3 channeled stack(s) it gains. The explosions generated by this skill cause Self-Destruct","ok":false}
 {"in":"No longer consumes Focus Pts or triggers the supported skill upon defeating an enemy","inert":true,"ok":true}
 {"in":"Non-Full Life state will be considered as Low Life","mods":[{"stat":"NonFullLifeIsLow","type":"Flag","value":1.0}],"ok":true}
 {"in":"Non-Main Skills cannot be tangled or trigger Spell Burst","inert":true,"ok":true}
