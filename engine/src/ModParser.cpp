@@ -252,8 +252,8 @@ const std::unordered_map<std::string, std::string>& flagLines() {
         {"critical strikes are guaranteed to inflict numbed", "InflictNumbedOnCrit"},
         // Burning Shot: Through Fire.
         {"no longer causes explosions on hit", "NoExplosion"},
-        // Scorching Beam: Immolate (owner's test, 2026-12-05): the beam keeps its stacks at max, so after the climb it gains
-        // none and makes no explosions; Self-Destruct only costs you Life and Energy Shield (Channelling.cpp). The whole
+        // Scorching Beam: Immolate (owner's test, 2026-12-05): the beam keeps its stacks at max and still explodes every 3
+        // rounds; Self-Destruct only costs you Life and Energy Shield (Channelling.cpp). The whole
         // line is rewritten to this in ModParserPreprocess.cpp.
         {"channeled stacks held at max", "ChannelHeldAtMax"},
         // Elemental Fusion ("The supported skill cannot inflict ..."): other sources still apply them (owner).

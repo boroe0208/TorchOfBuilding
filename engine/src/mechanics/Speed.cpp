@@ -204,8 +204,8 @@ void CalcContext::castRate() {
     if (s.tags & bit(SkillTag::Spell)) bardSong((1.0 + castInc / 100.0) * castMore * loopShare);
     // Scorching Beam's Fire Explosion comes once per trip to max (owner): "for every explosion ... recently" counts
     // those of the last 4 s.
-    if (spendsChannel && s.spellParts.size() >= 2 && !cfg.var("explosions recently"))
-        cfg.vars["explosions recently"] = kRecentlySeconds * r.castsPerSecond / channelRounds;
+    if (atMaxPartRounds > 0.0 && s.spellParts.size() >= 2 && !cfg.var("explosions recently"))
+        cfg.vars["explosions recently"] = kRecentlySeconds * r.castsPerSecond / atMaxPartRounds;
 }
 
 // Freezing Point (owner, 2026-12-02): "The cooldown of the supported skill becomes 2 s", and with no casting action the
