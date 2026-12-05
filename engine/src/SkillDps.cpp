@@ -94,7 +94,7 @@ bool isModelledStat(std::string_view stat) {
         "CurseDuration", "FervorDuration", "NumbedDuration", "TangleDuration", "AuraArea", "HolyDomainRadius",
         "WarcryCooldownRecoverySpeed", "NumbedEffect", "FrailEffect", "FelineStimulantSource", "MaxFelineStimulant", "PenFromMinElementalResistance", "SpellDamageAlsoAttack", "TrinityMultiplier", "MysticMercurySource", "RealmDrain", "MysticRetain", "RealmManaRestored", "BaptismRecord", "BaptismPts", "BaptismInfiltration", "MysticMercuryEffect", "MysticMercuryActive", "RealmOfMercuryEffect", "PureHeartSource", "MaxPureHeart", "NumbedBase", "InflictNumbedOnCrit",
         "NumbedExtraStacks", "CannotInflictElementalAilments", "AilmentLimit", "AilmentExtraStacks",
-        "IgniteExplosion", "ExplosionDamage", "ExplosionIgniteDamageTaken", "NoExplosion", "RippleChance", "RipplePercent",
+        "IgniteExplosion", "ExplosionDamage", "ExplosionIgniteDamageTaken", "NoExplosion", "ChannelHeldAtMax", "RippleChance", "RipplePercent",
         "MaxTenacityBlessing", "TenacityBlessingSource", "TenacityBase", "AllBlessingBase", "AllBlessingTaken", "BlessingMaxFixed",
         // Blessings gained only in ways a dummy test never triggers: no stacks unless set in the Config.
         "FocusBlessingSourceOffDummy", "AgilityBlessingSourceOffDummy", "TenacityBlessingSourceOffDummy",

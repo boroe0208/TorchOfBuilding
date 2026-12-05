@@ -21,7 +21,8 @@ void CalcContext::channelling() {
     const double rawMinChannel = channelled ? std::max(0.0, base("MinChanneledStacks")) : 0.0;
     const double minChannel = std::min(rawMinChannel, std::max(0.0, maxChannel - 1.0));
     cfg.vars["excess min channeled stacks"] = rawMinChannel - minChannel;
-    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind");
+    // Immolate (owner, 2026-12-05): a Beam that keeps its stacks at max, like any kept-stack skill.
+    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind") && !flagSet("ChannelHeldAtMax");
     channelRounds = std::max(1.0, maxChannel - minChannel);   // rounds per cycle, when spent at max
     // Barrage waves (owner, 2026-11-01): Inexhaustible Barrage drops 1 wave plus one per channeled stack on release, and
     // "+1 to Barrage Skill Total Waves" at its chance; "damage increase per wave" by the Barrage rule (barrageWaveBonus).
