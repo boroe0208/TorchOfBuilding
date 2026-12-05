@@ -1726,6 +1726,7 @@ void LoadContext::otherSentries() {
         other["skills"] = skills;
         other["skills"]["main"] = name;
         other["skills"]["real_main"] = realMain.empty() ? b.main.name : realMain;
+        // The Sentries' own casts only; yours that place them (Motionless) are not uses of a Sentry Skill (owner, 2026-12-05).
         casts += calculateMainSkillDps(loadBuild(data, other)).castsPerSecond;
     }
     if (casts > 0.0) b.config.vars["other sentry casts per second"] = casts;
