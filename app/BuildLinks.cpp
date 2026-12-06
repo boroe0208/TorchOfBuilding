@@ -85,7 +85,8 @@ QString text(const nlohmann::json& j, const char* key) {
 
 // "Hero: main skill" from the build, as the link's suggested title (TLI Companion keeps up to 80 characters).
 QString suggestedTitle(const nlohmann::json& build) {
-    const QString hero = text(build, "hero").section('|', -1).trimmed();
+    QString hero = text(build, "hero").section('|', -1).trimmed();
+    if (hero == "Pin") hero = "Bing";   // tlidb names Bing "Pin"
     const QString skill = build.contains("skills") && build["skills"].is_object() ? text(build["skills"], "main") : QString();
     return (hero.isEmpty() || skill.isEmpty() ? hero + skill : hero + ": " + skill).left(80);
 }

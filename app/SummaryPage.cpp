@@ -737,7 +737,8 @@ void SummaryPage::addHero(QVBoxLayout* column) {
         return;
     }
     QString text = "<b>" + (src_.hero ? src_.hero->treeTitle(tree) : qs(tree)).toHtmlEscaped() + "</b>";
-    text += "<br>" + hero.last().toHtmlEscaped();
+    const QString name = hero.last() == "Pin" ? QString("Bing") : hero.last();   // tlidb names Bing "Pin"
+    text += "<br>" + name.toHtmlEscaped();
     if (hero.size() > 1 && !hero.first().isEmpty()) text += " &middot; " + hero.first().toHtmlEscaped();
     text += QString(" &middot; Level %1").arg(build_->value("character_level", 0));
     v->addWidget(chip(heroImage(tree), 48, text, nullptr, nullptr));
