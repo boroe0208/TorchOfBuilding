@@ -1,4 +1,5 @@
 #include "FollowerEditor.h"
+#include "CheckColour.h"
 #include "HoverStyle.h"
 #include "CraftBoard.h"
 #include "GameImages.h"
@@ -559,6 +560,10 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     auto* titleRow = new QHBoxLayout;
     panelTitle_ = styled({}, "color: #ece5dc;", 1.3);
     titleRow->addWidget(panelTitle_, 1);
+    auto* fromGame = new QPushButton("Import from Game...");
+    fromGame->setToolTip("Equip a Tartarus skill you price-checked in game while the app is open, with its supports");
+    connect(fromGame, &QPushButton::clicked, this, &FollowerEditor::importFromGame);
+    titleRow->addWidget(fromGame);
     auto* close = new QPushButton(QString::fromUtf8("✕"));
     close->setFixedSize(30, 30);
     close->setToolTip("Close");
@@ -656,7 +661,14 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     auto* change = new QPushButton("Change Follower");
     stylePrimaryButton(change);
     connect(change, &QPushButton::clicked, this, &FollowerEditor::changeFollower);
-    info->addWidget(change, 0, Qt::AlignLeft);
+    auto* fromGameRow = new QHBoxLayout;
+    fromGameRow->addWidget(change);
+    auto* followerFromGame = new QPushButton("Import from Game...");
+    followerFromGame->setToolTip("A follower (or Tartarus skill) you price-checked in game while the app is open");
+    connect(followerFromGame, &QPushButton::clicked, this, &FollowerEditor::importFromGame);
+    fromGameRow->addWidget(followerFromGame);
+    fromGameRow->addStretch();
+    info->addLayout(fromGameRow);
     info->addSpacing(8);
     auto* plate = new QFrame;
     plate_ = plate;
@@ -1250,6 +1262,69 @@ void FollowerEditor::showSkillCardAt(int slot, const QRect& anchor) {
 }
 
 void FollowerEditor::hideSkillCard() { card_->hide(); }
+
+QString FollowerEditor::importSkill(const nlohmann::json& entry) {
+    if (build_ && entry.contains("letter")) {
+        const nlohmann::json* letter = letterOf(entry, followers_);
+        const auto& letters = followers_["letters"];
+        for (std::size_t i = 0; letter && i < letters.size(); ++i)
+            if (&letters[i] == letter) {
+                const nlohmann::json innate = entry.value("innate", nlohmann::json::object());
+                chooseFollower(static_cast<int>(i), qs(innate.value("name", "")));
+                setSkillAt(0, innate);
+                apply();
+                return {};
+            }
+        return QString("%1 is not a follower the app knows").arg(qs(entry.value("name", "")));
+    }
+    if (!build_ || slot_ < 0) return "Open a skill slot first";
+    const std::string name = entry.value("name", "");
+    if (slot_ == 0) {
+        if (skillAt(0).value("name", "") != name) return QString("The Initial Skill is %1, not %2").arg(qs(skillAt(0).value("name", "")), qs(name));
+    } else if (const nlohmann::json* c = card(skills_, name); !c) {
+        return QString("%1 is not a Tartarus skill the app knows").arg(qs(name));
+    } else if (const QString why = whyNot(slot_, *c); !why.isEmpty()) {
+        return why;
+    }
+    nlohmann::json e = slot_ == 0 ? skillAt(0) : nlohmann::json{{"name", name}};
+    e["supports"] = entry.value("supports", nlohmann::json::array());
+    if (entry.contains("tempered")) e["tempered"] = entry["tempered"];
+    else e.erase("tempered");
+    setSkillAt(slot_, e);
+    modTab_ = 0;
+    apply();
+    return {};
+}
+
+void FollowerEditor::fillTile(ItemTile* tile, long long id, const nlohmann::json& entry) const {
+    const std::string name = entry.value("name", "");
+    if (const nlohmann::json* letter = letterOf(entry, followers_)) {
+        tile->setItem(id, "legendary", followerImage(letter->value("type", "")), qs(name));
+        return;
+    }
+    tile->setItem(id, isOrigin(name) ? "legendary" : "crafted", followerSkillImage(name), qs(name));
+}
+
+void FollowerEditor::showSkillCardFor(const nlohmann::json& entry, const QStringList& checks, const QRect& anchor) {
+    // A follower shows its Initial Skill's card under the letter's name.
+    const bool follower = entry.contains("letter");
+    const nlohmann::json skill = follower ? entry.value("innate", nlohmann::json::object()) : entry;
+    showCard(skill.value("name", ""), skill, anchor);
+    if (!card_->isVisible()) return;
+    if (follower) {
+        const nlohmann::json letter = entry["letter"];
+        auto* head = styled(QString("%1 (%2), Initial Skill:").arg(qs(letter.value("title", "")), qs(letter.value("rarity", ""))),
+                            "color: #f0a050; background: transparent;", 1.1);
+        static_cast<QVBoxLayout*>(card_->layout())->insertWidget(0, head);
+    }
+    for (const QString& c : checks) {
+        auto* label = styled(QString("<span style='color:%1;'>Check: %2</span>").arg(checkcolour::name(), c.toHtmlEscaped()), "background: transparent;");
+        label->setTextFormat(Qt::RichText);
+        label->setWordWrap(true);
+        card_->layout()->addWidget(label);
+    }
+    card_->adjustSize();
+}
 
 // A Tartarus skill's card as the game's (owner's screenshots, 2026-10-31): its name (red for an Origin Tartarus skill),
 // tags, Cast Speed and Cooldown, "Tempered", the supports (T1) and tempered mod (T0) with their affixes, Skill Details.

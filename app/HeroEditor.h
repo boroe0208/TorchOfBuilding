@@ -153,6 +153,7 @@ public:
     bool wearMemory(int slot, long long id);   // 0 takes the slot's memory off; false when it does not fit
     void deleteMemory(long long id);
     QDialog* memoryInventoryDialog(int slot);   // built, not shown
+    int inventoryTilesForTest(int slot) const;  // the tiles its inventory shows (-1: not built)
     QDialog* enhancingDialog(int slot);         // built, not shown; edits the slot's worn memory
     void closeOtherMemorySlots(int slot);       // closes every other slot's inventory and Enhancing window
     void selectAffix(int slot, int row);        // the Enhancing window's selected affix: 0-1 fixed, 2-3 random
@@ -164,8 +165,16 @@ public:
     QWidget* scentPage() const { return scentPage_; }
     void showScentPage(bool on);
 
+    // Import from Game (owner, 2026-12-06): price-checked memories into the inventory as one change (how many), their
+    // tiles as the inventory's, and a memory's card (with its import checks, amber) beside `anchor`.
+    int addToInventory(const std::vector<nlohmann::json>& entries);
+    void fillTile(ItemTile* tile, long long id, const nlohmann::json& entry) const;
+    void showCardFor(const nlohmann::json& entry, const QStringList& checks, const QRect& anchor);
+    void hideCard();
+
 signals:
     void changed();
+    void importFromGame();   // a memory inventory's "Import from Game..."
 
 protected:
     void showEvent(QShowEvent* e) override;

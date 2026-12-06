@@ -2224,6 +2224,10 @@ GearEditor::GearEditor(const CraftData& data, QWidget* parent) : QWidget(parent)
             if (!picker_->picked().empty()) deletePicked();
         });
     }
+    // Price checks read from the game's log while the app is open (owner, 2026-12-06); the main window keeps them.
+    QPushButton* fromGame = button("Import from Game...", bagHead);
+    fromGame->setToolTip("Items you price-checked in game since the app opened: pick which to add to the inventory");
+    connect(fromGame, &QPushButton::clicked, this, &GearEditor::importFromGame);
     QPushButton* add = button("New item...", bagHead);
     stylePrimaryButton(add);
     right->addLayout(bagHead);
@@ -3087,6 +3091,15 @@ void GearEditor::newItem() {
 }
 
 // Each item goes through the crafter (unshown), which writes its lines as a hand-made item would get them.
+nlohmann::json GearEditor::itemFromCraft(const std::string& slot, const nlohmann::json& craft, int energy) {
+    QString kind = qs(slot);
+    if (kind.startsWith("Ring")) kind = "Ring";
+    CraftDialog dialog(data_, kind, {{"slot", kind.toStdString()}, {"craft", craft}}, this);
+    nlohmann::json item = dialog.item();
+    if (energy > 0) item["energy"] = energy;
+    return item;
+}
+
 int GearEditor::importItems(const std::vector<std::pair<std::string, nlohmann::json>>& items, const std::vector<int>& energy) {
     if (!build_) return 0;
     nlohmann::json& equipped = (*build_)["equipped"];
@@ -3094,11 +3107,7 @@ int GearEditor::importItems(const std::vector<std::pair<std::string, nlohmann::j
     int added = 0;
     for (std::size_t i = 0; i < items.size(); ++i) {
         const auto& [slot, craft] = items[i];
-        QString kind = qs(slot);
-        if (kind.startsWith("Ring")) kind = "Ring";
-        CraftDialog dialog(data_, kind, {{"slot", kind.toStdString()}, {"craft", craft}}, this);
-        nlohmann::json item = dialog.item();
-        if (i < energy.size() && energy[i] > 0) item["energy"] = energy[i];
+        nlohmann::json item = itemFromCraft(slot, craft, i < energy.size() ? energy[i] : 0);
         item["id"] = nextId();
         inventory().push_back(item);
         equipped[slot] = item["id"];
@@ -3108,6 +3117,22 @@ int GearEditor::importItems(const std::vector<std::pair<std::string, nlohmann::j
     refresh();
     emit changed();
     return added;
+}
+
+int GearEditor::addToInventory(const std::vector<nlohmann::json>& items) {
+    if (!build_ || items.empty()) return 0;
+    for (nlohmann::json item : items) {
+        item["id"] = nextId();
+        inventory().push_back(item);
+        selectedId_ = item["id"].get<long long>();
+    }
+    refresh();
+    emit changed();
+    return static_cast<int>(items.size());
+}
+
+void GearEditor::fillTile(ItemTile* tile, long long id, const nlohmann::json& item) const {
+    tile->setItem(id, rarityOf(item), pictureOf(item), qs(item.value("name", "")));
 }
 
 // Crafted items reopen in the crafter; custom items are edited in the lines box.

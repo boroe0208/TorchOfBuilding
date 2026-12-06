@@ -77,11 +77,23 @@ std::vector<Node> parseDumps(const std::string& text) {
         }
         std::string value;
         std::string body = line;
-        if (!line.empty() && line.back() == ']')
-            if (const auto open = line.rfind('['); open != std::string::npos) {
+        // The value is in the brackets that close the line, which can hold brackets of their own (a price check's
+        // slate talent: "+refer [7037997_GetEffectScale[]*18]").
+        if (!line.empty() && line.back() == ']') {
+            std::size_t open = std::string::npos;
+            int depth = 0;
+            for (std::size_t i = line.size(); i-- > 0;) {
+                depth += line[i] == ']' ? 1 : line[i] == '[' ? -1 : 0;
+                if (depth == 0) {
+                    open = i;
+                    break;
+                }
+            }
+            if (open != std::string::npos) {
                 value = line.substr(open + 1, line.size() - open - 2);
                 body = line.substr(0, open);
             }
+        }
         std::vector<std::size_t> pluses;
         for (std::size_t i = 0; i < body.size(); ++i)
             if (body[i] == '+') pluses.push_back(i);
@@ -267,12 +279,12 @@ bool affixRow(const nlohmann::json& rows, const Affix& a, nlohmann::json& out, s
     const nlohmann::json* pick = nullptr;
     for (const auto& r : rows) {
         if (r.value("family", 0LL) != family) continue;
-        const bool rollsFit = fits(a.values, r.value("text", ""));
-        if (rollsFit && r.value("tier", "") == tier) {
+        const bool inRange = fits(a.values, r.value("text", ""));
+        if (inRange && r.value("tier", "") == tier) {
             pick = &r;
             break;
         }
-        if (rollsFit && !pick) pick = &r;
+        if (inRange && !pick) pick = &r;
     }
     if (!pick)
         for (const auto& r : rows)
@@ -606,32 +618,31 @@ Imported craftedItem(const Item& it, const nlohmann::json& base, const CraftData
 
 }  // namespace
 
-std::vector<Imported> importGear(const std::vector<Item>& items, const CraftData& data, const nlohmann::json& itemIds) {
-    std::vector<Imported> out;
+bool rollsFit(const std::vector<double>& values, const std::string& text) { return fits(values, text); }
+
+Imported importItem(const Item& it, const CraftData& data, const nlohmann::json& itemIds) {
     // Every table present, so lookups below never index a missing key.
     nlohmann::json ids = itemIds.is_object() ? itemIds : nlohmann::json::object();
     for (const char* table : {"bases", "legendaries", "affixes"})
         if (!ids[table].is_object()) ids[table] = nlohmann::json::object();
-    for (const Item& it : items) {
-        if (it.slot.empty()) {
-            out.push_back({it.slot, nullptr, {slotNote(it) + ": unknown slot, left out"}});
-            continue;
-        }
-        const std::string key = std::to_string(it.base);
-        if (!it.legendary && !ids["bases"].contains(key)) {
-            out.push_back({it.slot, nullptr, {slotNote(it) + ": unknown base (game id " + key + ")"}});
-            continue;
-        }
-        toppedRanges = 0;
-        Imported item = it.legendary ? legendaryItem(it, data, ids) : craftedItem(it, ids["bases"][key], data, ids);
-        // A rolled line the log wrote without its values (the owner's belt, 2026-10-30) was set to the top of its tier.
-        if (toppedRanges > 0 && item.craft.is_object())
-            item.notes.push_back(slotNote(it) + ": the game's log has no rolls for " + std::to_string(toppedRanges) +
-                                 (toppedRanges == 1 ? " value" : " values") +
-                                 ", set to the top of the tier; check the item, or re-import after opening it in game");
-        out.push_back(std::move(item));
-    }
-    for (std::size_t i = 0; i < out.size(); ++i) out[i].energy = items[i].energy;
+    const std::string key = std::to_string(it.base);
+    if (!it.legendary && !ids["bases"].contains(key)) return {it.slot, nullptr, {slotNote(it) + ": unknown base (game id " + key + ")"}, it.energy};
+    toppedRanges = 0;
+    Imported item = it.legendary ? legendaryItem(it, data, ids) : craftedItem(it, ids["bases"][key], data, ids);
+    // A rolled line the log wrote without its values (the owner's belt, 2026-10-30) was set to the top of its tier.
+    if (toppedRanges > 0 && item.craft.is_object())
+        item.notes.push_back(slotNote(it) + ": the game's log has no rolls for " + std::to_string(toppedRanges) +
+                             (toppedRanges == 1 ? " value" : " values") +
+                             ", set to the top of the tier; check the item, or re-import after opening it in game");
+    item.energy = it.energy;
+    return item;
+}
+
+std::vector<Imported> importGear(const std::vector<Item>& items, const CraftData& data, const nlohmann::json& itemIds) {
+    std::vector<Imported> out;
+    for (const Item& it : items)
+        out.push_back(it.slot.empty() ? Imported{it.slot, nullptr, {slotNote(it) + ": unknown slot, left out"}, it.energy}
+                                      : importItem(it, data, itemIds));
     return out;
 }
 
@@ -1944,6 +1955,27 @@ const std::map<long long, std::vector<std::pair<int, int>>>& gameShapes() {
 
 }  // namespace
 
+std::string blendingLine(const nlohmann::json& list, const std::string& text) { return findBlend(list, text); }
+
+std::string banishmentEffect(long long influence) {
+    static const char* kBanishment[] = {"Demolisher", "Steep Strike", "Shadow Strike", "Spell Burst", "Ill Omen",
+                                        "Quagmire", "Projection", "Provision", "Tangle", "Indomitable"};
+    const long long n = influence - 12000;
+    return n >= 1 && n <= static_cast<long long>(std::size(kBanishment)) ? kBanishment[n - 1] : "";
+}
+
+std::string slatePoolText(const nlohmann::json& slates, const std::string& board, const std::string& text) {
+    if (!slates.contains("pools") || !slates["pools"].contains(board)) return {};
+    for (const auto& e : slates["pools"][board]) {
+        std::string bare = e.value("text", "");
+        if (const std::size_t cut = std::min(bare.find("(Max Active Divinity"), bare.find("Source:")); cut != std::string::npos)
+            bare.erase(cut);
+        while (!bare.empty() && bare.back() == ' ') bare.pop_back();
+        if (e.value("kind", "") != "core" && bare == text) return e.value("text", "");
+    }
+    return {};
+}
+
 nlohmann::json importSlates(const std::string& text, const nlohmann::json& boards, const nlohmann::json& itemIds,
                             const nlohmann::json& slates, const nlohmann::json& before, std::vector<std::string>& notes) {
     nlohmann::json out = nlohmann::json::array();
@@ -1963,16 +1995,9 @@ nlohmann::json importSlates(const std::string& text, const nlohmann::json& board
     // "(Max Active Divinity: 1)", a Hero Trait's "Source: ..." (owner's test board, 2026-10-28). The board's text when
     // the pool has none.
     auto slateText = [&](const std::string& board, const std::string& text) {
-        static const nlohmann::json kNone = nlohmann::json::array();
-        const nlohmann::json& pool = slates.contains("pools") && slates["pools"].contains(board) ? slates["pools"][board] : kNone;
-        for (const auto& e : pool) {
-            std::string bare = e.value("text", "");
-            if (const std::size_t cut = std::min(bare.find("(Max Active Divinity"), bare.find("Source:")); cut != std::string::npos)
-                bare.erase(cut);
-            while (!bare.empty() && bare.back() == ' ') bare.pop_back();
-            if (e.value("kind", "") != "core" && bare == text) return e.value("text", "");
-        }
-        if (!pool.empty()) notes.push_back(board + " talent \"" + text + "\" is not in its slate pool; check it in the Slates tab");
+        if (std::string pooled = slatePoolText(slates, board, text); !pooled.empty()) return pooled;
+        if (slates.contains("pools") && slates["pools"].contains(board) && !slates["pools"][board].empty())
+            notes.push_back(board + " talent \"" + text + "\" is not in its slate pool; check it in the Slates tab");
         return text;
     };
     // A talent id's mod as the Slates tab keeps it.
@@ -2010,9 +2035,7 @@ nlohmann::json importSlates(const std::string& text, const nlohmann::json& board
             const nlohmann::json& nkTexts = itemIds.contains("slate_talents") ? itemIds["slate_talents"] : kNoTalents;
             nlohmann::json fixed = nlohmann::json::array(), brands = nlohmann::json::array();
             std::string divinity = nkBase == 394005 ? "Contamination" : nkBase == 394006 ? "Banishment" : "Judgment";
-            static const char* kBanishment[] = {"Demolisher", "Steep Strike", "Shadow Strike", "Spell Burst", "Ill Omen",
-                                                "Quagmire", "Projection", "Provision", "Tangle", "Indomitable"};
-            const long long effect = toId(item.val("InfluenceId")) - 12000;
+            const std::string effect = banishmentEffect(toId(item.val("InfluenceId")));
             for (auto [ids, into] : {std::pair{&talents, &fixed}, std::pair{&branded, &brands}})
                 for (long long id : *ids) {
                     std::string t = idText(nkTexts, id);
@@ -2030,8 +2053,8 @@ nlohmann::json importSlates(const std::string& text, const nlohmann::json& board
                      {"shape", "Nether King"}, {"divinity", divinity}, {"cell", {col, row}}, {"rotation", 0},
                      {"fixed", fixed}, {"branded", brands}};
             if (divinity == "Banishment") {
-                if (effect >= 1 && effect <= static_cast<long long>(std::size(kBanishment)))
-                    slate["effect"] = kBanishment[effect - 1];
+                if (!effect.empty())
+                    slate["effect"] = effect;
                 else
                     notes.push_back("Nether King's Divinity: Banishment effect " + item.val("InfluenceId") + " is not known; set it by hand");
             }

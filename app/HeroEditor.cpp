@@ -1,4 +1,6 @@
 #include "HeroEditor.h"
+
+#include "CheckColour.h"
 #include "CraftUndo.h"
 #include "DpsStrip.h"
 #include "HoverStyle.h"
@@ -1794,6 +1796,47 @@ long long HeroEditor::newMemory(int slot) {
     return id;
 }
 
+int HeroEditor::addToInventory(const std::vector<nlohmann::json>& entries) {
+    if (!build_ || entries.empty()) return 0;
+    long long id = 1;
+    for (const auto& item : inventory()) id = std::max(id, item.value("id", 0LL) + 1);
+    for (nlohmann::json entry : entries) {
+        entry["id"] = id++;
+        inventory().push_back(std::move(entry));
+    }
+    for (int s = 0; s < 4; ++s)
+        if (inventoryDialogs_[s] && inventoryDialogs_[s]->isVisible()) refreshInventory(s);
+    emit changed();
+    return static_cast<int>(entries.size());
+}
+
+void HeroEditor::fillTile(ItemTile* tile, long long id, const nlohmann::json& entry) const {
+    const std::string type = entry.value("name", "");
+    const int rarity = entry.contains("memory") ? entry["memory"].value("rarity", 4) : -1;
+    tile->setItem(id, tileRarity(rarity), memoryImage(type), qs(type));
+}
+
+void HeroEditor::showCardFor(const nlohmann::json& entry, const QStringList& checks, const QRect& anchor) {
+    clearCard();
+    int type = 0;
+    for (int t = 0; t < 3; ++t)
+        if (entry.value("name", "") == kMemoryNames[t]) type = t;
+    fillMemoryCard(viewOf(entry, type), type);
+    for (const QString& c : checks) {
+        auto* label = cardText(checkcolour::span("Check: " + c.toHtmlEscaped()), "", 1.0);
+        label->setTextFormat(Qt::RichText);
+        card_->layout()->addWidget(label);
+    }
+    anchor_ = anchor;
+    showCardAt(anchor);
+}
+
+void HeroEditor::hideCard() { card_->hide(); }
+
+int HeroEditor::inventoryTilesForTest(int slot) const {
+    return inventoryGrids_[slot] ? static_cast<int>(inventoryGrids_[slot]->tiles().size()) : -1;
+}
+
 void HeroEditor::deleteMemory(long long id) {
     if (!build_) return;
     for (int s = 0; s < static_cast<int>((*build_)["hero_memories"].size()); ++s)
@@ -1851,7 +1894,11 @@ QDialog* HeroEditor::memoryInventoryDialog(int slot) {
         stylePrimaryButton(add);
         auto* remove = new QPushButton("Delete");
         remove->setObjectName("delete");
+        auto* fromGame = new QPushButton("Import from Game...");
+        fromGame->setToolTip("Memories you price-checked in game while the app is open");
+        connect(fromGame, &QPushButton::clicked, this, &HeroEditor::importFromGame);
         auto* close = new QPushButton("Close");
+        buttons->addWidget(fromGame);
         buttons->addWidget(add);
         buttons->addWidget(wear);
         buttons->addWidget(enhance);

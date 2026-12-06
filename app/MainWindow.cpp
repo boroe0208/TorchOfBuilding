@@ -23,6 +23,7 @@
 #include "Feedback.h"
 #include "BuildLinks.h"
 #include "GameLog.h"
+#include "GameItemsDialog.h"
 #include "CheckColour.h"
 #include "Theme.h"
 #include "StatRows.h"
@@ -604,6 +605,7 @@ MainWindow::~MainWindow() {
     std::vector<QPointer<QWidget>> pages;
     for (QWidget* page : findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) pages.emplace_back(page);
     for (const QPointer<QWidget>& page : pages) delete page.data();   // null if another page's deletion took it
+    delete gameItems_;   // this run's price-checked items go with the window
 }
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
@@ -897,6 +899,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         craftData_.followers = {{"letters", readJsonFile(json.filePath("followers.json"))},
                                 {"mods", readJsonFile(json.filePath("follower_mods.json"))}};
         if (QFile::exists(json.filePath("item_ids.json"))) craftData_.itemIds = readJsonFile(json.filePath("item_ids.json"));
+        if (QFile::exists(json.filePath("affix_stats.json"))) craftData_.affixStats = readJsonFile(json.filePath("affix_stats.json"));
         // The game's hero ids (hand-kept), read with the item ids.
         if (QFile::exists(json.filePath("hero_ids_owner.json")) && craftData_.itemIds.is_object())
             craftData_.itemIds["heroes"] = readJsonFile(json.filePath("hero_ids_owner.json")).value("heroes", nlohmann::json::object());
@@ -947,6 +950,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         if (SkillsEditor::applyGrantedMain(build_, data_.skills)) skillsEditor_->setBuild(&build_);
         buildEdited(true);
     });
+    setUpGameItems();
     connect(talentEditor_, &TalentEditor::changed, this, [this] { buildEdited(true); });
     connect(slateEditor_, &SlateEditor::changed, this, [this] { buildEdited(true); });
     connect(pactEditor_, &PactEditor::changed, this, [this] { buildEdited(true); });

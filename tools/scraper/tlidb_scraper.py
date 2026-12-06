@@ -1173,7 +1173,11 @@ def cmd_followers(f: Fetcher) -> None:
     slugs = sorted(set(re.findall(r'href="(Recommendation_Letter[^"]*)"', f.get("Follower"))))
     letters = []
     for slug in slugs:
-        soup = BeautifulSoup(f.get(slug), "html.parser")
+        page = f.get(slug)
+        soup = BeautifulSoup(page, "html.parser")
+        # The letter's game id ("Info" card, "id: 396500"): a price check of a ULT letter names it so (owner's log,
+        # 2026-12-06); the four plain letters' pages hold one id for every rarity.
+        game_id = re.search(r"id:\s*(\d+)", soup.get_text(" "))
         for card in soup.select("div.card.ui_item"):
             header = card.select_one("div.card-header")
             body = card.select_one("div.card-body")
@@ -1198,7 +1202,7 @@ def cmd_followers(f: Fetcher) -> None:
             letters.append({"letter": slug.replace("_", " "), "title": header.get_text(" ", strip=True),
                             "rarity": tags[0] if tags else "", "type": tags[1] if len(tags) > 1 else "",
                             "lines": lines, "skills": [a.get_text(strip=True) for a in body.select("ul li a")],
-                            "slots": slots})
+                            "slots": slots, **({"game_id": int(game_id.group(1))} if game_id else {})})
     print(f"  {len(letters)} follower letters")
     write_json("followers.json", letters)
 

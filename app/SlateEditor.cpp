@@ -1238,6 +1238,10 @@ SlateEditor::SlateEditor(const nlohmann::json& data, QWidget* parent) : QWidget(
     connect(add, &QPushButton::clicked, this, [this] {
         if (QDialog* dialog = addSlateDialog()) dialog->open();
     });
+    auto* fromGame = new QPushButton("Import from Game...");
+    fromGame->setToolTip("Slates you price-checked in game while the app is open");
+    connect(fromGame, &QPushButton::clicked, this, &SlateEditor::importFromGame);
+    bagHead->addWidget(fromGame);
     bagHead->addWidget(add);
     right->addLayout(bagHead);
     bagSearch_ = new QLineEdit;
@@ -2843,6 +2847,29 @@ void SlateEditor::addSlate(nlohmann::json slate) {
     selected_ = static_cast<int>(slates().size()) - 1;
     notify({});
     commit();
+}
+
+int SlateEditor::addToInventory(const std::vector<nlohmann::json>& list) {
+    if (!build_ || list.empty()) return 0;
+    for (const nlohmann::json& s : list) slates().push_back(s);
+    selected_ = static_cast<int>(slates().size()) - 1;
+    notify({});
+    commit();
+    return static_cast<int>(list.size());
+}
+
+void SlateEditor::fillTile(ItemTile* tile, long long id, const nlohmann::json& s) const {
+    tile->setItem(id, cardRarity(s), slateIcon(s, 40), qs(s.value("name", "")));
+}
+
+// The card reads the slate from the build: a build of this slate alone, for the moment.
+ItemCard SlateEditor::cardFor(const nlohmann::json& slate) {
+    nlohmann::json alone = {{"slates", nlohmann::json::array({slate})}};
+    nlohmann::json* saved = build_;
+    build_ = &alone;
+    ItemCard card = slateCard(0);
+    build_ = saved;
+    return card;
 }
 
 // Add Slate (owner, 2026-11-02): the kinds of slate on the left; on the right the chosen one's picture and what it

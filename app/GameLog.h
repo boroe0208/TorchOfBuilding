@@ -58,6 +58,10 @@ struct Imported {
 
 // `itemIds` is item_ids.json.
 std::vector<Imported> importGear(const std::vector<Item>& items, const CraftData& data, const nlohmann::json& itemIds);
+// One item, worn or not (its slot only names it in the notes).
+Imported importItem(const Item& item, const CraftData& data, const nlohmann::json& itemIds);
+// Whether `values` sit in the ranges of a line's text ("+(37–45) Intelligence"), as the import places rolls.
+bool rollsFit(const std::vector<double>& values, const std::string& text);
 
 // An equipped skill or support. On login the game writes one line per equipped skill item
 // ("ItemChange@ Add Id=7349_<uid> BagNum=1 in PageId=-6 SlotId=1"), which, unlike the dumps, is never cut short.
@@ -132,6 +136,16 @@ nlohmann::json importPacts(const std::string& text, const nlohmann::json& itemId
 // and the Fates on nodes the log left out; a new one starts at level 6. The Pact tab then writes the lines
 // (PactEditor::writeLines). Returns what is left for the owner to check.
 std::vector<std::string> applyPacts(nlohmann::json& build, const nlohmann::json& pacts);
+
+// A talent's text as its board's slate pool writes it ("... (Max Active Divinity: 1)" on a Legendary Medium talent,
+// "Source: ..." on a Hero Trait's), from the board's text joined with " | "; empty when the pool has none.
+std::string slatePoolText(const nlohmann::json& slates, const std::string& board, const std::string& text);
+
+// A Banishment's effect from its InfluenceId (12000 + n, n in tlidb's page order: 12009 Tangle); empty when unknown.
+std::string banishmentEffect(long long influence);
+
+// A Blending Ritual's line in `list` (crafting.json "blending") by its text or by the name it heads ("Bunch").
+std::string blendingLine(const nlohmann::json& list, const std::string& text);
 
 // The Divinity Slates on the board (page -4 of the login dump; owner-checked against a screenshot 2026-10-26). A
 // slate's "Index" is 10 * (column + 1) + (row + 1) of its anchor cell on the 6 x 6 box round the 24-cell board, and

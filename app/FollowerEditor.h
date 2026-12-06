@@ -12,6 +12,7 @@ class HexButton;
 class QDialog;
 class QFrame;
 class QGridLayout;
+class ItemTile;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -107,9 +108,17 @@ public:
     QPixmap followerPortrait() const;
     void showSkillCardAt(int slot, const QRect& anchor);
     void hideSkillCard();
+    // Import from Game (owner, 2026-12-06): a price-checked Tartarus skill ({name, supports, tempered}) into the open
+    // slot as one change; the Initial Skill slot takes only its own skill's supports. A price-checked follower ({name,
+    // letter, innate}) becomes the follower, with its Initial Skill and supports. Why not, or "" when done.
+    QString importSkill(const nlohmann::json& entry);
+    void fillTile(ItemTile* tile, long long id, const nlohmann::json& entry) const;
+    void showSkillCardFor(const nlohmann::json& entry, const QStringList& checks, const QRect& anchor);
+    int openSlotIndex() const { return slot_; }
 
 signals:
     void changed();
+    void importFromGame();   // the Tartarus panel's "Import from Game..."
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

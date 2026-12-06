@@ -56,6 +56,12 @@ add_library(tob_app_ui STATIC
     StatRows.cpp
     GameLog.h
     GameLog.cpp
+    PriceCheck.h
+    PriceCheck.cpp
+    GameLogWatcher.h
+    GameLogWatcher.cpp
+    GameItemsDialog.h
+    GameItemsDialog.cpp
     PactEditor.h
     PactEditor.cpp
     FollowerEditor.h
@@ -111,6 +117,7 @@ add_library(tob_app_main OBJECT
     Feedback.h
     Feedback.cpp
     MainWindowFeedback.cpp
+    MainWindowGameItems.cpp
     BuildLinks.h
     BuildLinks.cpp
     LinkHandler.h

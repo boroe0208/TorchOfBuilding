@@ -46,6 +46,11 @@ class QTreeWidget;
 class QTimer;
 class SkillsEditor;
 class SummaryPage;
+class GameLogWatcher;
+class GameItemsDialog;
+struct PriceCheckedItem;
+struct GameItemsShelf;
+namespace gamelog { struct PriceCheck; enum class CheckKind; }
 
 // Build planner window. The build JSON is the single source of truth: the editors (skills, gear,
 // config) change it in place, the engine recalculates from it, and Save writes it back.
@@ -57,6 +62,11 @@ public:
     ~MainWindow() override;
     // The window check: an import's checks on the tab named (Gear, Hero, ...), as the game import shows them.
     void showImportChecks(const QString& tab, const QStringList& checks);
+    // Price checks read from the game's log while the app is open (MainWindowGameItems.cpp): the window check's hooks.
+    GameLogWatcher* gameLogWatcher() const { return gameLog_; }
+    const std::vector<PriceCheckedItem>& gameItems() const;
+    // Adds the price-checked items at `indexes` to their tabs' inventories: one Undo step. How many were added.
+    int addGameItems(const std::vector<int>& indexes);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -75,6 +85,12 @@ private:
     };
     PartImport importPart(GamePart part, const std::string& text);
     QString gameLogPath(bool ask);   // empty when not set (ask: let the owner pick the folder first)
+    // The price-check reader and "Import from Game" (MainWindowGameItems.cpp).
+    void setUpGameItems();
+    void priceChecked(const gamelog::PriceCheck& check);
+    nlohmann::json gameItemOf(const gamelog::PriceCheck& check, QStringList& notes);
+    GameItemsShelf gameItemsShelf(gamelog::CheckKind kind);
+    void openGameItems(gamelog::CheckKind kind);
     bool chooseGameFolder();
     // A text file shipped next to the exe (PATCH_NOTES.txt, README.txt), shown read-only.
     void showTextFile(const QString& file, const QString& title);
@@ -171,6 +187,9 @@ private:
     bool linesStale_ = true;
     std::vector<nlohmann::json> undo_, redo_;
     nlohmann::json committed_;   // the build as of the last undo step
+    GameLogWatcher* gameLog_ = nullptr;
+    std::vector<PriceCheckedItem>* gameItems_ = nullptr;   // this run's price-checked items, oldest first (never saved)
+    GameItemsDialog* gameItemsDialog_ = nullptr;          // while "Import from Game" is open
     nlohmann::json saved_;       // the build as last opened or saved (undoing back to it is clean again)
     QAction* undoAction_ = nullptr;
     QAction* redoAction_ = nullptr;

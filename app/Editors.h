@@ -304,6 +304,12 @@ public:
     // Adds items read from the game log (gamelog::importGear: slot + craft block) to the inventory and wears each in
     // its slot, with `energy[i]` (when given) as item i's Energy. Returns how many were added.
     int importItems(const std::vector<std::pair<std::string, nlohmann::json>>& items, const std::vector<int>& energy = {});
+    // An inventory item (no id yet) made by the Crafter from an imported "craft" block, for crafter slot `slot`.
+    nlohmann::json itemFromCraft(const std::string& slot, const nlohmann::json& craft, int energy);
+    // Adds items (from itemFromCraft) to the inventory, worn nowhere: one change, so one Undo step. How many were added.
+    int addToInventory(const std::vector<nlohmann::json>& items);
+    // A tile showing `item` (any item, in the inventory or not) as the inventory grid does.
+    void fillTile(ItemTile* tile, long long id, const nlohmann::json& item) const;
     // Batch delete (owner, 2026-11-22): the inventory items ticked in the picker, after one question (`ask`); worn
     // items are never in the grid, so never deleted. One change, so one Undo brings them all back. How many went.
     int deletePicked(bool ask = true);
@@ -312,6 +318,7 @@ public:
 
 signals:
     void changed();
+    void importFromGame();   // "Import from Game...": the main window shows the price-checked items
 
 private:
     // A copy of the build with `id` worn in `slot` (0 = slot emptied), its worn items rewritten for the engine.

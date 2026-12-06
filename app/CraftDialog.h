@@ -51,7 +51,11 @@ struct CraftData {
     nlohmann::json fates;         // fates.json: Micro/Medium Fates, Kismets, Dual Kismets
     nlohmann::json followers;     // {"letters": followers.json, "mods": follower_mods.json (Tartarus skill pools)}
     nlohmann::json itemIds;       // item_ids.json: the game's item ids (scraper `ids`), for importing gear from the game log
+    nlohmann::json affixStats;    // affix_stats.json: the stat ids each affix gives (scraper affix_stats.py), for price checks
 };
+
+// The crafter's slot for a gear type ("Scepter" -> "Main Hand", "Vorax Limb: Head" -> "Helmet"); empty when none fits.
+QString craftSlotForType(const QString& type, const nlohmann::json& typeData);
 
 // One modifier text with rolled ranges, "+(154–220) Max Life", and a value chosen for each range.
 class RollEditor : public QWidget {

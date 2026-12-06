@@ -23,7 +23,8 @@
    "Tartarus: Speed Phantom III",
    "Tartarus: Double Thrusts III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396500
  },
  {
   "letter": "Recommendation Letter - Chant of Conquest",
@@ -50,7 +51,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396532
  },
  {
   "letter": "Recommendation Letter - Curl-Tailed Sentinel",
@@ -76,7 +78,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396520
  },
  {
   "letter": "Recommendation Letter - Golden-Mane Bastion",
@@ -100,7 +103,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396530
  },
  {
   "letter": "Recommendation Letter - Howl of the Pack",
@@ -125,7 +129,8 @@
    "Tartarus: Speed Phantom III",
    "Tartarus: Double Thrusts III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396502
  },
  {
   "letter": "Recommendation Letter - Iron Curtain",
@@ -148,7 +153,8 @@
    "Tartarus: Charging Warcry III",
    "Tartarus: Fearless Warcry III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396510
  },
  {
   "letter": "Recommendation Letter - Lion Queen",
@@ -159,7 +165,8 @@
   "skills": [
    "Tartarus: Forking Thunder I"
   ],
-  "slots": 0
+  "slots": 0,
+  "game_id": 396013
  },
  {
   "letter": "Recommendation Letter - Lion Queen",
@@ -181,7 +188,8 @@
    "Tartarus: Tidewell I",
    "Tartarus: Lightning Beam I"
   ],
-  "slots": 1
+  "slots": 1,
+  "game_id": 396013
  },
  {
   "letter": "Recommendation Letter - Lion Queen",
@@ -203,7 +211,8 @@
    "Tartarus: Tidewell I",
    "Tartarus: Lightning Beam I"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396013
  },
  {
   "letter": "Recommendation Letter - Lion Queen",
@@ -225,7 +234,8 @@
    "Tartarus: Tidewell II",
    "Tartarus: Lightning Beam II"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396013
  },
  {
   "letter": "Recommendation Letter - Lion Queen",
@@ -247,7 +257,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396013
  },
  {
   "letter": "Recommendation Letter - Lone Wolf",
@@ -258,7 +269,8 @@
   "skills": [
    "Tartarus: Fearless Warcry I"
   ],
-  "slots": 0
+  "slots": 0,
+  "game_id": 396010
  },
  {
   "letter": "Recommendation Letter - Lone Wolf",
@@ -281,7 +293,8 @@
    "Tartarus: Speed Phantom I",
    "Tartarus: Double Thrusts I"
   ],
-  "slots": 1
+  "slots": 1,
+  "game_id": 396010
  },
  {
   "letter": "Recommendation Letter - Lone Wolf",
@@ -304,7 +317,8 @@
    "Tartarus: Speed Phantom I",
    "Tartarus: Double Thrusts I"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396010
  },
  {
   "letter": "Recommendation Letter - Lone Wolf",
@@ -327,7 +341,8 @@
    "Tartarus: Speed Phantom II",
    "Tartarus: Double Thrusts II"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396010
  },
  {
   "letter": "Recommendation Letter - Lone Wolf",
@@ -350,7 +365,8 @@
    "Tartarus: Speed Phantom III",
    "Tartarus: Double Thrusts III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396010
  },
  {
   "letter": "Recommendation Letter - Mammoth",
@@ -361,7 +377,8 @@
   "skills": [
    "Tartarus: Raging Warcry I"
   ],
-  "slots": 0
+  "slots": 0,
+  "game_id": 396011
  },
  {
   "letter": "Recommendation Letter - Mammoth",
@@ -381,7 +398,8 @@
    "Tartarus: Charging Warcry I",
    "Tartarus: Fearless Warcry I"
   ],
-  "slots": 1
+  "slots": 1,
+  "game_id": 396011
  },
  {
   "letter": "Recommendation Letter - Mammoth",
@@ -401,7 +419,8 @@
    "Tartarus: Charging Warcry I",
    "Tartarus: Fearless Warcry I"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396011
  },
  {
   "letter": "Recommendation Letter - Mammoth",
@@ -421,7 +440,8 @@
    "Tartarus: Charging Warcry II",
    "Tartarus: Fearless Warcry II"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396011
  },
  {
   "letter": "Recommendation Letter - Mammoth",
@@ -441,7 +461,8 @@
    "Tartarus: Charging Warcry III",
    "Tartarus: Fearless Warcry III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396011
  },
  {
   "letter": "Recommendation Letter - Plague",
@@ -467,7 +488,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396521
  },
  {
   "letter": "Recommendation Letter - Rampaging Rat",
@@ -494,7 +516,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396522
  },
  {
   "letter": "Recommendation Letter - Relentless Claws",
@@ -519,7 +542,8 @@
    "Tartarus: Speed Phantom III",
    "Tartarus: Double Thrusts III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396501
  },
  {
   "letter": "Recommendation Letter - Scion of Light",
@@ -545,7 +569,8 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396531
  },
  {
   "letter": "Recommendation Letter - Vessel of Sin",
@@ -567,7 +592,8 @@
    "Tartarus: Charging Warcry III",
    "Tartarus: Fearless Warcry III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396512
  },
  {
   "letter": "Recommendation Letter - Wild Barbarian King",
@@ -590,7 +616,8 @@
    "Tartarus: Charging Warcry III",
    "Tartarus: Fearless Warcry III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396511
  },
  {
   "letter": "Recommendation Letter - Witch Rat",
@@ -601,7 +628,8 @@
   "skills": [
    "Tartarus: Black Hole I"
   ],
-  "slots": 0
+  "slots": 0,
+  "game_id": 396012
  },
  {
   "letter": "Recommendation Letter - Witch Rat",
@@ -624,7 +652,8 @@
    "Tartarus: Tidewell I",
    "Tartarus: Lightning Beam I"
   ],
-  "slots": 1
+  "slots": 1,
+  "game_id": 396012
  },
  {
   "letter": "Recommendation Letter - Witch Rat",
@@ -647,7 +676,8 @@
    "Tartarus: Tidewell I",
    "Tartarus: Lightning Beam I"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396012
  },
  {
   "letter": "Recommendation Letter - Witch Rat",
@@ -670,7 +700,8 @@
    "Tartarus: Tidewell II",
    "Tartarus: Lightning Beam II"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396012
  },
  {
   "letter": "Recommendation Letter - Witch Rat",
@@ -693,6 +724,7 @@
    "Tartarus: Tidewell III",
    "Tartarus: Lightning Beam III"
   ],
-  "slots": 2
+  "slots": 2,
+  "game_id": 396012
  }
 ]

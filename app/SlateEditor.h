@@ -161,6 +161,11 @@ public:
     nlohmann::json newSlate(const std::string& type, const std::string& god = {}, const std::string& shape = "L",
                             const std::string& variant = {}) const;
     void addSlate(nlohmann::json slate);   // into the inventory, selected
+    // Import from Game (owner, 2026-12-06): price-checked slates into the inventory as one change (how many), their
+    // tiles as the inventory's and a slate's card, for a slate not in the build.
+    int addToInventory(const std::vector<nlohmann::json>& slates);
+    void fillTile(ItemTile* tile, long long id, const nlohmann::json& slate) const;
+    ItemCard cardFor(const nlohmann::json& slate);
     QDialog* addSlateDialog();             // Add Slate's window (built, not shown)
     // Puts slate `index` with its cell `grab` (from its anchor; none: the first of its cells that fits) on board cell
     // `target`. It lands even where it does not fit, but counts (for the engine) only once it sits clear of the counted
@@ -205,6 +210,7 @@ public:
 
 signals:
     void changed();
+    void importFromGame();   // the inventory's "Import from Game..."
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

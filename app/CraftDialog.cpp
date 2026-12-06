@@ -126,6 +126,17 @@ QString errorStyle() { return "color: " + theme::current().error.name() + ";"; }
 
 } // namespace
 
+QString craftSlotForType(const QString& type, const nlohmann::json& typeData) {
+    if (type.startsWith("Vorax")) {
+        for (const char* slot : {"Helmet", "Chest", "Gloves", "Boots", "Belt", "Amulet", "Ring"})
+            if (type.endsWith(voraxSuffixForSlot(slot))) return slot;
+        return {};
+    }
+    for (const char* slot : {"Helmet", "Chest", "Gloves", "Boots", "Belt", "Amulet", "Ring", "Main Hand", "Off Hand"})
+        if (typeFitsSlot(slot, type, typeData)) return slot;
+    return {};
+}
+
 void addLegendaryTiers(nlohmann::json& legendaries, const nlohmann::json& tiers) {
     if (!legendaries.is_object() || !tiers.is_object()) return;
     for (auto& [name, legendary] : legendaries.items()) {
