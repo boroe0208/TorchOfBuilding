@@ -657,8 +657,9 @@ bool cutOff(const Node& list) {
 }
 
 // A talent page's board from the game's career id. The six gods are 1-6 and each god's four boards are
-// god * 10 + 1..4, both in tlidb's order, which talent_boards.json keeps (ASSUMED from the owner's character:
-// 3 Goddess of Knowledge, 34 Prophet, 53 Warlock, 54 Lich).
+// god * 10 + 1..4, both in tlidb's order, which talent_boards.json keeps. First read from the owner's character
+// (3 Goddess of Knowledge, 34 Prophet, 53 Warlock, 54 Lich), then checked on 2026-12-06 against the talent ids tlidb's
+// board pages give (item_ids.json "talents"): all 1,062 on the 30 boards follow it, as does talentNode's cell rule.
 const nlohmann::json* boardOf(const nlohmann::json& boards, long long career) {
     long long index = -1;
     if (career >= 1 && career <= 6) index = career - 1;

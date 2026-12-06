@@ -11,6 +11,7 @@ Usage:
     python tlidb_scraper.py boards                   # all talent panels -> data/json/talent_boards.json
     python tlidb_scraper.py tables Talent            # generic table dump of any index page
     python tlidb_scraper.py --delay 6 ids            # game ids of bases, legendaries, affixes -> data/json/item_ids.json
+    python tlidb_scraper.py talentids                # just the talent boards' ids -> item_ids.json "talents"
     python tlidb_scraper.py --delay 6 canvas         # Noble/Magnificent support tiers -> skills.json "tiers"
     python tlidb_scraper.py minions                  # Synthetic Troop minion skills + stat table -> data/json/minions.json
 """
@@ -984,6 +985,56 @@ def _modifier_texts(html: str) -> dict[str, str]:
     return out
 
 
+def board_career(index: int) -> int:
+    """A board's game id from its place in talent_boards.json (tlidb's order): gods 1-6, then each god's four
+    professions god * 10 + 1..4 (as app/GameLog.cpp's boardOf reads the game log)."""
+    return index + 1 if index < 6 else ((index - 6) // 4 + 1) * 10 + (index - 6) % 4 + 1
+
+
+def talent_ids(f: Fetcher) -> dict:
+    """Every talent board talent's game id, from the ids tlidb's board pages give each node ("data-talent-id"):
+    "<career><col+1:2><row+1:2>00" for a grid node, "<career>00<tier><option>00" for a core talent (tier by required
+    points, option in tlidb's order). Each id is checked against that layout and talent_boards.json; one that does
+    not fit is an error, not a guess."""
+    boards = json.loads((JSON_DIR / "talent_boards.json").read_text(encoding="utf-8"))
+    out: dict = {}
+    for index, board in enumerate(boards):
+        career = board_career(index)
+        tiers = sorted({c["required_points"] for c in board["core_talents"]})
+        for span in BeautifulSoup(f.get(board["slug"]), "html.parser").select("[data-talent-id]"):
+            tid = int(span["data-talent-id"])
+            prefix = tid // 1_000_000
+            if (prefix // 10 if prefix % 10 == 0 else prefix) != career:
+                raise ValueError(f"{board['slug']}: talent id {tid} is not board {career}'s")
+            col, row = tid // 10_000 % 100 - 1, tid // 100 % 100 - 1
+            entry = {"board": board["name"], "slug": board["slug"]}
+            if col < 0:   # a core talent
+                tier, option = tid // 1000 % 10, tid // 100 % 10
+                same = [c for c in board["core_talents"] if 1 <= tier <= len(tiers) and c["required_points"] == tiers[tier - 1]]
+                if not 1 <= option <= len(same):
+                    raise ValueError(f"{board['slug']}: core talent id {tid} fits no core talent")
+                core = same[option - 1]
+                entry.update({"kind": "core", "name": core["name"], "required_points": core["required_points"],
+                              "mods": core["mods"]})
+            else:
+                node = next((n for n in board["nodes"] if n["col"] == col and n["row"] == row), None)
+                if node is None:
+                    raise ValueError(f"{board['slug']}: talent id {tid} has no node at column {col}, row {row}")
+                entry.update({"kind": {1: "micro", 3: "medium", 4: "legendary"}.get(node["type"], "other"),
+                              "col": col, "row": row, "mods": node["mods"]})
+            out[str(tid)] = entry
+    return out
+
+
+def cmd_talentids(f: Fetcher) -> None:
+    """Only the talent ids (item_ids.json "talents"), from the board pages; the rest of item_ids.json is kept."""
+    path = JSON_DIR / "item_ids.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["talents"] = talent_ids(f)
+    print(f"talents: {len(data['talents'])} ids")
+    write_json("item_ids.json", data)
+
+
 def cmd_ids(f: Fetcher) -> None:
     """The game's own ids, for reading characters from the game log (UE_game.log): each gear base's and legendary's
     id from its page ("id: 2019"), a legendary's line ids, and the gear type pages' affix ids. -> item_ids.json."""
@@ -1042,6 +1093,7 @@ def cmd_ids(f: Fetcher) -> None:
                                               "lines": _modifier_texts(html)}
         if i % 25 == 0:
             print(f"  legendaries {i}/{len(legendaries)}", flush=True)
+    out["talents"] = talent_ids(f)
     write_json("item_ids.json", out)
     print(f"  {len(out['bases'])} bases, {len(out['legendaries'])} legendaries, {len(out['affixes'])} affixes")
 
@@ -1532,6 +1584,7 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("tables"); t.add_argument("slug")
     sub.add_parser("gear")
     sub.add_parser("ids")
+    sub.add_parser("talentids")
     sub.add_parser("crafting")
     sub.add_parser("mediums")
     sub.add_parser("canvas")
@@ -1563,6 +1616,8 @@ def main(argv: list[str] | None = None) -> int:
         write_json("alternate_spacetime_youga.json", parse_alternate_youga(f.get("Alternate_Spacetime_Youga")))
     elif args.cmd == "ids":
         cmd_ids(f)
+    elif args.cmd == "talentids":
+        cmd_talentids(f)
     elif args.cmd == "gear":
         cmd_gear(f)
     elif args.cmd == "images":
