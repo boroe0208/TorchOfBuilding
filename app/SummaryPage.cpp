@@ -15,6 +15,7 @@
 
 #include <QFrame>
 #include <QGridLayout>
+#include <QCheckBox>
 #include <QContextMenuEvent>
 #include <QMenu>
 #include <QMouseEvent>
@@ -354,6 +355,7 @@ SummaryPage::SummaryPage(const Sources& sources, QWidget* parent) : QWidget(pare
     collapsed_ = QSettings().value("summaryCollapsed").toStringList();
     // Config starts hidden (owner, 2026-12-06: not what a player looks for); a right-click shows it.
     hidden_ = QSettings().contains("summaryHidden") ? QSettings().value("summaryHidden").toStringList() : QStringList{"Config"};
+    layout->insertWidget(0, buildBar());
     resizeTimer_ = new QTimer(this);
     resizeTimer_->setSingleShot(true);
     resizeTimer_->setInterval(120);
@@ -450,7 +452,7 @@ QWidget* SummaryPage::buildContent() {
         if (!wide) add("Slates", &SummaryPage::addSlates, third);
         if (columns_ == 4) add("Config", &SummaryPage::addConfig, cols[3]);
         if (hidden_.size() == static_cast<int>(std::size(kSummarySections)))
-            first->addWidget(note("Every section is hidden: right-click here to show them again."));
+            first->addWidget(note("Every section is hidden: tick them in the bar above to show them again."));
         if (wide) {
             evenTalents(columns, cols, second, third);
             std::vector<QVBoxLayout*> others;
@@ -567,7 +569,7 @@ QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, con
     auto* close = new BarBox(BarBox::Mark::Close, px(20));
     close->setObjectName("summaryClose");
     close->setProperty("tab", tab);
-    close->setToolTip("Hide " + title + " (right-click the page to show it again)");
+    close->setToolTip("Hide " + title + " (tick it in the bar above to show it again)");
     close->clicked = [this, tab] { QMetaObject::invokeMethod(this, [this, tab] { setSectionHidden(tab, true); }, Qt::QueuedConnection); };
     bar->addWidget(close);
     // Queued: the click's title bar is deleted by the page being drawn again.
@@ -591,6 +593,10 @@ bool SummaryPage::sectionHidden(const QString& tab) const { return hidden_.conta
 
 // Folded and hidden sections are the player's own, kept in the app's settings for every build (owner, 2026-12-06).
 void SummaryPage::saveLayout() {
+    for (QCheckBox* box : showBoxes_) {   // the bar follows a section hidden by its x
+        const QSignalBlocker quiet(box);
+        box->setChecked(!sectionHidden(box->property("tab").toString()));
+    }
     QSettings settings;
     settings.setValue("summaryCollapsed", collapsed_);
     settings.setValue("summaryHidden", hidden_);
@@ -617,20 +623,8 @@ void SummaryPage::showAllSections() {
 
 // A right-click: fold, unfold or hide the section under the pointer, fold or unfold them all, show hidden ones again.
 void SummaryPage::contextMenuEvent(QContextMenuEvent* e) {
-    QString tab;
-    for (QWidget* at = childAt(mapFromGlobal(e->globalPos())); at && at != this; at = at->parentWidget())
-        if (at->objectName() == "summarySection" || at->objectName() == "summaryConfig") {
-            tab = at->property("tab").toString();
-            break;
-        }
     QMenu menu(this);
     menu.setObjectName("summaryMenu");
-    if (!tab.isEmpty()) {
-        const bool folded = sectionCollapsed(tab);
-        menu.addAction((folded ? "Expand " : "Collapse ") + tab, this, [this, tab, folded] { setSectionCollapsed(tab, !folded); });
-        menu.addAction("Hide " + tab, this, [this, tab] { setSectionHidden(tab, true); });
-        menu.addSeparator();
-    }
     menu.addAction("Collapse all", this, [this] {
         collapsed_.clear();
         for (const char* tab : kSummarySections) collapsed_ << tab;
@@ -640,12 +634,38 @@ void SummaryPage::contextMenuEvent(QContextMenuEvent* e) {
         collapsed_.clear();
         saveLayout();
     });
-    if (!hidden_.isEmpty()) {
-        menu.addSeparator();
-        for (const QString& h : hidden_) menu.addAction("Show " + h, this, [this, h] { setSectionHidden(h, false); });
-        if (hidden_.size() > 1) menu.addAction("Show all hidden sections", this, [this] { showAllSections(); });
-    }
     menu.exec(e->globalPos());
+}
+
+// The bar above the sections (owner, 2026-12-06): one box per section, ticked while it shows; unticking hides it.
+QWidget* SummaryPage::buildBar() {
+    auto* bar = new QFrame;
+    bar->setObjectName("summaryBar");
+    bar->setStyleSheet("QFrame#summaryBar { background: transparent; }"
+                       " QCheckBox { color: #f1d27a; font-weight: 600; spacing: 6px; padding: 3px 9px;"
+                       "  border: 1px solid rgba(214, 162, 30, 170); border-radius: 5px;"
+                       "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #16263f, stop:1 #0b1424); }"
+                       " QCheckBox:unchecked { color: #8a93a0; border-color: rgba(130, 134, 145, 140); }"
+                       " QCheckBox:hover { border-color: #f1d27a; }"
+                       " QCheckBox::indicator { width: 11px; height: 11px; border: 1px solid rgba(214, 162, 30, 220); border-radius: 2px;"
+                       "  background: #0b1424; }"
+                       " QCheckBox::indicator:checked { background: #d6a21e; }");
+    auto* row = new QHBoxLayout(bar);
+    row->setContentsMargins(8, 6, 8, 0);
+    row->setSpacing(6);
+    for (const char* tab : {"Hero", "Skills", "Follower", "Gear", "Slates", "Talents", "Pactspirits", "Config"}) {
+        auto* box = new QCheckBox(tab);
+        box->setObjectName("summaryShow");
+        box->setProperty("tab", QString(tab));
+        box->setCursor(Qt::PointingHandCursor);
+        box->setToolTip(QString("Show or hide %1 on the Summary").arg(tab));
+        box->setChecked(!sectionHidden(tab));
+        connect(box, &QCheckBox::toggled, this, [this, tab](bool on) { setSectionHidden(tab, !on); });
+        row->addWidget(box);
+        showBoxes_.push_back(box);
+    }
+    row->addStretch(1);
+    return bar;
 }
 
 QWidget* SummaryPage::placeholder(int size, const QString& text) {

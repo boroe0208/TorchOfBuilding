@@ -687,6 +687,7 @@ static void checkSummaryHovers(QWidget& w, SummaryPage* page, const std::functio
             for (QWidget* top : QApplication::topLevelWidgets())
                 if (top != &w && top->isVisible()) top->grab().save(QDir(dir).filePath("summary_card_" + tab + ".png"));
             if (QWidget* content = page->findChild<QWidget*>("summaryContent")) content->grab().save(QDir(dir).filePath("summary.png"));
+            page->grab().save(QDir(dir).filePath("summary_page.png"));   // with the bar above it
         }
         QEvent leave(QEvent::Leave);
         if (auto* tile = qobject_cast<ItemTile*>(target)) emit tile->left();
@@ -748,8 +749,19 @@ static void checkSummaryLayout(QWidget& w, QAction* undo, const std::function<vo
         }
         QApplication::processEvents();
     }
+    auto showBox = [page](const QString& tab) -> QCheckBox* {
+        for (QCheckBox* b : page->findChildren<QCheckBox*>("summaryShow"))
+            if (b->property("tab") == tab) return b;
+        return nullptr;
+    };
     const QStringList hiddenNow = QSettings().value("summaryHidden").toStringList();
-    const bool gone = !box("Pactspirits") && hiddenNow.contains("Pactspirits") && hiddenNow.contains("Config");
+    const bool gone = !box("Pactspirits") && hiddenNow.contains("Pactspirits") && hiddenNow.contains("Config") && showBox("Pactspirits") &&
+                      !showBox("Pactspirits")->isChecked();
+    // The bar's box shows it again, and unticked hides it.
+    if (QCheckBox* b = showBox("Pactspirits")) b->setChecked(true);
+    const bool back = box("Pactspirits") != nullptr;
+    if (QCheckBox* b = showBox("Hero")) b->setChecked(false);
+    check(back && !box("Hero") && page->sectionHidden("Hero"), "the Summary's bar of boxes shows and hides its sections");
     page->showAllSections();
     check(box("Config") != nullptr, "the Summary's hidden-at-first Config shows again with the hidden sections");
     check(gone && box("Pactspirits") && bodyShown("Pactspirits") && undo->isEnabled() == undoBefore,
@@ -779,7 +791,9 @@ static void checkSummary(QWidget& w, QAction* undo, const std::function<void(boo
               hovers.size() > 20 && tiles.size() == 10 && worn == 9,
           "the Summary shows every tab in short, Config hidden at first (Mia_Sage_2: her 9 worn items among them)");
     int editors = 0;
+    const QWidget* layoutBar = page->findChild<QWidget*>("summaryBar");   // its boxes show and hide sections, not the build
     for (QWidget* c : page->findChildren<QWidget*>())
+        if (!layoutBar || !layoutBar->isAncestorOf(c))
         editors += qobject_cast<QAbstractButton*>(c) || qobject_cast<QLineEdit*>(c) || qobject_cast<QTextEdit*>(c) ||
                            qobject_cast<QPlainTextEdit*>(c) || qobject_cast<QComboBox*>(c) || qobject_cast<QAbstractSpinBox*>(c)
                        ? 1 : 0;

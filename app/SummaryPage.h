@@ -13,6 +13,7 @@
 #include <vector>
 
 class DpsAsker;
+class QCheckBox;
 struct DpsAsk;
 struct ItemCard;
 class FollowerEditor;
@@ -61,7 +62,7 @@ public:
     void waitForDps();   // for a hover's DPS job, if one runs (the window calls it on closing)
     void refreshNow();   // draws it now, shown or not (the window check)
     // The player's layout, kept in the app's settings: sections folded to their title bar, sections left out. A click on
-    // a title bar folds it; a right-click offers the rest.
+    // a title bar folds it, its x hides it, the bar of boxes above shows and hides them; a right-click folds or unfolds all.
     bool sectionCollapsed(const QString& tab) const;
     bool sectionHidden(const QString& tab) const;
     void setSectionCollapsed(const QString& tab, bool on);
@@ -79,7 +80,8 @@ protected:
 
 private:
     void rebuild();
-    void saveLayout();   // keeps collapsed_ and hidden_ and draws the page again
+    void saveLayout();
+    QWidget* buildBar();   // the row of section boxes above the page   // keeps collapsed_ and hidden_ and draws the page again
     QWidget* buildContent();   // the sections at scale_, in columns_ columns
     int px(double v) const { return static_cast<int>(v * scale_ + 0.5); }   // a size at scale_
     void hideCards();
@@ -111,6 +113,7 @@ private:
     double scale_ = 1.0;   // the page's pictures and text, scaled up to fill a big window
     QTimer* resizeTimer_ = nullptr;
     std::vector<ItemTile*> gearTiles_;   // the Gear section's tiles in the content being built (growGear)
+    std::vector<QCheckBox*> showBoxes_;   // the bar's boxes, one per section
     QStringList collapsed_, hidden_;   // the sections folded and left out, by tab name
     QSize room_;                 // the page's room when last drawn
     double talentExtra_ = 0;     // the mini trees' talents this much bigger than 28 (at scale 1), to even the columns
