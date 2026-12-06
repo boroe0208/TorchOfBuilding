@@ -2421,7 +2421,11 @@ void TalentEditor::refreshNodes(int r) {
             // Shown where the page has a talent or a reflection brings one; a reflection of an empty spot is empty.
             const nlohmann::json* n = board ? shownNode(*board, p, c, rr) : nullptr;
             b->setVisible(n != nullptr);
-            if (!n) continue;
+            if (!n) {
+                b->points = 0;   // no talent here on this board: nothing kept from the board before
+                b->look = TalentNode::Look::Empty;
+                continue;
+            }
             b->accent = accent;
             b->reflected = false;
             b->inArea = false;
@@ -2748,7 +2752,7 @@ std::vector<TalentEditor::SummaryTalent> TalentEditor::summaryTalents(int page) 
         for (int r = 0; r < kRows; ++r) {
             const TalentNode* b = row.nodes[c][r];
             const bool item = b->look == TalentNode::Look::Prism || b->look == TalentNode::Look::Inverse;
-            if (!item && b->points <= 0) continue;
+            if (b->isHidden() || (!item && b->points <= 0)) continue;   // hidden: no talent in that cell on this board
             const QString name = !b->card.title.isEmpty() ? b->card.title : cardFromTip(b->toolTip()).title;
             out.push_back({c, r, b->points, name.isEmpty() ? b->text() : name, b->icon, item});
         }
@@ -2762,8 +2766,7 @@ std::vector<std::pair<int, QString>> TalentEditor::summaryCores(int page) const 
     if (!talents.is_array() || page >= static_cast<int>(talents.size())) return out;
     const nlohmann::json& p = talents[page];
     const nlohmann::json* board = boardData(p.value("board", ""));
-    for (int k = 0; board && k < 2; ++k)
-        if (const QString name = coreIn(*board, p, page, k); !name.isEmpty()) out.push_back({k, name});
+    for (int k = 0; board && k < (page == 0 ? 2 : 1); ++k) out.push_back({k, coreIn(*board, p, page, k)});   // empty: none chosen
     return out;
 }
 

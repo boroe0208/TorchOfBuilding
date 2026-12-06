@@ -2131,7 +2131,7 @@ struct SlotPlace {
 const SlotPlace kSlotGrid[] = {{"Helmet", "Helmet", ""}, {"Chest", "Chest", ""},     {"Amulet", "Necklace", ""},
                                {"Gloves", "Gloves", ""}, {"Belt", "Belt", ""},       {"Boots", "Boots", ""},
                                {"Ring 1", "Ring", "L"},  {"Ring 2", "Ring", "R"},    {"Main Hand", "Main hand", "M"},
-                               {"Off Hand", "Off hand", "S"}};
+                               {"Off Hand", "Off hand", "O"}};
 
 // "+1.23% DPS" for a menu entry (menus show plain text).
 QString plainChange(double base, double now) {

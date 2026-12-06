@@ -9,12 +9,14 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include <functional>
+#include <vector>
 
 class DpsAsker;
 struct DpsAsk;
 struct ItemCard;
 class FollowerEditor;
 class GearEditor;
+class ItemTile;
 class HeroEditor;
 class ItemCardPopup;
 class PactEditor;
@@ -77,6 +79,7 @@ private:
     void addFollower(QVBoxLayout* column);
     void addConfig(QVBoxLayout* column);
     void addGear(QVBoxLayout* column);
+    void growGear(QVBoxLayout* gearColumn, const std::vector<QVBoxLayout*>& others);
     void addTalents(QVBoxLayout* column);
     void addTalentPage(QVBoxLayout* box, int page, const nlohmann::json& panel);
     void addSlates(QVBoxLayout* column);
@@ -84,6 +87,7 @@ private:
     // An item card (gear, slates) beside `hovered`, with the DPS lines of `ask` once worked out (shown again then).
     void showItemCard(QWidget* hovered, const QString& key, std::function<ItemCard()> make, std::function<DpsAsk()> ask,
                       QRect anchor = {});   // anchor (global): beside it, else beside `hovered`
+    QWidget* placeholder(int size, const QString& text);   // an empty slot (a circle with a +), with a grey caption
     // A picture with an optional caption, showing a card while hovered; `hide` hides it again.
     QWidget* chip(const QPixmap& picture, int size, const QString& text, std::function<void(QWidget*)> show,
                   std::function<void()> hide, const QString& badge = {});
@@ -94,6 +98,7 @@ private:
     QScrollArea* scroll_ = nullptr;
     double scale_ = 1.0;   // the page's pictures and text, scaled up to fill a big window
     QTimer* resizeTimer_ = nullptr;
+    std::vector<ItemTile*> gearTiles_;   // the Gear section's tiles in the content being built (growGear)
     int columns_ = 0;   // the columns shown (1-4, by the page's width)
     ItemCardPopup* itemCard_ = nullptr;
     DpsAsker* dpsAsker_ = nullptr;

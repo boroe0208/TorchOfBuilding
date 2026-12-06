@@ -48,6 +48,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <memory>
 
 // Qt's own entry for a key press's shortcut handling (QtGui exports it for QTest); the window test sends Ctrl+Z with it.
@@ -207,6 +208,33 @@ static void checkConfigTab(QWidget& w, const std::function<void(bool, const QStr
 // UI test: the Dummy tab (owner, 2026-11-09). Nothing runs until Recount. Instant runs the whole run length at once;
 // Live plays the run, Stop recounting freezes it where it is, and it stops by itself at the run length. Once stopped,
 // the spread over runs of that length is shown, around the long-run average. Every Recount rolls afresh.
+// A fresh build's Summary keeps every section's empty slots (owner, 2026-12-06: a bare "No ..." line in each left a
+// sparse page): the hero and its traits, the skill slots, the follower's three, the talent pages, the Pactspirit chains.
+static void checkFreshSummary(QWidget& w, const std::function<void(bool, const QString&)>& check, QStringList& lines) {
+    auto* page = w.findChild<SummaryPage*>();
+    if (!page) return check(false, "the fresh build's Summary shows its empty slots (no Summary page)");
+    page->refreshNow();
+    QApplication::processEvents();
+    std::map<QString, int> empty;
+    for (QFrame* box : page->findChildren<QFrame*>()) {
+        if (box->objectName() != "summarySection" && box->objectName() != "summaryConfig") continue;
+        const auto* head = box->findChild<QLabel*>("summaryJump");
+        if (!head) continue;
+        int n = 0;
+        for (QWidget* c : box->findChildren<QWidget*>("summaryPicture")) n += c->isVisibleTo(page) ? 1 : 0;
+        empty[head->property("tab").toString()] = n;
+    }
+    QStringList seen;
+    for (const auto& [tab, n] : empty) seen << QString("%1 %2").arg(tab).arg(n);
+    lines << "     fresh Summary, empty slots: " + seen.join(", ");
+    // Hero 1 + 8, Skills 9, Follower 4, Talents 4 + 5, Pactspirits 3 x 7, Slates the empty board.
+    check(empty["Hero"] >= 9 && empty["Skills"] >= 9 && empty["Follower"] >= 4 && empty["Talents"] >= 9 && empty["Pactspirits"] >= 21 &&
+              empty["Slates"] >= 1,
+          "a fresh build's Summary keeps every section's empty slots");
+    if (const QString dir = qEnvironmentVariable("TOB_SUMMARY_SHOT"); !dir.isEmpty())
+        if (QWidget* content = page->findChild<QWidget*>("summaryContent")) content->grab().save(QDir(dir).filePath("summary_fresh.png"));
+}
+
 // TOB_UITEST with TOB_UITEST_FRESH: the window opens as the app does with no build named, on a fresh, clean new build
 // (owner, 2026-11-10), with nothing added to Recent. Writes the report and quits.
 static int checkFreshStart(QWidget& w, const QString& report) {
@@ -240,6 +268,7 @@ static int checkFreshStart(QWidget& w, const QString& report) {
         const QStringList recent = QSettings().value("recentBuilds").toStringList();
         check(shipped.isEmpty() ? recent.isEmpty() : recent.size() == 1 && QFileInfo(recent[0]).fileName() == shipped,
               shipped.isEmpty() ? "starting adds nothing to Recent" : "starting adds only the start build to Recent");
+        if (shipped.isEmpty()) checkFreshSummary(w, check, lines);
         QFile out(report);
         if (out.open(QIODevice::WriteOnly | QIODevice::Text)) out.write(lines.join('\n').toUtf8() + '\n');
         QApplication::exit(0);

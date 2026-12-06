@@ -45,7 +45,7 @@ struct ItemCard {
     // The Details view's section headings, by section: "Base Affix (1/2)", "Pre-fix (3/3)", "Legendary affix".
     std::map<int, QString> headings;
     bool bands = false;   // the headings' bands in the plain view too (slate cards: "Fixed Talent Nodes")
-    QString wornIn;       // "M", "S", "L", "R" or the slot name, when worn
+    QString wornIn;       // "M", "O", "L", "R" or the slot name, when worn
     QStringList notes;    // rich text under the card (DPS changes)
     QPixmap picture;
 };
@@ -73,7 +73,7 @@ public:
     explicit ItemTile(QWidget* parent = nullptr);
     void setItem(long long id, const QString& rarity, const QPixmap& picture, const QString& title);
     void setEmpty(const QString& label);
-    void setCorner(const QString& letter);   // "L", "R", "M", "S"
+    void setCorner(const QString& letter);   // "L", "R", "M", "O"
     // A short word under the picture (Change Hero: the tree's shorthand, "Y3"); the corner letter then sits top right.
     void setCaption(const QString& caption);
     QString caption() const { return caption_; }

@@ -97,7 +97,7 @@ public:
         bool item = false;   // a prism or Inverse Image
     };
     std::vector<SummaryTalent> summaryTalents(int page) const;
-    std::vector<std::pair<int, QString>> summaryCores(int page) const;
+    std::vector<std::pair<int, QString>> summaryCores(int page) const;   // every core slot (two on the god's page), empty when unchosen
     void showSummaryCard(int page, int col, int row, QWidget* hovered);   // col -1: the core talent of tier `row`
     void hideSummaryCard();   // Prophecy of Revelation changes the 4th page's talents
 

@@ -27,6 +27,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <map>
 
 namespace {
@@ -147,6 +148,24 @@ QPixmap roundIcon(const QPixmap& picture, int size, const QColor& fill, const QC
         const QSizeF fit = QSizeF(picture.size()).scaled(in.size(), Qt::KeepAspectRatio);
         p.drawPixmap(QRectF(in.center() - QPointF(fit.width() / 2, fit.height() / 2), fit), picture, QRectF(picture.rect()));
     }
+    return out;
+}
+
+// An empty slot: a dark circle with a +.
+QPixmap emptySlot(int size, qreal dpr) {
+    QPixmap out(QSize(size, size) * dpr);
+    out.setDevicePixelRatio(dpr);
+    out.fill(Qt::transparent);
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r(1.5, 1.5, size - 3, size - 3);
+    p.setPen(QPen(QColor(150, 160, 180, 170), 1.5));
+    p.setBrush(QColor(20, 26, 40, 200));
+    p.drawEllipse(r);
+    p.setPen(QPen(QColor(200, 206, 218, 210), std::max(1.5, size / 14.0), Qt::SolidLine, Qt::RoundCap));
+    const double arm = size * 0.2;
+    p.drawLine(r.center() - QPointF(arm, 0), r.center() + QPointF(arm, 0));
+    p.drawLine(r.center() - QPointF(0, arm), r.center() + QPointF(0, arm));
     return out;
 }
 
@@ -301,6 +320,7 @@ QWidget* SummaryPage::buildContent() {
     auto* columns = new QHBoxLayout(content);
     columns->setContentsMargins(px(8), px(8), px(8), px(8));
     columns->setSpacing(px(10));
+    gearTiles_.clear();
     std::vector<QVBoxLayout*> cols;
     for (int c = 0; c < columns_; ++c) {
         cols.push_back(new QVBoxLayout);
@@ -323,6 +343,12 @@ QWidget* SummaryPage::buildContent() {
         addPacts(second);
         if (!wide) addSlates(third);
         if (columns_ == 4) addConfig(cols[3]);
+        if (wide) {
+            std::vector<QVBoxLayout*> others;
+            for (QVBoxLayout* c : cols)
+                if (c != third) others.push_back(c);
+            growGear(third, others);
+        }
     }
     for (QVBoxLayout* c : cols) c->addStretch(1);
     return content;
@@ -346,6 +372,14 @@ void SummaryPage::rebuild() {
             delete content;
             scale_ = fit;
             content = buildContent();
+            // Wrapped text does not grow in step with the scale: when the scaled page overflows, scale back by its excess.
+            const QSize scaled = content->sizeHint();
+            const double over = std::max(double(scaled.width()) / room.width(), double(scaled.height()) / room.height());
+            if (over > 1.0) {
+                delete content;
+                scale_ = std::max(1.0, fit / over * 0.98);
+                content = buildContent();
+            }
         }
     }
     scroll_->setWidget(content);   // deletes the previous content
@@ -355,11 +389,15 @@ void SummaryPage::rebuild() {
 QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, const QString& tab, const QString& linkColour) {
     auto* box = new QFrame;
     box->setObjectName("summarySection");
-    box->setFrameShape(QFrame::StyledPanel);
+    // The game's deep blue with a rounded gold edge, as the Config tab's boxes (owner, 2026-12-06: tried on every section).
+    box->setStyleSheet(QString("QFrame#summarySection, QFrame#summaryConfig { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
+                               " stop:0 #16263f, stop:1 #0b1424); border: 1px solid rgba(214, 162, 30, 170); border-radius: %1px; }"
+                               " QLabel { color: #dfe4ec; background: transparent; }")
+                           .arg(px(8)));
     auto* v = new QVBoxLayout(box);
     v->setContentsMargins(8, 6, 8, 8);
     v->setSpacing(4);
-    const QString colour = linkColour.isEmpty() ? QString() : " color: " + linkColour + ";";
+    const QString colour = " color: " + (linkColour.isEmpty() ? QString("#f1d27a") : linkColour) + ";";
     auto* head = new QLabel(QString("<a href=\"%1\" style=\"text-decoration: none;%3\">%2 &rsaquo;</a>").arg(tab, title.toHtmlEscaped(), colour));
     head->setObjectName("summaryJump");
     head->setProperty("tab", tab);
@@ -373,6 +411,11 @@ QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, con
     v->addWidget(head);
     column->addWidget(box);
     return v;
+}
+
+QWidget* SummaryPage::placeholder(int size, const QString& text) {
+    return chip(emptySlot(px(size), devicePixelRatioF()), size, text.isEmpty() ? QString() : "<span style=\"color:#8a93a0;\">" + text.toHtmlEscaped() + "</span>",
+                nullptr, nullptr);
 }
 
 QWidget* SummaryPage::chip(const QPixmap& picture, int size, const QString& text, std::function<void(QWidget*)> show,
@@ -391,8 +434,16 @@ void SummaryPage::addHero(QVBoxLayout* column) {
     const nlohmann::json traits = build_->value("traits", nlohmann::json::object());
     const std::string tree = traits.is_object() ? traits.value("tree", "") : "";
     const QStringList hero = qs(build_->value("hero", "")).split('|');
-    if (tree.empty()) {
-        v->addWidget(note("No hero chosen"));
+    if (tree.empty()) {   // empty slots where the hero, its traits and memories go (owner, 2026-12-06)
+        v->addWidget(placeholder(48, "No hero chosen"));
+        QGridLayout* grid = gridOf(v, 2);
+        grid->setHorizontalSpacing(8);
+        for (int r = 0; r < 4; ++r) {
+            grid->addWidget(placeholder(32, {}), r, 0);
+            grid->addWidget(small(QString::fromUtf8("→")), r, 1);
+            grid->addWidget(placeholder(32, {}), r, 2);
+        }
+        grid->setColumnStretch(3, 1);
         return;
     }
     QString text = "<b>" + (src_.hero ? src_.hero->treeTitle(tree) : qs(tree)).toHtmlEscaped() + "</b>";
@@ -469,7 +520,18 @@ void SummaryPage::addSkills(QVBoxLayout* column) {
             grid->addWidget(chain, r, 1);
         }
     }
-    if (!any) v->addWidget(note("No skills"));
+    if (any) return;
+    // No skills: the five Active and four Passive slots, empty.
+    for (const auto& [kind, count] : {std::pair{"Active", 5}, std::pair{"Passive", 4}}) {
+        v->addWidget(subhead(kind));
+        QGridLayout* grid = gridOf(v, 3);
+        grid->setHorizontalSpacing(10);
+        grid->setColumnStretch(2, 1);
+        for (int r = 0; r < count; ++r) {
+            grid->addWidget(small("Empty slot"), r, 0);
+            grid->addWidget(placeholder(34, {}), r, 1);
+        }
+    }
 }
 
 // The follower with its innate skill beside it, and the two equipped skills under them.
@@ -478,25 +540,36 @@ void SummaryPage::addFollower(QVBoxLayout* column) {
     FollowerEditor* editor = src_.follower;
     const QString name = editor->followerName();
     const QStringList skills = editor->slotSkills();
-    if (skills.isEmpty() && (name.isEmpty() || name == "No follower")) {
-        v->addWidget(note("No follower"));
-        return;
-    }
-    auto skill = [this, editor, &skills](int k) {
-        return chip(followerSkillImage(skills[k].toStdString()), 28, skills[k].toHtmlEscaped(),
-                    [editor, k](QWidget* w) { editor->showSkillCardAt(k, globalRect(w)); }, [editor] { editor->hideSkillCard(); });
+    const bool none = skills.isEmpty() && (name.isEmpty() || name == "No follower");
+    // Each skill's picture with its label over its name (owner, 2026-12-06: labels beside the names wrapped them over
+    // four lines and the page no longer fit); the innate one's name on one line, beside the follower.
+    const char* labels[] = {"Innate Follower skill", "Follower Skill 1", "Follower Skill 2"};
+    auto skill = [this, editor, &skills, &labels](int k) {
+        const QString label = QString("<span style=\"color:#8a93a0;\">%1</span><br>").arg(labels[k]);
+        QWidget* c = k >= skills.size() || skills[k].isEmpty()
+                         ? chip(emptySlot(px(28), devicePixelRatioF()), 28, label + "<span style=\"color:#8a93a0;\">Empty</span>", nullptr, nullptr)
+                         : chip(followerSkillImage(skills[k].toStdString()), 28, label + skills[k].toHtmlEscaped(),
+                                [editor, k](QWidget* w) { editor->showSkillCardAt(k, globalRect(w)); }, [editor] { editor->hideSkillCard(); });
+        if (k == 0)
+            for (QLabel* l : c->findChildren<QLabel*>()) l->setWordWrap(false);
+        return c;
     };
+    // The follower with its innate skill beside it, and the two equipped skills side by side under them (owner,
+    // 2026-12-06); empty slots when there is none.
     auto* top = new QHBoxLayout;
-    top->setSpacing(8);
-    top->addWidget(chip(editor->followerPortrait(), 40, "<b>" + name.toHtmlEscaped() + "</b>", nullptr, nullptr));
-    if (!skills.isEmpty() && !skills[0].isEmpty()) top->addWidget(skill(0));
+    top->setSpacing(12);
+    top->addWidget(none ? placeholder(40, "No follower") : chip(editor->followerPortrait(), 40, "<b>" + name.toHtmlEscaped() + "</b>", nullptr, nullptr));
+    top->addWidget(skill(0));
     top->addStretch(1);
     v->addLayout(top);
     auto* equipped = new QHBoxLayout;
-    equipped->setSpacing(8);
-    for (int k = 1; k < skills.size(); ++k)
-        if (!skills[k].isEmpty()) equipped->addWidget(skill(k));
-    equipped->addStretch(1);
+    equipped->setSpacing(12);
+    // Each takes half the section's width, so their names wrap only where the width runs out (owner, 2026-12-06).
+    for (int k = 1; k <= 2; ++k) {
+        QWidget* c = skill(k);
+        c->setSizePolicy(QSizePolicy::Expanding, c->sizePolicy().verticalPolicy());
+        equipped->addWidget(c, 1, Qt::AlignTop);
+    }
     v->addLayout(equipped);
 }
 
@@ -506,10 +579,7 @@ void SummaryPage::addConfig(QVBoxLayout* column) {
     QVBoxLayout* v = section(column, "Config", "Config", "#f1d27a");
     QWidget* box = v->parentWidget();
     box->setObjectName("summaryConfig");
-    box->setStyleSheet("QFrame#summaryConfig { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #16263f, stop:1 #0b1424);"
-                       " border: 1px solid rgba(214, 162, 30, 120); border-radius: 3px; }"
-                       " QLabel#summaryJump { border-left: 3px solid #d6a21e; padding-left: 6px; }"
-                       " QLabel#configName { color: #c9d0da; } QLabel#configSet { color: #f1d27a; font-weight: 600; }");
+    box->setStyleSheet(box->styleSheet() + " QLabel#configName { color: #c9d0da; } QLabel#configSet { color: #f1d27a; font-weight: 600; }");
     box->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     column->setAlignment(box, Qt::AlignLeft);
     const nlohmann::json cfg = build_->value("config", nlohmann::json::object());
@@ -567,10 +637,20 @@ void SummaryPage::showItemCard(QWidget* hovered, const QString& key, std::functi
 void SummaryPage::addGear(QVBoxLayout* column) {
     QVBoxLayout* v = section(column, "Gear", "Gear");
     GearEditor* gear = src_.gear;
-    QGridLayout* grid = gridOf(v, 4);
+    // Centred in the section (owner, 2026-12-06: the slate board below is wider and left a gap on the right).
+    auto* row = new QHBoxLayout;
+    row->setContentsMargins(0, 0, 0, 0);
+    auto* grid = new QGridLayout;
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setSpacing(4);
+    row->addStretch(1);
+    row->addLayout(grid);
+    row->addStretch(1);
+    v->addLayout(row);
     int i = 0;
     for (const QString& slot : GearEditor::wornSlots()) {
         auto* tile = new ItemTile;
+        gearTiles_.push_back(tile);
         tile->setObjectName("summaryGear");
         tile->setFixedSize(px(66), px(90));
         tile->setDraggable(false);
@@ -586,8 +666,26 @@ void SummaryPage::addGear(QVBoxLayout* column) {
             itemHover_ = nullptr;
             itemCard_->hide();
         });
-        place(grid, tile, i++, 2, false);
+        grid->addWidget(tile, i / 2, i % 2);
+        ++i;
     }
+}
+
+// With Gear and Slates in a column of their own, the gear tiles grow until that column is as tall as the tallest other
+// one (owner, 2026-12-06: it ended well short of them), up to 1.6 times their size and no wider than the column was.
+void SummaryPage::growGear(QVBoxLayout* gearColumn, const std::vector<QVBoxLayout*>& others) {
+    if (gearTiles_.empty()) return;
+    int target = 0;
+    for (QVBoxLayout* c : others) target = std::max(target, c->sizeHint().height());
+    const int rows = (static_cast<int>(gearTiles_.size()) + 1) / 2;
+    const int extra = target - gearColumn->sizeHint().height();
+    if (extra <= rows) return;
+    // No wider than the column already is (the slate board sets it): the section's margins and the tiles' gap aside.
+    const int widest = (gearColumn->sizeHint().width() - 16 - 4) / 2;
+    const int h = std::min({px(90) + extra / rows, px(90 * 1.6), widest * 90 / 66});
+    if (h <= px(90)) return;
+    const int w = h * 66 / 90;
+    for (ItemTile* t : gearTiles_) t->setFixedSize(w, h);
 }
 
 void SummaryPage::addTalents(QVBoxLayout* column) {
@@ -599,7 +697,15 @@ void SummaryPage::addTalents(QVBoxLayout* column) {
             addTalentPage(v, page, pages[page]);
             any = true;
         }
-    if (!any) v->addWidget(note("No talent pages"));
+    if (!any)   // the four pages' places, empty, with their core talent slots (two on the first page)
+        for (int page = 0; page < 4; ++page) {
+            auto* head = new QHBoxLayout;
+            head->setSpacing(4);
+            head->addWidget(placeholder(28, page == 0 ? "No talent page" : "Empty"));
+            for (int c = 0; c < (page == 0 ? 2 : 1); ++c) head->addWidget(placeholder(30, {}));
+            head->addStretch(1);
+            v->addLayout(head);
+        }
 }
 
 // A talent page: its god or profession with the points spent and its core talents, then its talents' pictures.
@@ -621,9 +727,16 @@ void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json
                           nullptr, nullptr);
     for (QLabel* l : title->findChildren<QLabel*>()) l->setWordWrap(false);   // the name on one line, the cores after it
     head->addWidget(title);
-    for (const auto& [tier, core] : editor->summaryCores(page))
+    for (const auto& [tier, core] : editor->summaryCores(page)) {
+        if (core.isEmpty()) {   // no core talent chosen: an empty slot with a +, as the Talents tab shows it
+            QWidget* empty = chip(emptySlot(px(30), devicePixelRatioF()), 30, {}, nullptr, nullptr);
+            empty->setToolTip("No core talent chosen");
+            head->addWidget(empty);
+            continue;
+        }
         head->addWidget(chip(coreTalentImage(slug, core.toStdString()), 30, {},
                              [editor, page, tier](QWidget* w) { editor->showSummaryCard(page, -1, tier, w); }, hide));
+    }
     head->addStretch(1);
     box->addLayout(head);
     QGridLayout* grid = gridOf(box, 1);
@@ -641,11 +754,16 @@ void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json
 void SummaryPage::addSlates(QVBoxLayout* column) {
     QVBoxLayout* v = section(column, "Slates", "Slates");
     SlateEditor* editor = src_.slates;
-    if (editor->boardSlates().empty()) {
-        v->addWidget(note("No slates on the board"));
+    const int kCell = px(34);
+    if (editor->boardSlates().empty()) {   // the empty board
+        auto* board = new QLabel;
+        board->setObjectName("summaryPicture");
+        board->setPixmap(editor->boardPicture(kCell));
+        board->setFixedSize(6 * kCell, 6 * kCell);
+        board->setToolTip("No slates on the board");
+        v->addWidget(board, 0, Qt::AlignLeft);
         return;
     }
-    const int kCell = px(34);
     auto* board = new SlateBoardView(editor->boardPicture(kCell), kCell, [editor](int c, int r) { return editor->slateAtCell(c, r); });
     for (int r = 0; r < 6 && !board->property("hoverPoint").isValid(); ++r)
         for (int c = 0; c < 6; ++c)
@@ -671,8 +789,14 @@ void SummaryPage::addPacts(QVBoxLayout* column) {
     PactEditor* editor = src_.pacts;
     std::map<int, std::vector<PactEditor::SummaryPlace>> byPact;
     for (const PactEditor::SummaryPlace& p : editor->summaryPlaces()) byPact[p.pick.pact].push_back(p);
-    if (byPact.empty()) {
-        v->addWidget(note("No Pactspirits"));
+    if (byPact.empty()) {   // three Pactspirit slots and their chains, empty
+        for (int pact = 0; pact < 3; ++pact) {
+            v->addWidget(placeholder(34, pact == 0 ? "No Pactspirits" : "Empty"));
+            auto* chain = new LinkedRow;
+            for (const int size : {22, 22, 28, 28, 28, 32}) chain->add(placeholder(size, {}));
+            chain->finish();
+            v->addWidget(chain);
+        }
         return;
     }
     auto hide = [editor] { editor->hideSummaryCard(); };
