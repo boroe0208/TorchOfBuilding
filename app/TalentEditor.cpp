@@ -5,6 +5,7 @@
 #include "Effects.h"
 #include "HoverStyle.h"
 #include "Searchable.h"
+#include "Theme.h"
 
 #include "PrismDialog.h"
 #include "SlateEditor.h"
@@ -202,7 +203,7 @@ private:
         setObjectName("talentCard");
         setAttribute(Qt::WA_ShowWithoutActivating);
         roundHoverCard(this);
-        setStyleSheet("#talentCard { border-radius: 6px; border: 1px solid #44454b; background: qlineargradient(x1:0, y1:0, x2:0, "
+        setStyleSheet("#talentCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid #44454b; background: qlineargradient(x1:0, y1:0, x2:0, "
                       "y2:1, stop:0 #232428, stop:1 #1c1d21); }");
         auto* outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
@@ -218,7 +219,7 @@ constexpr int kRows = 5;
 constexpr int kPageLevel[4] = {1, 26, 50, 70};   // character level each Talent Page opens at (owner)
 constexpr int kDefaultLevel = 100;
 constexpr int kMaxPoints = 115;
-constexpr int kExtraPoints = 16;
+constexpr int kExtraPoints = 16;   // Treasure Troves, Path of Progression and the like: always counted (owner)
 // The board's proportions, as in game (owner, 2026-11-08: ours were too big). A talent's disc is kDisc of its button
 // (the rest is room for the hover halo); the game's columns are 2.77 discs apart and its rows 1.23, and the ruler runs
 // 1.17 discs above the first row. In buttons: the gaps between them, the ruler's height over the first row's centre,
@@ -226,12 +227,19 @@ constexpr int kExtraPoints = 16;
 constexpr double kDisc = 0.8;
 constexpr double kGapX = 2.77 * kDisc - 1, kGapY = std::max(0.0, 1.23 * kDisc - 1) + 0.02, kRuler = 1.17 * kDisc;
 constexpr double kTop = 1.25;   // with a strip between the header and the ruler for the warnings box
-// Dark glass, as the game's Reselect and Reset buttons.
-const char* const kGlassButton = "QPushButton { color: #eef0f4; font-size: 15px; border: 1px solid rgba(255,255,255,80); border-radius: 2px;"
-                                 " padding: 6px 30px; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(96,98,106,215),"
-                                 " stop:0.55 rgba(52,54,60,215), stop:1 rgba(30,31,36,215)); } QPushButton:hover { border-color: "
-                                 "rgba(255,255,255,170); } QPushButton:pressed { background: rgba(20,21,24,230); } QPushButton:disabled {"
-                                 " color: rgba(238,240,244,90); border-color: rgba(255,255,255,30); }";   // Treasure Troves, Path of Progression and the like: always counted (owner)
+// Dark glass, as the game's Reselect and Reset buttons (the board's colours in every theme; corners follow the App
+// style).
+void glassButton(QPushButton* b) {
+    theme::onChange(b, [b] {
+        b->setStyleSheet(QString("QPushButton { color: #eef0f4; font-size: 15px; border: 1px solid rgba(255,255,255,80); "
+                                 "border-radius: %1px; padding: 6px 30px; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                                 "stop:0 rgba(96,98,106,215), stop:0.55 rgba(52,54,60,215), stop:1 rgba(30,31,36,215)); } "
+                                 "QPushButton:hover { border-color: rgba(255,255,255,170); } QPushButton:pressed { background: "
+                                 "rgba(20,21,24,230); } QPushButton:disabled { color: rgba(238,240,244,90); border-color: "
+                                 "rgba(255,255,255,30); }")
+                             .arg(theme::radiusSmall()));
+    });
+}
 
 // Talent points at a character level: one per level from level 2, plus the extra points, 115 at most (owner).
 int pointsAtLevel(int level) { return std::min(kMaxPoints, std::max(0, level - 1) + kExtraPoints); }
@@ -684,7 +692,7 @@ protected:
                 else bevel.setColorAt(0, QColor(52, 54, 60)), bevel.setColorAt(1, QColor(20, 21, 24));
                 painter.setPen(QPen(c < reached ? QColor(250, 250, 252, 200) : QColor(96, 98, 104), 1));
                 painter.setBrush(bevel);
-                painter.drawRoundedRect(box, 2, 2);
+                painter.drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
                 painter.setPen(c < reached ? QColor(20, 22, 28) : QColor(226, 228, 232));
                 painter.drawText(box, Qt::AlignCenter, QString::number(3 * c));
             }
@@ -700,7 +708,7 @@ protected:
                 fill.setAlpha(f.dashed ? 45 : 35);
                 painter.setBrush(fill);
                 painter.setPen(QPen(f.colour.lighter(130), 3 * scale, f.dashed ? Qt::DashLine : Qt::SolidLine));
-                painter.drawRoundedRect(box, 6, 6);
+                painter.drawRoundedRect(box, theme::radius(), theme::radius());
             }
         // As in game, a met link is a thin line in the page's colour, the others thin and black.
         for (const Link& l : links) {
@@ -1189,7 +1197,7 @@ public:
         if (!current.empty()) {
             auto* cancel = new QPushButton("Cancel");
             cancel->setObjectName("pickCancel");
-            cancel->setStyleSheet(kGlassButton);
+            glassButton(cancel);
             connect(cancel, &QPushButton::clicked, this, [this] {
                 if (cancelled) cancelled();
             });
@@ -1308,8 +1316,9 @@ public:
             card->setFixedWidth(260);
             card->setMinimumHeight(360);
             card->setStyleSheet(QString("#card { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2b2d33, stop:1 "
-                                        "%1); border: 2px solid %2; border-radius: 6px; }")
-                                    .arg(chosen ? "#25361f" : "#1b1d22", chosen ? "#6cf04a" : "#8a7440"));
+                                        "%1); border: 2px solid %2; border-radius: %3px; }")
+                                    .arg(chosen ? "#25361f" : "#1b1d22", chosen ? "#6cf04a" : "#8a7440")
+                                    .arg(theme::radius()));
             auto* v = new QVBoxLayout(card);
             auto* orb = new QLabel(name.left(1));
             orb->setFixedSize(64, 64);
@@ -1483,13 +1492,20 @@ TalentEditor::TalentEditor(const nlohmann::json& boards, const nlohmann::json& p
     // The warnings box: floats at the top over the board (TalentScreen places it), so warnings never move the board.
     auto* messages = new QFrame(screen_);
     messages->setObjectName("talentMessages");
-    messages->setStyleSheet("#talentMessages { background: rgba(14,15,19,228); border: 1px solid rgba(224,160,48,170); border-radius: 6px; }");
+    theme::onChange(messages, [messages] {
+        messages->setStyleSheet(QString("#talentMessages { background: rgba(14,15,19,228); border: 1px solid rgba(224,160,48,170); "
+                                        "border-radius: %1px; }")
+                                    .arg(theme::radius()));
+    });
     auto* messageLayout = new QVBoxLayout(messages);
     messageLayout->setContentsMargins(12, 8, 12, 8);
     messageLayout->setSpacing(4);
     warnings_ = new QLabel;
     warnings_->setWordWrap(true);
-    warnings_->setStyleSheet("QLabel { color: #f07070; font-size: 13px; background: transparent; }");
+    theme::onChange(warnings_, [w = warnings_] {
+        w->setStyleSheet(
+            QString("QLabel { color: %1; font-size: 13px; background: transparent; }").arg(theme::current().error.name()));
+    });
     messageLayout->addWidget(warnings_);
     notice_ = new QLabel;
     notice_->setWordWrap(true);
@@ -1498,7 +1514,7 @@ TalentEditor::TalentEditor(const nlohmann::json& boards, const nlohmann::json& p
     updateMessages();
     messageLayout->addWidget(notice_);
     cancelPlace_ = new QPushButton("Cancel placing");
-    cancelPlace_->setStyleSheet(kGlassButton);
+    glassButton(cancelPlace_);
     cancelPlace_->setVisible(false);
     updateMessages();
     connect(cancelPlace_, &QPushButton::clicked, this, [this] { stopPlacing(); });
@@ -1578,7 +1594,7 @@ TalentEditor::TalentEditor(const nlohmann::json& boards, const nlohmann::json& p
         row.reselect->setObjectName(QString("reselect%1").arg(r));
         row.reset->setObjectName(QString("reset%1").arg(r));
         for (QPushButton* b : {row.reselect, row.reset}) {
-            b->setStyleSheet(kGlassButton);
+            glassButton(b);
             b->setMinimumWidth(150);
             pick->addWidget(b);
         }
@@ -1596,12 +1612,16 @@ TalentEditor::TalentEditor(const nlohmann::json& boards, const nlohmann::json& p
         for (QPushButton* b : {row.prism, row.inverse}) {
             b->setMinimumSize(170, 34);
             // As in game: a pale button with a thin light edge (Install Prism), dark glass when it cannot be used.
-            b->setStyleSheet("QPushButton { color: #15171c; font-size: 14px; border: 1px solid rgba(255,255,255,170); border-radius: 2px;"
-                             " padding: 4px 14px; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f2f3f5, stop:0.6 #d4d6db,"
-                             " stop:1 #aeb1b8); } QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ffffff,"
-                             " stop:1 #cfd2d8); border-color: #ffffff; } QPushButton:pressed { background: #a4a8b2; }"
-                             " QPushButton:disabled { color: #8a8d94; border-color: rgba(255,255,255,40); background: qlineargradient("
-                             "x1:0, y1:0, x2:1, y2:1, stop:0 rgba(70,72,78,200), stop:1 rgba(34,35,39,200)); }");
+            theme::onChange(b, [b] {
+                b->setStyleSheet(QString("QPushButton { color: #15171c; font-size: 14px; border: 1px solid rgba(255,255,255,170); "
+                                         "border-radius: %1px; padding: 4px 14px; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                                         "stop:0 #f2f3f5, stop:0.6 #d4d6db, stop:1 #aeb1b8); } QPushButton:hover { background: "
+                                         "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ffffff, stop:1 #cfd2d8); border-color: "
+                                         "#ffffff; } QPushButton:pressed { background: #a4a8b2; } QPushButton:disabled { color: "
+                                         "#8a8d94; border-color: rgba(255,255,255,40); background: qlineargradient(x1:0, y1:0, x2:1, "
+                                         "y2:1, stop:0 rgba(70,72,78,200), stop:1 rgba(34,35,39,200)); }")
+                                     .arg(theme::radiusSmall()));
+            });
             install->addWidget(b);
         }
         top->addLayout(install);
@@ -2259,7 +2279,8 @@ void TalentEditor::refreshWarnings() {
                         .arg(spent()).arg(available).arg(build_->value("character_level", kDefaultLevel) - 1).arg(kExtraPoints));
     QStringList shown;
     for (const QString& i : issues)   // "Level required" is a reminder, the rest rule breaks
-        shown << QString("<span style=\"color:%1\">").arg(i.startsWith("Level required") ? checkcolour::kName : "#e05555") +
+        shown << QString("<span style=\"color:%1\">")
+                         .arg(i.startsWith("Level required") ? checkcolour::name() : theme::current().error.name()) +
                      i.toHtmlEscaped() + "</span>";
     for (const QString& m : missing) shown << checkcolour::span(m.toHtmlEscaped());
     warnings_->setText(shown.join("<br>"));
@@ -2803,7 +2824,7 @@ QPixmap TalentEditor::miniTree(int page, int node, qreal dpr) const {
         const bool reached = c < canvas->reached;
         p.setPen(QPen(reached ? QColor(250, 250, 252, 200) : QColor(96, 98, 104), 1));
         p.setBrush(c == furthest && reached ? QColor(255, 255, 255) : reached ? QColor(180, 182, 188) : QColor(34, 36, 40));
-        p.drawRoundedRect(box, 2, 2);
+        p.drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
         p.setPen(reached ? QColor(20, 22, 28) : QColor(226, 228, 232));
         p.drawText(box, Qt::AlignCenter, QString::number(3 * c));
     }
@@ -2819,7 +2840,7 @@ QPixmap TalentEditor::miniTree(int page, int node, qreal dpr) const {
         fill.setAlpha(35);
         p.setBrush(fill);
         p.setPen(QPen(fr.colour.lighter(130), std::max(1.0, node * 0.06)));
-        p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 4, 4);
+        p.drawRoundedRect(box.adjusted(1, 1, -1, -1), theme::radiusSmall(), theme::radiusSmall());
     }
     auto cellOf = [&row](const QWidget* w) -> std::pair<int, int> {
         for (int c = 0; c < kCols; ++c)

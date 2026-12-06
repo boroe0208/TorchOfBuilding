@@ -1,6 +1,7 @@
 #include "NotesPage.h"
 
 #include "CheckColour.h"
+#include "Theme.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -117,6 +118,10 @@ NotesEdit::NotesEdit(QWidget* parent) : QTextEdit(parent) {
     // on when the box has nothing of its own to undo).
     setUndoRedoEnabled(false);
     setAcceptRichText(true);
+    // The theme's paper: the note colours are fixed, so Light's box is a lighter grey than its other boxes.
+    theme::onChange(this, [this] {
+        setStyleSheet(QString("QTextEdit { background: %1; color: %2; }").arg(theme::current().paper.name(), theme::current().text.name()));
+    });
 }
 
 // Pasted rich text comes in as the stored subset: a web page's fonts, sizes, links and pictures are dropped.
@@ -214,7 +219,10 @@ NotesPage::NotesPage(QWidget* parent) : QWidget(parent) {
     connect(plain, &QToolButton::clicked, this, [this] { format([this] { changeFormat(edit_, [](QTextCharFormat& c) { c.clearForeground(); }); }); });
     for (const auto& [name, hex] : colours()) {
         QToolButton* b = button("A", name + " text", "notesColour" + name, false);
-        b->setStyleSheet(QString("QToolButton { color: %1; font-weight: bold; }").arg(hex));
+        // Each colour on the paper it is written on.
+        theme::onChange(b, [b, hex] {
+            b->setStyleSheet(QString("QToolButton { color: %1; background: %2; font-weight: bold; }").arg(hex, theme::current().paper.name()));
+        });
         bar->addWidget(b);
         connect(b, &QToolButton::clicked, this, [this, hex] {
             format([this, hex] { changeFormat(edit_, [hex](QTextCharFormat& c) { c.setForeground(QColor(hex)); }); });

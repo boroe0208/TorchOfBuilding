@@ -5,6 +5,7 @@
 #include "SkillBoard.h"
 #include "SkillCard.h"
 #include "SkillPicker.h"
+#include "Theme.h"
 #include "GameImages.h"
 #include "HeroEditor.h"
 #include "NewItemWizard.h"
@@ -110,7 +111,7 @@ QString changeText(double base, double now) {
     if (base <= 0.0) return dpsText(now) + " DPS";
     const double change = now / base - 1.0;
     QString pct = (change >= 0 ? "+" : "") + QString::number(change * 100.0, 'f', 2) + "%";
-    const QString color = change > 1e-9 ? "#3aa655" : change < -1e-9 ? "#e05555" : "";
+    const QString color = std::abs(change) > 1e-9 ? theme::changeColour(change) : QString();
     if (!color.isEmpty()) pct = "<span style='color:" + color + "'>" + pct + "</span>";
     return dpsText(now) + " DPS (" + pct + ")";
 }
@@ -139,7 +140,7 @@ public:
         const bool same = std::abs(change) < 5e-5;
         const QString text = same ? QString("±0%") : (change > 0 ? "+" : "") + QString::number(change * 100.0, 'f', 2) + "%";
         painter->save();
-        painter->setPen(same ? option.palette.color(QPalette::PlaceholderText) : change > 0 ? QColor(58, 166, 85) : QColor(224, 85, 85));
+        painter->setPen(same ? option.palette.color(QPalette::PlaceholderText) : change > 0 ? theme::current().gain : theme::current().loss);
         painter->drawText(option.rect.adjusted(0, 0, -8, 0), Qt::AlignRight | Qt::AlignVCenter, text);
         painter->restore();
     }
@@ -532,7 +533,10 @@ QWidget* SkillsEditor::withModifiedLevel(QSpinBox* box) {
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(4);
     auto* label = new QLabel;
-    label->setStyleSheet("color: #3cc8b4; font-weight: bold;");
+    // Teal, made readable on a light window.
+    theme::onChange(label, [label] {
+        label->setStyleSheet("color: " + theme::css(theme::readable(QColor("#3cc8b4"), theme::current().window)) + "; font-weight: bold;");
+    });
     label->setToolTip("The level with every \"+X Skill Level\" modifier (what the DPS uses)");
     label->hide();
     row->addWidget(box);
@@ -1007,7 +1011,7 @@ SkillsEditor::SkillsEditor(const nlohmann::json& skillData, const nlohmann::json
         ammoPick_[k] = name;
         ammoLevel_[k] = levelBox([this, k] { return ammoEntry(k); });
         auto* note = new QLabel(k == 2 ? "Magnificent / Noble" : "");
-        note->setStyleSheet("color: #8a88a0;");
+        theme::onChange(note, [note] { note->setStyleSheet("color: " + theme::css(theme::current().muted) + ";"); });
         ammoNote_[k] = note;
         auto* row = new QWidget;
         auto* rowLayout = new QHBoxLayout(row);

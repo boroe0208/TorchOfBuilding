@@ -1,5 +1,6 @@
 #include "PactEditor.h"
 #include "Searchable.h"
+#include "Theme.h"
 
 #include "CraftDialog.h"
 #include "GameImages.h"
@@ -384,6 +385,12 @@ const QColor kSelected(246, 214, 136);   // gold, as the game marks a chosen nod
 
 using Card = PactCard;
 
+// The notes a card ends with. The hint is a marker (the Summary drops those notes); the card draws it in the theme's
+// card grey.
+const QColor kNoteHint(150, 154, 166);
+const QColor kNoteOff(255, 120, 110);
+const QColor kNoteWarn(255, 190, 90);
+
 struct CardTheme {
     QColor top, bottom, border, title, mark;
 };
@@ -416,7 +423,7 @@ protected:
         fill.setColorAt(1, t.bottom);
         g.setPen(QPen(t.border, 1));
         g.setBrush(fill);
-        g.drawRoundedRect(box, 6, 6);
+        g.drawRoundedRect(box, theme::radius(), theme::radius());
         for (const Piece& piece : pieces_) {
             if (piece.rule) {
                 QLinearGradient rule(piece.rect.topLeft(), piece.rect.topRight());
@@ -528,11 +535,6 @@ private:
     std::vector<Piece> pieces_;
 };
 
-// The notes a card ends with.
-const QColor kNoteHint(150, 154, 166);
-const QColor kNoteOff(255, 120, 110);
-const QColor kNoteWarn(255, 190, 90);
-
 // Shows the hover card of the tile (an inventory's, or a dropdown's entry) under the mouse, at once, and hides it off
 // the tiles.
 class TileCards : public QObject {
@@ -642,11 +644,14 @@ const std::pair<const char*, const char*> kPactKinds[] = {{"All", ""},          
                                                           {"Other", "other"}};
 
 // The level buttons: the chosen one gold, as the game marks a chosen level.
-constexpr const char* kLevelStyle = R"(
+QString levelStyle() {
+    return QString(R"(
 QPushButton { min-width: 30px; max-width: 44px; padding: 5px 0; font-weight: bold; }
-QPushButton:checked { color: #1c1404; border: 1px solid #ffe3a0; border-radius: 3px;
+QPushButton:checked { color: #1c1404; border: 1px solid #ffe3a0; border-radius: %1px;
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f6d688, stop:1 #c8963a); }
-)";
+)")
+        .arg(theme::radiusSmall());
+}
 
 // A Fate inventory tile: the Fate's picture on the left and its whole name beside it, wrapped over up to three lines
 // (the names run to 32 characters; under the picture they were cut to "Critical Strik...").
@@ -667,7 +672,7 @@ public:
         // Dark tiles, gold when chosen; a stripe of the tile's colour (kind or rarity) down the left.
         p->setPen(QPen(selected ? QColor("#c99a4a") : hovered ? QColor("#888888") : QColor("#3a3a3a"), 1.0));
         p->setBrush(selected ? QColor("#5a4a2a") : QColor("#26262a"));
-        p->drawRoundedRect(box, 3, 3);
+        p->drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
         p->setPen(Qt::NoPen);
         p->setBrush(colour);
         p->drawRoundedRect(QRectF(box.left() + 1, box.top() + 4, 3, box.height() - 8), 1.5, 1.5);
@@ -1049,7 +1054,7 @@ void PactBoard::paintEvent(QPaintEvent*) {
             const QRectF box(c.x() - text.width() / 2, c.y() + r + 4, text.width(), text.height());
             g.setPen(Qt::NoPen);
             g.setBrush(QColor(10, 14, 26, 210));
-            g.drawRoundedRect(box, 4, 4);
+            g.drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
             g.setPen(QColor(240, 240, 240));
             g.drawText(box, Qt::AlignCenter, v.label);
         }
@@ -1241,7 +1246,7 @@ PactEditor::PactEditor(const nlohmann::json& pacts, const nlohmann::json& fates,
     pactHead->addLayout(pactNames, 1);
     pactLayout->addLayout(pactHead);
     levelRow_ = new QWidget;
-    levelRow_->setStyleSheet(kLevelStyle);
+    theme::onChange(levelRow_, [row = levelRow_] { row->setStyleSheet(levelStyle()); });
     auto* levelLayout = new QHBoxLayout(levelRow_);
     levelLayout->setContentsMargins(0, 2, 0, 2);
     levelLayout->setSpacing(4);
@@ -1466,7 +1471,7 @@ PactEditor::PactEditor(const nlohmann::json& pacts, const nlohmann::json& fates,
     side->addWidget(lines_);
     warnings_ = new QLabel;
     warnings_->setWordWrap(true);
-    warnings_->setStyleSheet("color: #e05555");
+    theme::onChange(warnings_, [w = warnings_] { w->setStyleSheet("color: " + theme::current().error.name()); });
     side->addWidget(warnings_);
     side->addStretch(1);
     auto* sideBox = new QWidget;

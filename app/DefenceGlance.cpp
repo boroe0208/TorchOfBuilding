@@ -1,5 +1,7 @@
 #include "DefenceGlance.h"
 
+#include "Theme.h"
+
 #include <QApplication>
 #include <QLinearGradient>
 #include <QPainter>
@@ -235,7 +237,7 @@ void DefenceGlance::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const double t = clock_.elapsed() / 1000.0;
-    const QColor text = QApplication::palette().color(QPalette::Text);
+    const QColor text = theme::current().text;
     const int w = width();
 
     const double current = currentLife_ >= 0.0 ? std::min(currentLife_, d_.unsealedLife) : d_.unsealedLife;
@@ -289,7 +291,7 @@ void DefenceGlance::paintEvent(QPaintEvent*) {
     if (d_.lifeSealNeeded > 100.0 + 1e-9) over << QString("%1% of Life").arg(d_.lifeSealNeeded, 0, 'f', 1);
     if (!over.isEmpty()) {
         p.setFont(this->font());
-        p.setPen(QColor(224, 85, 85));
+        p.setPen(theme::current().error);
         p.drawText(QRect(4, kTop + kHexHeight + kTextGap + 3 * line + 6, w - 8, 3 * fontMetrics().lineSpacing()),
                    Qt::TextWordWrap,
                    "The enabled passive skills seal " + over.join(" and ") +

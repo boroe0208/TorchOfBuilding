@@ -1,4 +1,5 @@
 #include "HoverStyle.h"
+#include "Theme.h"
 
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
@@ -25,7 +26,7 @@ void feedback(const QStyleOption* o, QPainter* p, const QRect& r) {
     p->setBrush(tint);
     tint.setAlpha(230);
     p->setPen(QPen(tint, 1.5));
-    p->drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 3, 3);
+    p->drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), theme::radiusSmall(), theme::radiusSmall());
     p->restore();
 }
 
@@ -72,9 +73,9 @@ void HoverStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption* o, QPain
     if (pe == PE_PanelTipLabel) {
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(QPen(o->palette.color(QPalette::ToolTipText).darker(160), 1));
+        p->setPen(QPen(theme::current().cardBorder, theme::kBorder));
         p->setBrush(o->palette.color(QPalette::ToolTipBase));
-        p->drawRoundedRect(QRectF(o->rect).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+        p->drawRoundedRect(QRectF(o->rect).adjusted(0.5, 0.5, -0.5, -0.5), theme::radius(), theme::radius());
         p->restore();
         return;
     }

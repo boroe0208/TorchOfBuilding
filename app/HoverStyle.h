@@ -5,7 +5,8 @@
 // Fusion with clear hover and press feedback (tester: buttons and dropdowns felt dead): a hovered button, dropdown,
 // spin box or tab gets a tint and an outline in the highlight colour, a pressed one a stronger tint, and buttons
 // show the hand cursor. Widgets with their own style sheets set their own :hover.
-// Qt's own tooltips get rounded corners (6 px), as the app's hover cards have (owner, 2026-11-08: one corner style).
+// Qt's own tooltips get corners of theme::radius() (rounded in the Soft App style), as the app's hover cards have (owner, 2026-11-08: one corner
+// style). Widgets the app style sheet (Theme.cpp) styles get its :hover instead.
 class QWidget;
 
 // A hover card window with rounded corners: see-through outside its style sheet's "border-radius" box. A see-through

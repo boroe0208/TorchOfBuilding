@@ -10,6 +10,7 @@
 #include "SkillBoard.h"
 #include "SkillCard.h"
 #include "SkillPicker.h"
+#include "Theme.h"
 #include "tob/Upgrades.h"
 
 #include <QApplication>
@@ -403,8 +404,12 @@ HeroEditor::HeroEditor(const nlohmann::json& traitData, const nlohmann::json& cr
     resetRow->addStretch();
     reset_ = new QPushButton("Reset All");
     reset_->setToolTip("Unpick every trait (the base trait stays)");
-    reset_->setStyleSheet("QPushButton { background: rgba(255,255,255,30); color: #f0ecf4; border: 1px solid rgba(255,255,255,90);"
-                          " padding: 8px 30px; } QPushButton:hover { background: rgba(255,255,255,55); }");
+    theme::onChange(reset_, [b = reset_] {   // the Hero page's colours in every theme; corners follow the App style
+        b->setStyleSheet(QString("QPushButton { background: rgba(255,255,255,30); color: #f0ecf4; border: 1px solid "
+                                 "rgba(255,255,255,90); border-radius: %1px; padding: 8px 30px; } QPushButton:hover { background: "
+                                 "rgba(255,255,255,55); }")
+                             .arg(theme::radiusSmall()));
+    });
     connect(reset_, &QPushButton::clicked, this, &HeroEditor::resetTraits);
     resetRow->addWidget(reset_);
     boardColumn->addLayout(resetRow);
@@ -590,8 +595,11 @@ void HeroEditor::buildEnhancing(int i) {
     revivalLayout->addWidget(p.baseBoost);   // Revival's base affix boost (owner, 2026-10-31)
     auto* revivalButton = new QPushButton("Memory Revival");
     revivalButton->setCheckable(true);
-    revivalButton->setStyleSheet("QPushButton { background: #1d3f8a; color: #eef2ff; border: 1px solid #6a8ee8; border-radius: 4px;"
-                                 " padding: 6px 16px; } QPushButton:checked { background: #2c5cc8; }");
+    theme::onChange(revivalButton, [revivalButton] {
+        revivalButton->setStyleSheet(QString("QPushButton { background: #1d3f8a; color: #eef2ff; border: 1px solid #6a8ee8; "
+                                             "border-radius: %1px; padding: 6px 16px; } QPushButton:checked { background: #2c5cc8; }")
+                                         .arg(theme::radiusSmall()));
+    });
     connect(revivalButton, &QPushButton::toggled, revivalBoxes_[i], &QWidget::setVisible);
     revivalBoxes_[i]->setVisible(false);
     left->addWidget(revivalButton, 0, Qt::AlignLeft);
@@ -900,7 +908,7 @@ void HeroEditor::refreshRevival(bool lists) {
         p.revival->setEnabled(true);
         p.revivalTier->setEnabled(true);
         p.revivalNote->setText(note);
-        p.revivalNote->setStyleSheet(other >= 0 && !current.isEmpty() ? "color: #e05555;" : "");
+        p.revivalNote->setStyleSheet(other >= 0 && !current.isEmpty() ? "color: " + theme::current().error.name() + ";" : QString());
         p.revivalNote->setVisible(!note.isEmpty());
     }
     updating_ = wasUpdating;
@@ -2033,7 +2041,7 @@ void HeroEditor::clearCard() {
 void HeroEditor::fillMemoryCard(const MemoryView& v, int slot) {
     auto* layout = static_cast<QVBoxLayout*>(card_->layout());
     const QString header = v.rarity >= 0 ? rarityHeader(v.rarity) : "#4a4a4a";
-    card_->setStyleSheet(QString("#heroCard { border-radius: 6px; border: 1px solid #5a4a46; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+    card_->setStyleSheet(QString("#heroCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid #5a4a46; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
                                  "stop:0 %1, stop:0.24 #2c2624, stop:1 #24201f); }")
                              .arg(header));
     auto* head = new QHBoxLayout;
@@ -2102,7 +2110,7 @@ void HeroEditor::showMemoryCard(int slot) {
     clearCard();
     const nlohmann::json& entry = memory(slot);
     if (emptyMemory(entry)) {
-        card_->setStyleSheet("#heroCard { border-radius: 6px; border: 1px solid #4a4a56; background: #1e1f28; }");
+        card_->setStyleSheet("#heroCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid #4a4a56; background: #1e1f28; }");
         card_->layout()->addWidget(cardText(QString("%1 slot").arg(slot < 3 ? kMemorySlots[slot] : "Special"), "color: #ece6de;", 1.3));
         card_->layout()->addWidget(cardText(QString("No memory. Click to pick or make a %1.").arg(kMemoryNames[memoryType(slot)]),
                                             "color: #b8b2c4;"));
@@ -2131,7 +2139,7 @@ void HeroEditor::showTraitCard(const QString& name) {
     if (anchor_.isNull())
         for (int k = 0; k < static_cast<int>(board_->nodes().size()); ++k)
             if (board_->nodes()[k].name == name) anchor_ = QRect(board_->mapToGlobal(board_->nodeRect(k).topLeft()), board_->nodeRect(k).size());
-    card_->setStyleSheet(QString("#heroCard { border-radius: 6px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+    card_->setStyleSheet(QString("#heroCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
                                  "stop:0 #262c44, stop:1 #1a1d2c); }")
                              .arg(accent_.name()));
     auto* layout = static_cast<QVBoxLayout*>(card_->layout());
@@ -2948,7 +2956,7 @@ void HeroEditor::boardHovered(int index) {
     }
     if (n.kind == BoardNode::Ammo) {
         clearCard();
-        card_->setStyleSheet(QString("#heroCard { border-radius: 6px; border: 1px solid %1; background: #1e2130; }").arg(accent_.name()));
+        card_->setStyleSheet(QString("#heroCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid %1; background: #1e2130; }").arg(accent_.name()));
         card_->layout()->addWidget(cardText(QString("Special Ammo slot %1").arg(n.tier + 1), "color: #a8a6b8;"));
         card_->layout()->addWidget(cardText(n.name.isEmpty() ? QString("Empty") : n.name, "color: #ecebf2;", 1.1));
         if (n.tier == 2)
@@ -2960,7 +2968,7 @@ void HeroEditor::boardHovered(int index) {
     }
     if (n.kind == BoardNode::Group && !n.picked) {
         clearCard();
-        card_->setStyleSheet(QString("#heroCard { border-radius: 6px; border: 1px solid %1; background: #1e2130; }").arg(accent_.name()));
+        card_->setStyleSheet(QString("#heroCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid %1; background: #1e2130; }").arg(accent_.name()));
         card_->layout()->addWidget(cardText("Choose one of", "color: #a8a6b8;"));
         for (const QString& name : n.name.split(" / ")) card_->layout()->addWidget(cardText(name, "color: #ecebf2;", 1.1));
         card_->layout()->addWidget(cardText("Click to open them.", "color: #8a88a0;"));

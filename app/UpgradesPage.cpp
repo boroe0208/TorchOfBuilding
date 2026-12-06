@@ -1,4 +1,5 @@
 #include "UpgradesPage.h"
+#include "Theme.h"
 
 #include "tob/Upgrades.h"
 
@@ -140,7 +141,7 @@ void UpgradesPage::calculate() {
         weights_->setItem(r, 1, cell(shortNumber(w.dps), true));
         auto* change = cell(w.used ? percent(w.gain) : "not used", true);
         if (!w.used) {
-            change->setForeground(QColor(200, 50, 50));
+            change->setForeground(theme::current().error);
             change->setToolTip("The calculator does not read this affix (unsupported or no DPS effect).");
         }
         weights_->setItem(r, 2, change);

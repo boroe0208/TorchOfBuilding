@@ -1,5 +1,6 @@
 #include "GearView.h"
 #include "HoverStyle.h"
+#include "Theme.h"
 
 #include <QApplication>
 #include <QDrag>
@@ -47,6 +48,8 @@ Palette colours(const QString& rarity) {
     return {"#445468", "#1e2834", "#dfe5ec", "#2c3542", "#181e26"};
 }
 
+// The tiles and the item cards copy the game's look in every theme (owner, 2026-12-06: the gear hover is the game's
+// tooltip, rarity backgrounds and warm text); only their corners follow the App style.
 const QColor kText("#ece5dc");
 const QColor kDim("#aaa298");
 
@@ -116,10 +119,16 @@ void stylePrimaryButton(QPushButton* button) {
     f.setBold(true);
     button->setFont(f);
     button->setCursor(Qt::PointingHandCursor);
-    button->setStyleSheet("QPushButton { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f0c45a, stop:1 #c8901e);"
-                          " color: #1b1916; border: 1px solid #f6dc8c; border-radius: 4px; padding: 8px 26px; }"
-                          "QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f8d474, stop:1 #d8a02c); }"
-                          "QPushButton:pressed { background: #b88018; }");
+    // The game's gold button in every theme; only its corners follow the App style.
+    theme::onChange(button, [button] {
+        button->setStyleSheet(QString("QPushButton { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f0c45a, "
+                                      "stop:1 #c8901e); color: #1b1916; border: 1px solid #f6dc8c; border-radius: %1px; "
+                                      "padding: 8px 26px; }"
+                                      "QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f8d474, "
+                                      "stop:1 #d8a02c); }"
+                                      "QPushButton:pressed { background: #b88018; }")
+                                  .arg(theme::radiusSmall()));
+    });
 }
 
 ItemTile::ItemTile(QWidget* parent) : QWidget(parent) {
@@ -202,7 +211,7 @@ void ItemTile::paintEvent(QPaintEvent*) {
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     const QRectF r = QRectF(rect()).adjusted(2, 2, -2, -2);
     QPainterPath shape;
-    shape.addRoundedRect(r, 3, 3);
+    shape.addRoundedRect(r, theme::radiusSmall(), theme::radiusSmall());
 
     if (id_ == 0) {
         p.fillPath(shape, QColor("#18212c"));
@@ -347,15 +356,21 @@ void ItemTile::dropEvent(QDropEvent* e) {
 namespace {
 
 // The picker's buttons: small and dark like the tab's, the select toggle gold when on, Delete red (it removes items).
-QPushButton* pickerButton(const QString& text, const QString& accent, QHBoxLayout* row) {
+// They sit on the Gear and Slate boards, so they keep the boards' colours; corners follow the App style.
+QString pickerSheet(const QString& accent) {
+    return QString("QPushButton { background: #18212c; color: #d8d2c6; border: 1px solid #3a4a5c; border-radius: %2px;"
+                   " padding: 3px 10px; }"
+                   "QPushButton:hover { border-color: %1; }"
+                   "QPushButton:checked { background: #3a2f14; color: #f2d070; border-color: #e8c050; }"
+                   "QPushButton:disabled { color: #5d6e80; border-color: #2c3a4a; }")
+        .arg(accent)
+        .arg(theme::radiusSmall());
+}
+
+QPushButton* pickerButton(const QString& text, QHBoxLayout* row) {
     auto* b = new QPushButton(text);
     b->setCursor(Qt::PointingHandCursor);
-    b->setStyleSheet(QString("QPushButton { background: #18212c; color: #d8d2c6; border: 1px solid #3a4a5c; border-radius: 3px;"
-                             " padding: 3px 10px; }"
-                             "QPushButton:hover { border-color: %1; }"
-                             "QPushButton:checked { background: #3a2f14; color: #f2d070; border-color: #e8c050; }"
-                             "QPushButton:disabled { color: #5d6e80; border-color: #2c3a4a; }")
-                         .arg(accent));
+    theme::onChange(b, [b] { b->setStyleSheet(pickerSheet("#e8c050")); });
     row->addWidget(b);
     return b;
 }
@@ -366,17 +381,20 @@ InventoryPicker::InventoryPicker(QWidget* parent) : QWidget(parent) {
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(4);
-    mode_ = pickerButton("Select", "#e8c050", row);
+    mode_ = pickerButton("Select", row);
     mode_->setCheckable(true);
     mode_->setToolTip("Pick several to delete at once: a click ticks or unticks.\n"
                       "Also without it: Ctrl-click adds or removes one, Shift-click adds a run.");
-    all_ = pickerButton("Select all", "#e8c050", row);
+    all_ = pickerButton("Select all", row);
     all_->setToolTip("Tick everything the inventory shows (what the search keeps)");
-    clear_ = pickerButton("Clear", "#e8c050", row);
+    clear_ = pickerButton("Clear", row);
     clear_->setToolTip("Untick everything");
-    delete_ = pickerButton("Delete", "#e05555", row);
-    delete_->setStyleSheet(delete_->styleSheet() + "QPushButton:enabled { background: #4a1a1a; color: #f4d2d2; border-color: #a83a3a; }"
-                                                   "QPushButton:enabled:hover { border-color: #ff6a6a; }");
+    delete_ = pickerButton("Delete", row);
+    theme::onChange(delete_, [b = delete_] {
+        b->setStyleSheet(pickerSheet(theme::current().error.name()) +
+                         "QPushButton:enabled { background: #4a1a1a; color: #f4d2d2; border-color: #a83a3a; }"
+                         "QPushButton:enabled:hover { border-color: #ff6a6a; }");
+    });
     delete_->setToolTip("Delete the ticked ones (Delete key); Undo brings them back");
     connect(mode_, &QPushButton::toggled, this, [this](bool on) {
         if (!on) picked_.clear();
@@ -602,18 +620,20 @@ void ItemCardPopup::showCard(const ItemCard& card, const QRect& tileGlobal) {
     v->setContentsMargins(14, 12, 14, 12);
     v->setSpacing(6);
     const Palette c = colours(card.rarity);
-    setStyleSheet(QString("ItemCardPopup { border-radius: 6px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
-                          "stop:0 %2, stop:1 %3); }")
-                      .arg(c.top.name(), c.cardTop.name(), c.cardBottom.name()));
+    const QColor ink = kText, dim = kDim;
+    setStyleSheet(QString("ItemCardPopup { border-radius: %4px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, "
+                          "x2:0, y2:1, stop:0 %2, stop:1 %3); }")
+                      .arg(c.top.name(), c.cardTop.name(), c.cardBottom.name())
+                      .arg(theme::radius()));
 
     auto* head = new QHBoxLayout;
     auto* titles = new QVBoxLayout;
     titles->setSpacing(2);
     titles->addWidget(label(card.name, c.name, 1.35, true));
-    if (!card.typeLine.isEmpty()) titles->addWidget(label(card.typeLine, kDim));
-    if (card.requiredLevel > 0) titles->addWidget(label(QString("Require lv %1").arg(card.requiredLevel), kDim));
+    if (!card.typeLine.isEmpty()) titles->addWidget(label(card.typeLine, dim));
+    if (card.requiredLevel > 0) titles->addWidget(label(QString("Require lv %1").arg(card.requiredLevel), dim));
     if (card.energy > 0) {
-        titles->addWidget(label(QString("Energy %1").arg(card.energy), kText));
+        titles->addWidget(label(QString("Energy %1").arg(card.energy), ink));
         titles->addWidget(new EnergyBar(card.energyMax > 0 ? double(card.energy) / card.energyMax : 1.0));
     }
     head->addLayout(titles, 1);
@@ -639,7 +659,7 @@ void ItemCardPopup::showCard(const ItemCard& card, const QRect& tileGlobal) {
         const auto heading = card.headings.find(row.section);
         if ((details_ || card.bands) && heading != card.headings.end() && (i == 0 || newSection)) {
             // The game's grey band over each section: "Pre-fix (3/3)".
-            QLabel* band = label(heading->second, kDim, 1.05);
+            QLabel* band = label(heading->second, dim, 1.05);
             band->setContentsMargins(8, 3, 8, 3);
             band->setAutoFillBackground(true);
             QPalette pal = band->palette();
@@ -649,7 +669,7 @@ void ItemCardPopup::showCard(const ItemCard& card, const QRect& tileGlobal) {
         } else if (newSection) {
             v->addWidget(rule());
         }
-        const QColor text = row.textColor.isValid() ? row.textColor : kText;
+        const QColor text = row.textColor.isValid() ? row.textColor : ink;
         const QString shown = details_ && !row.detailText.isEmpty() ? row.detailText : row.text;
         if (!row.marker.isValid() && !row.ritual) {
             v->addWidget(label(shown, text));
@@ -690,9 +710,9 @@ void ItemCardPopup::showCard(const ItemCard& card, const QRect& tileGlobal) {
     if (!card.wornIn.isEmpty()) {
         v->addWidget(rule());
         auto* foot = new QHBoxLayout;
-        foot->addWidget(label(card.wornIn, kDim));
+        foot->addWidget(label(card.wornIn, dim));
         foot->addStretch();
-        foot->addWidget(label("Equipped", kDim));
+        foot->addWidget(label("Equipped", dim));
         foot->addStretch();
         v->addLayout(foot);
     }

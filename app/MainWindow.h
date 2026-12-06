@@ -41,6 +41,7 @@ class QMenu;
 class QPlainTextEdit;
 class QTableWidget;
 class QTextBrowser;
+class StatRows;
 class QTreeWidget;
 class QTimer;
 class SkillsEditor;
@@ -190,9 +191,9 @@ private:
     DummyPage* advancedDummy_ = nullptr;   // the Advanced Dummy window's page, once opened
     void openAdvancedDummy();
     ConfigPage* configPage_ = nullptr;
-    QTextBrowser* output_;
+    StatRows* output_;   // the DPS headline (and each Full DPS skill)
     DefenceGlance* defences_ = nullptr;
-    QTextBrowser* defenceStats_ = nullptr;   // Armor, Evasion, resistances and Block under the orbs
+    StatRows* defenceStats_ = nullptr;   // Armor, Evasion, resistances and Block under the orbs
     QTreeWidget* sheet_;    // character sheet: totals by group, each expanding to its sources
     QTreeWidget* calcs_;    // the calculation breakdown, one collapsible section per part
     // Above the Sheet and Calcs: which Full DPS skill they show (hidden with the main skill alone); kept in step.
@@ -200,7 +201,7 @@ private:
     QComboBox* calcsSkill_ = nullptr;
     // The DPS panel: the headline and each Full DPS skill above, a picker, and the picked skill's rows under it.
     QComboBox* dpsSkill_ = nullptr;
-    QTextBrowser* dpsRows_ = nullptr;
+    StatRows* dpsRows_ = nullptr;
     std::vector<std::pair<QString, tob::SkillDpsResult>> detailResults_;
     QTableWidget* lines_;
     QComboBox* lineFilter_;

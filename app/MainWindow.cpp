@@ -24,12 +24,15 @@
 #include "BuildLinks.h"
 #include "GameLog.h"
 #include "CheckColour.h"
+#include "Theme.h"
+#include "StatRows.h"
 
 #include "tob/ModParser.h"
 #include "tob/SkillDps.h"
 #include "tob/Upgrades.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QPointer>
 #include <QAbstractSpinBox>
 #include <QAbstractTextDocumentLayout>
@@ -94,6 +97,7 @@
 #include <QToolBar>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <QEvent>
@@ -110,6 +114,8 @@
 #endif
 
 using namespace tob;
+
+static QIcon importCheckIcon();   // with the import marks, below
 
 namespace {
 
@@ -256,7 +262,7 @@ public:
             if (hover && kids) fill = mix(fill, pal.color(QPalette::Highlight), 0.18);
             p->setPen(Qt::NoPen);
             p->setBrush(fill);
-            p->drawRoundedRect(QRectF(r).adjusted(3, 2, -4, -2), 4, 4);
+            p->drawRoundedRect(QRectF(r).adjusted(3, 2, -4, -2), theme::radiusSmall(), theme::radiusSmall());
             valueFont.setBold(true);
         } else {        // a source kind (depth 2) or a single source (deeper): lighter, beside a guide line
             p->setPen(QPen(mix(text, window, 0.8), 1));
@@ -270,10 +276,11 @@ public:
             if (hover && kids) {
                 p->setPen(Qt::NoPen);
                 p->setBrush(mix(window, pal.color(QPalette::Highlight), 0.15));
-                p->drawRoundedRect(QRectF(r).adjusted(5, 1, -4, -1), 3, 3);
+                const int round = std::min(3, theme::radiusSmall());
+                p->drawRoundedRect(QRectF(r).adjusted(5, 1, -4, -1), round, round);
             }
         }
-        if (value.startsWith('-')) valueInk = QColor(224, 108, 108);
+        if (value.startsWith('-')) valueInk = theme::current().loss;
 
         if (kids) chevron(left + 4, r.center().y() + 0.5, mix(nameInk, window, 0.3));
 
@@ -458,7 +465,7 @@ std::vector<TreeNode> nestSources(const std::vector<tob::SheetSource>& sources) 
     return out;
 }
 
-// Fusion style with a dark or light palette, the same on every Windows version.
+// Fusion style with the theme's palette, the same on every Windows version.
 // Windows draws the title bar itself; DWM switches it to dark (Windows 10 20H1+ and 11).
 bool g_darkTitleBars = false;
 
@@ -520,45 +527,56 @@ public:
     }
 };
 
-void applyTheme(bool dark) {
+// The chosen theme and App style (Theme.h): the palette and style sheet, and the title bars (dark themes dark).
+void applyTheme(const QString& id, theme::Shape shape) {
     static TitleBarFilter* filter = [] {
         auto* f = new TitleBarFilter(qApp);
         qApp->installEventFilter(f);
         return f;
     }();
     (void)filter;
-    g_darkTitleBars = dark;
-    for (QWidget* w : QApplication::topLevelWidgets())
-        if (w->isVisible() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog)) setTitleBarDark(w, dark);
-
     if (!dynamic_cast<HoverStyle*>(QApplication::style())) QApplication::setStyle(new HoverStyle);
-    if (!dark) {
-        QApplication::setPalette(QApplication::style()->standardPalette());
-        return;
+    theme::apply(id, shape);
+    g_darkTitleBars = theme::current().dark;
+    for (QWidget* w : QApplication::topLevelWidgets())
+        if (w->isVisible() && (w->windowType() == Qt::Window || w->windowType() == Qt::Dialog)) setTitleBarDark(w, g_darkTitleBars);
+}
+
+// View > Theme (the colours: Game first, the default on a fresh install) and View > App style (the shapes: Soft, rounded, the default; Square,
+// sharp): one checkable action each, remembered between runs, applied at once.
+void addThemeMenu(QMenu* view) {
+    QMenu* themes = view->addMenu("Theme");
+    themes->setObjectName("themeMenu");
+    QMenu* shapes = view->addMenu("App style");
+    shapes->setObjectName("appStyleMenu");
+    auto* themeGroup = new QActionGroup(themes);
+    auto* shapeGroup = new QActionGroup(shapes);
+    for (const theme::Tokens& t : theme::all()) {
+        QAction* a = themes->addAction(t.name);
+        a->setObjectName("theme_" + t.id);
+        a->setCheckable(true);
+        a->setChecked(t.id == theme::saved());
+        themeGroup->addAction(a);
+        QObject::connect(a, &QAction::triggered, themes, [id = t.id] {
+            theme::save(id);
+            applyTheme(id, theme::shape());
+        });
     }
-    QPalette p;
-    const QColor window(37, 37, 38), base(30, 30, 30), alternate(45, 45, 48), text(220, 220, 220),
-        disabled(128, 128, 128), highlight(42, 130, 218);
-    p.setColor(QPalette::Window, window);
-    p.setColor(QPalette::WindowText, text);
-    p.setColor(QPalette::Base, base);
-    p.setColor(QPalette::AlternateBase, alternate);
-    p.setColor(QPalette::ToolTipBase, alternate);
-    p.setColor(QPalette::ToolTipText, text);
-    p.setColor(QPalette::PlaceholderText, disabled);
-    p.setColor(QPalette::Text, text);
-    p.setColor(QPalette::Button, alternate);
-    p.setColor(QPalette::ButtonText, text);
-    p.setColor(QPalette::BrightText, Qt::red);
-    p.setColor(QPalette::Link, QColor(90, 160, 240));
-    p.setColor(QPalette::Highlight, highlight);
-    p.setColor(QPalette::HighlightedText, Qt::white);
-    p.setColor(QPalette::Mid, QColor(60, 60, 60));
-    p.setColor(QPalette::Dark, QColor(25, 25, 25));
-    p.setColor(QPalette::Light, QColor(70, 70, 70));
-    for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
-        p.setColor(QPalette::Disabled, role, disabled);
-    QApplication::setPalette(p);
+    for (const theme::Shape s : {theme::Shape::Soft, theme::Shape::Square}) {
+        QAction* a = shapes->addAction(theme::shapeName(s));
+        a->setObjectName("appStyle_" + theme::shapeId(s));
+        a->setCheckable(true);
+        a->setChecked(s == theme::savedShape());
+        a->setToolTip(s == theme::Shape::Soft ? "Rounded shapes: soft corners and pills" : "Sharp, boxy blocks: square corners");
+        shapeGroup->addAction(a);
+        QObject::connect(a, &QAction::triggered, shapes, [s] {
+            theme::saveShape(s);
+            applyTheme(theme::current().id, s);
+        });
+    }
+    view->setToolTipsVisible(true);
+    shapes->setToolTipsVisible(true);
+    applyTheme(theme::saved(), theme::savedShape());
 }
 
 nlohmann::json emptyBuild() {
@@ -597,7 +615,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         auto* button = new QToolButton;
         button->setText(text);
         button->setPopupMode(QToolButton::InstantPopup);
-        button->setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }");   // no arrow (testers)
+        // No arrow (testers): the app style sheet's QToolBar rule (Theme.cpp).
         auto* menu = new QMenu(button);
         button->setMenu(menu);
         toolbar->addWidget(button);
@@ -671,14 +689,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     gameImport->setToolTip("Replace the ticked parts of the build (hero, talents, slates, Pactspirits, skills, gear) with "
                            "your character's, read from the game's log (log in to the character first)");
     connect(gameImport, &QAction::triggered, this, [this] { openGameImport(); });
-    // View: dark mode is the default; the choice is remembered between runs.
-    QAction* dark = dropDown("View")->addAction("Dark mode");
-    dark->setCheckable(true);
-    dark->setChecked(QSettings().value("darkMode", true).toBool());
-    applyTheme(dark->isChecked());
-    connect(dark, &QAction::toggled, this, [](bool on) {
-        QSettings().setValue("darkMode", on);
-        applyTheme(on);
+    addThemeMenu(dropDown("View"));   // View > Theme, View > App style
+    // The results' rich text (the DPS rows, the build's summary) takes the theme's colours when written: again on a switch.
+    theme::onChange(this, [this] {
+        recalculate();
+        // Tabs marked by an import's checks take the new theme's amber.
+        if (auto* tabs = findChild<QTabWidget*>("editTabs"))
+            for (int i = 0; i < tabs->count(); ++i)
+                if (!tabs->tabIcon(i).isNull() && tabs->tabBar()->tabTextColor(i).isValid()) {
+                    tabs->tabBar()->setTabTextColor(i, checkcolour::colour());
+                    tabs->setTabIcon(i, importCheckIcon());
+                }
     });
     // Settings: performance options, animations that can be switched off (on by default; remembered between runs).
     QMenu* settingsMenu = dropDown("Settings");
@@ -738,7 +759,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     editTabs->setMinimumWidth(420);
 
     // Right: results and line report.
-    output_ = new QTextBrowser;
+    output_ = new StatRows;
     auto* linesPage = new QWidget;
     auto* linesLayout = new QVBoxLayout(linesPage);
     lineFilter_ = new QComboBox;
@@ -778,10 +799,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     };
     heading("DPS");
     // The headline part is as tall as its text; the picked skill's rows take the rest.
-    output_->setFrameShape(QFrame::NoFrame);
-    output_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    connect(output_->document()->documentLayout(), &QAbstractTextDocumentLayout::documentSizeChanged, this,
-            [this](const QSizeF& size) { output_->setFixedHeight(static_cast<int>(std::ceil(size.height())) + 2); });
+    output_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);   // as tall as its rows
     mainLayout->addWidget(output_);
     dpsSkill_ = new QComboBox;
     dpsSkill_->setObjectName("dpsSkill");
@@ -789,9 +807,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                           "\"Full DPS\" on the Skills tab");
     dpsSkill_->hide();
     mainLayout->addWidget(dpsSkill_);
-    dpsRows_ = new QTextBrowser;
-    dpsRows_->setFrameShape(QFrame::NoFrame);
-    mainLayout->addWidget(dpsRows_, 1);
+    dpsRows_ = new StatRows;
+    mainLayout->addWidget(StatRows::scrolling(dpsRows_), 1);
     heading("Defences");
     // The lower half: the Life and Mana orbs, and the other defences under them.
     auto* defencePage = new QWidget;
@@ -800,9 +817,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     defenceLayout->setSpacing(0);
     defences_ = new DefenceGlance;
     defenceLayout->addWidget(defences_);
-    defenceStats_ = new QTextBrowser;
-    defenceStats_->setFrameShape(QFrame::NoFrame);
-    defenceLayout->addWidget(defenceStats_, 1);
+    defenceStats_ = new StatRows;
+    defenceLayout->addWidget(StatRows::scrolling(defenceStats_), 1);
     mainLayout->addWidget(defencePage, 1);
     resultTabs->addTab(mainPage, "Main");
     // The Sheet and Calcs show one skill: the main skill, or one ticked "Full DPS" on the Skills tab.
@@ -1252,7 +1268,7 @@ void MainWindow::openGameImport() {
     logLabel->setWordWrap(true);
     auto showLog = [this, logLabel] {
         const QString path = gameLogPath(false);
-        logLabel->setText(path.isEmpty() ? "<span style='color:#e05555'>Game folder not set.</span>"
+        logLabel->setText(path.isEmpty() ? "<span style='color:" + theme::css(theme::current().error) + "'>Game folder not set.</span>"
                                          : "Log: " + QDir::toNativeSeparators(path).toHtmlEscaped());
     };
     showLog();
@@ -1383,7 +1399,7 @@ void MainWindow::openGameImport() {
                            "</b></p><ul style='color:%4'><b>%3</b></ul>")
                        .arg(checkCount)
                        .arg(checkCount == 1 ? "" : "s")
-                       .arg(checkList, checkcolour::kName);
+                       .arg(checkList, checkcolour::name());
     if (!imported.isEmpty()) message += "<p>Imported:</p><ul>" + imported + "</ul>";
     if (!failed.isEmpty()) message += "<p>Not imported:</p><ul>" + failed + "</ul>";
     if (start > 0)
@@ -1415,9 +1431,8 @@ void MainWindow::showImportChecks(const QString& tab, const QStringList& checks)
         if (info.tab == tab) showImportBanner(static_cast<GamePart>(id), checks);
 }
 
-namespace {
 // The mark on a tab with import checks: an amber disc with a dark "!", readable on either theme's tab bar.
-QIcon importCheckIcon() {
+static QIcon importCheckIcon() {
     constexpr int kSize = 32;   // drawn large, shown at the tab bar's icon size
     QPixmap pixmap(kSize, kSize);
     pixmap.fill(Qt::transparent);
@@ -1431,7 +1446,6 @@ QIcon importCheckIcon() {
     painter.drawPoint(QPointF(kSize / 2.0, 24.0));
     return QIcon(pixmap);
 }
-} // namespace
 
 // A tab whose banner holds an import's checks has its name in amber and an amber "!" until the banner is dismissed or
 // another build is opened (owner, 2026-12-04: a reminder that outlives the import's summary).
@@ -1451,9 +1465,13 @@ QWidget* MainWindow::withBanner(QWidget* editor, GamePart part) {
     layout->setContentsMargins(0, 0, 0, 0);
     // The last import's checks, until dismissed.
     auto* banner = new QFrame;
-    banner->setStyleSheet(QString("QFrame { background: %1; border: 2px solid %2; border-radius: 4px; } "
-                                  "QLabel { color: %3; border: none; background: transparent; }")
-                              .arg(checkcolour::kBannerBackground, checkcolour::kName, checkcolour::kBannerText));
+    // The banner keeps the check colour's own amber box in every theme; only its corners follow the App style.
+    theme::onChange(banner, [banner] {
+        banner->setStyleSheet(QString("QFrame { background: %1; border: 2px solid %2; border-radius: %4px; } "
+                                      "QLabel { color: %3; border: none; background: transparent; }")
+                                  .arg(checkcolour::kBannerBackground, checkcolour::kName, checkcolour::kBannerText)
+                                  .arg(theme::radiusSmall()));
+    });
     auto* bannerRow = new QHBoxLayout(banner);
     bannerRow->setContentsMargins(8, 6, 8, 6);
     auto* text = new QLabel;
@@ -1877,16 +1895,15 @@ void MainWindow::calculateBuild() {
     int unsupported = 0;
     for (const LineReport& l : state_.lines) unsupported += l.ok ? 0 : 1;
 
-    QString out;
-    // Styled like the Sheet tab: a muted caption, the headline number, and rounded-looking rows of the window's card
-    // colour (QTextBrowser takes table colours, not CSS radii).
+    // Styled like the Sheet tab: a muted caption, the headline number, and rows in the App style's boxes (StatRows).
+    output_->clear();
     const QPalette pal = QApplication::palette();
     auto mixed = [&pal](double t) {
         const QColor a = pal.color(QPalette::Base), b = pal.color(QPalette::Text);
         return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t, a.greenF() + (b.greenF() - a.greenF()) * t,
                                 a.blueF() + (b.blueF() - a.blueF()) * t).name();
     };
-    const QString card = mixed(0.07), muted = mixed(0.55);
+    const QString muted = mixed(0.55);
     // Full DPS: the main skill and the skills ticked "Full DPS" on the Skills tab.
     FullDpsResult full;
     try {
@@ -1932,35 +1949,25 @@ void MainWindow::calculateBuild() {
     const bool withOthers = entries.size() > 1;
     headlineDps_ = withOthers && !full.parts.empty() ? full.dps : r.dps;
     if (withOthers) {
-        out += QString("<p style='color:%1; font-size:large; margin-bottom:0'>Full DPS (%2 skills)</p>").arg(muted).arg(entries.size());
-        out += QString("<p style='font-size:xx-large; font-weight:bold; margin-top:2px'>%1 <span style='color:%2; "
-                       "font-size:large'>DPS</span></p>").arg(shortNumber(full.parts.empty() ? r.dps : full.dps), muted);
+        output_->addNote(QString("<span style='color:%1; font-size:large'>Full DPS (%2 skills)</span>").arg(muted).arg(entries.size()));
+        output_->addNote(QString("<span style='font-size:xx-large; font-weight:bold'>%1</span> <span style='color:%2; "
+                                 "font-size:large; font-weight:bold'>DPS</span>").arg(shortNumber(full.parts.empty() ? r.dps : full.dps), muted));
     } else {
-        out += QString("<p style='color:%1; font-size:large; margin-bottom:0'>%2</p>").arg(muted, html(state_.main.name));
-        out += QString("<p style='font-size:xx-large; font-weight:bold; margin-top:2px'>%1 <span style='color:%2; "
-                       "font-size:large'>DPS</span></p>").arg(shortNumber(r.dps), muted);
+        output_->addNote(QString("<span style='color:%1; font-size:large'>%2</span>").arg(muted, html(state_.main.name)));
+        output_->addNote(QString("<span style='font-size:xx-large; font-weight:bold'>%1</span> <span style='color:%2; "
+                                 "font-size:large; font-weight:bold'>DPS</span>").arg(shortNumber(r.dps), muted));
     }
     if (unsupported > 0)
-        out += QString("<p style='color:#e05555'>%1 affixes are not supported yet and were left out; see the "
-                       "<i>Affixes</i> tab.</p>").arg(unsupported);
-
-    if (withOthers) {
-        out += "<table width='100%' cellspacing='3' cellpadding='6'>";
-        for (const Entry& e : entries)
-            out += "<tr><td bgcolor='" + card + "'><table width='100%' cellspacing='0' cellpadding='0'><tr><td>" + e.label.toHtmlEscaped() +
-                   "</td><td align='right'><b>" + shortNumber(e.dps) + "</b></td></tr></table></td></tr>";
-        out += "</table>";
-    }
-    output_->setHtml(out);
+        output_->addNote(QString("<span style='color:" + theme::css(theme::current().error) + "'>%1 affixes are not supported yet and were left "
+                                 "out; see the <i>Affixes</i> tab.</span>").arg(unsupported));
+    if (withOthers)
+        for (const Entry& e : entries) output_->addRow(e.label.toHtmlEscaped(), shortNumber(e.dps));
     defences_->setDefences(r.defences);
 
     // Defences under the orbs, in the same rows.
     const Defences& d = r.defences;
-    QString def = "<table width='100%' cellspacing='3' cellpadding='6'>";
-    auto defRow = [&def, &card](const QString& name, const QString& value) {
-        def += "<tr><td bgcolor='" + card + "'><table width='100%' cellspacing='0' cellpadding='0'><tr><td>" + name +
-               "</td><td align='right'><b>" + value + "</b></td></tr></table></td></tr>";
-    };
+    defenceStats_->clear();
+    auto defRow = [this](const QString& name, const QString& value) { defenceStats_->addRow(name, value); };
     auto pct = [](double v, int digits = 1) { return QString::number(v, 'f', digits) + " %"; };
     defRow("Armor", QString("%1 <span style='color:%2'>(%3 Physical, %4 other)</span>")
                         .arg(QString::number(std::llround(d.armor)), muted, pct(d.armorReduction * 100.0),
@@ -1997,23 +2004,17 @@ void MainWindow::calculateBuild() {
         defRow("Life Regeneration", QString("%1 <span style='color:%2'>a second (%3 of Max Life)</span>")
                                         .arg(QString::number(d.lifeRegenPerSecond, 'f', 1), muted,
                                              pct(d.maxLife > 0.0 ? d.lifeRegenPerSecond / d.maxLife * 100.0 : 0.0)));
-    def += "</table>";
     // Effective HP by incoming damage type (Defence.h): the biggest hit survived, the average over many attack or
     // spell hits, and damage over time.
     const QLocale numbers(QLocale::English);
     auto whole = [&numbers](double v) { return std::isfinite(v) ? numbers.toString(std::llround(v)) : QString("-"); };
-    def += QString("<p style='color:%1; margin:6px 3px 0 3px'>Effective HP: pool %2 (unsealed Life, Energy Shield and "
-                   "Mana taken first)</p>").arg(muted, whole(d.ehpPool));
-    def += "<table width='100%' cellspacing='3' cellpadding='5'><tr style='color:" + muted +
-           "'><td></td><td align='right'>Max hit</td><td align='right'>Attacks</td><td align='right'>Spells</td>"
-           "<td align='right'>DoT</td></tr>";
+    defenceStats_->addNote(QString("<span style='color:%1'>Effective HP: pool %2 (unsealed Life, Energy Shield and Mana taken "
+                                   "first)</span>").arg(muted, whole(d.ehpPool)));
+    std::vector<QStringList> ehp;
     for (const auto& [name, e] : {std::pair{"Physical", d.physicalEhp}, {"Fire", d.fireEhp}, {"Cold", d.coldEhp},
                                   {"Lightning", d.lightningEhp}, {"Erosion", d.erosionEhp}})
-        def += "<tr bgcolor='" + card + "'><td>" + QString(name) + "</td><td align='right'><b>" + whole(e.maxHit) +
-               "</b></td><td align='right'>" + whole(e.attackEhp) + "</td><td align='right'>" + whole(e.spellEhp) +
-               "</td><td align='right'>" + whole(e.dotEhp) + "</td></tr>";
-    def += "</table>";
-    defenceStats_->setHtml(def);
+        ehp.push_back({QString(name), whole(e.maxHit), whole(e.attackEhp), whole(e.spellEhp), whole(e.dotEhp)});
+    defenceStats_->addGrid({"", "Max hit", "Attacks", "Spells", "DoT"}, ehp);
 
     // The skills the Sheet and Calcs can show; the picked one stays picked when it is still there.
     const QString picked = sheetSkill_->currentText();
@@ -2062,14 +2063,9 @@ void MainWindow::showDpsRows(const SkillDpsResult& shown) {
         return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t, a.greenF() + (b.greenF() - a.greenF()) * t,
                                 a.blueF() + (b.blueF() - a.blueF()) * t).name();
     };
-    const QString card = mixed(0.07), muted = mixed(0.55);
-    QString out;
-    out += "<table width='100%' cellspacing='3' cellpadding='6'>";
-    auto row = [&out, &card](const QString& name, const QString& value) {
-        // One box per row: name and value in a table inside it.
-        out += "<tr><td bgcolor='" + card + "'><table width='100%' cellspacing='0' cellpadding='0'><tr><td>" + name +
-               "</td><td align='right'><b>" + value + "</b></td></tr></table></td></tr>";
-    };
+    const QString muted = mixed(0.55);
+    dpsRows_->clear();
+    auto row = [this](const QString& name, const QString& value) { dpsRows_->addRow(name, value); };
     if (shown.uncappedDps > shown.dps)
         row("Uncapped DPS (damage cap is on)", shortNumber(shown.uncappedDps) +
                                                    (shown.cappedWindows > 0 ? QString(", %1% of windows capped").arg(shown.cappedWindows * 100.0, 0, 'f', 0)
@@ -2110,20 +2106,17 @@ void MainWindow::showDpsRows(const SkillDpsResult& shown) {
     if (remaining < 0) energyText = checkcolour::span(energyText);   // amber: a check, not an error (owner, 2026-12-04)
     row("Energy", energyText);
     skillsEditor_->setEnergy(energy, spent);
-    out += "</table>";
     if (remaining < 0)
-        out += QString("<p style='color:%1'>The support skill slots in use need more Energy than the character has. Set "
-                       "the character level (Talents tab) and each item's Energy (Gear tab).</p>").arg(checkcolour::kName);
+        dpsRows_->addNote(QString("<span style='color:%1'>The support skill slots in use need more Energy than the character has. "
+                                  "Set the character level (Talents tab) and each item's Energy (Gear tab).</span>").arg(checkcolour::name()));
 
     if (shown.components.size() > 1) {
-        out += QString("<p style='color:%1; font-weight:bold'>Parts</p><table width='100%' cellspacing='3' cellpadding='6'>").arg(muted);
+        dpsRows_->addNote(QString("<span style='color:%1; font-weight:bold'>Parts</span>").arg(muted));
         for (const ComponentDps& c : shown.components)
             row(html(c.name) + (c.included ? "" : " (excluded)"), shortNumber(c.dps));
-        out += "</table>";
     }
-    out += QString("<p style='color:%1'>Stats and their sources are on the <i>Sheet</i> tab; the full calculation is on "
-                   "<i>Calcs</i>.</p>").arg(muted);
-    dpsRows_->setHtml(out);
+    dpsRows_->addNote(QString("<span style='color:%1'>Stats and their sources are on the <i>Sheet</i> tab; the full calculation "
+                              "is on <i>Calcs</i>.</span>").arg(muted));
 }
 
 void MainWindow::showSkillDetails() {
@@ -2186,7 +2179,7 @@ void MainWindow::showLines() {
         const int row = lines_->rowCount();
         lines_->insertRow(row);
         auto* statusItem = new QTableWidgetItem(status);
-        if (!l.ok) statusItem->setForeground(QColor(200, 50, 50));
+        if (!l.ok) statusItem->setForeground(theme::current().error);
         lines_->setItem(row, 0, statusItem);
         lines_->setItem(row, 1, new QTableWidgetItem(QString::fromStdString(l.source)));
         lines_->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(l.line)));

@@ -5,6 +5,7 @@
 #include "GameImages.h"
 #include "GearView.h"
 #include "Searchable.h"
+#include "Theme.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -108,6 +109,20 @@ std::vector<double> toValues(const nlohmann::json& j) {
 nlohmann::json rollJson(const RollEditor* r) {
     return {{"text", ss(r->text())}, {"values", r->values()}};
 }
+
+// Keeps a label's style sheet in step with the theme (Theme.h): the item's picture box, the board's warning.
+void styleAs(QLabel* label, std::function<QString()> sheet) {
+    theme::onChange(label, [label, sheet] { label->setStyleSheet(sheet()); });
+}
+
+QString pictureBoxStyle() {
+    const theme::Tokens& t = theme::current();
+    return QString("background: %1; border: 1px solid %2; border-radius: %3px;")
+        .arg(t.alternate.name(), t.border.name())
+        .arg(theme::radiusSmall());
+}
+
+QString errorStyle() { return "color: " + theme::current().error.name() + ";"; }
 
 } // namespace
 
@@ -304,7 +319,7 @@ CraftDialog::CraftDialog(const CraftData& data, const QString& slot, nlohmann::j
     itemPicture_ = new QLabel;
     itemPicture_->setFixedSize(84, 84);
     itemPicture_->setAlignment(Qt::AlignCenter);
-    itemPicture_->setStyleSheet("background: #2b2f36; border: 1px solid #454a52;");
+    styleAs(itemPicture_, pictureBoxStyle);
     itemPicture_->installEventFilter(this);
     header->addWidget(itemPicture_);
     auto* nameColumn = new QVBoxLayout;
@@ -500,7 +515,7 @@ CraftDialog::CraftDialog(const CraftData& data, const QString& slot, nlohmann::j
     pickArea_->setWidget(pickHolder);
     pickColumn->addWidget(pickArea_, 1);
     boardWarning_ = new QLabel;
-    boardWarning_->setStyleSheet("color: #e05555;");
+    styleAs(boardWarning_, errorStyle);
     boardWarning_->setAlignment(Qt::AlignHCenter);
     boardWarning_->setWordWrap(true);
     pickColumn->addWidget(boardWarning_);
@@ -1026,7 +1041,7 @@ void CraftDialog::refreshHeader() {
     for (int s = 0; s < 6; ++s) affixes += rowAt(s).family->currentIndex() > 0;
     // Crafted gear by its affixes, as its card: 6 pink, 3-5 purple, 1-2 teal, none grey (owner, 2026-10-31).
     const QString colour = kind == 2 ? "#f2893b" : kind == 1 ? "#ff6a4c" : affixes >= 6 ? "#f0a4dc" : affixes >= 3 ? "#cdb6f4" : affixes >= 1 ? "#9fe4ee" : "#e2e2e2";
-    itemName_->setStyleSheet(QString("color: %1;").arg(colour));
+    itemName_->setStyleSheet(QString("color: %1;").arg(theme::readable(QColor(colour), theme::current().window).name()));
 }
 
 // The item as it stands, as its card in the Details view, beside the picture.

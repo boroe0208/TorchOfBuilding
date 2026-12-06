@@ -4,6 +4,7 @@
 #include "GameImages.h"
 #include "GearView.h"
 #include "SkillBoard.h"
+#include "Theme.h"
 
 #include <QComboBox>
 #include <QDialog>
@@ -496,6 +497,22 @@ void clearLayout(QLayout* layout, int keep = 0) {
     }
 }
 
+// The Tartarus panel's own sheets: the Follower page's colours in every theme, corners of the App style.
+void styleTartarus(QFrame* panel, QListWidget* categories, QPushButton* remove) {
+    theme::onChange(panel, [panel, categories, remove] {
+        const int r = theme::radius(), rs = theme::radiusSmall();
+        panel->setStyleSheet(
+            QString("#tartarus { background: rgba(18, 18, 20, 235); border: 1px solid #4a4030; border-radius: %1px; }").arg(r));
+        categories->setStyleSheet(QString("QListWidget { background: transparent; border: none; }"
+                                          "QListWidget::item { padding: 7px; margin: 2px; border: 1px solid #3a3a3a; background: #26262a;"
+                                          " color: #ddd; border-radius: %1px; }"
+                                          "QListWidget::item:selected { background: #5a4a2a; color: white; border: 1px solid #c99a4a; }")
+                                      .arg(rs));
+        remove->setStyleSheet(
+            QString("QPushButton { background: #d9a733; color: #1b1916; padding: 5px 22px; border-radius: %1px; }").arg(rs));
+    });
+}
+
 QLabel* styled(const QString& text, const QString& style, double scale = 1.0) {
     auto* l = new QLabel(text);
     l->setStyleSheet(style);
@@ -520,7 +537,7 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     auto* outer = new QVBoxLayout(this);
     warnings_ = new QLabel;
     warnings_->setWordWrap(true);
-    warnings_->setStyleSheet("color: #e05555");
+    theme::onChange(warnings_, [w = warnings_] { w->setStyleSheet("color: " + theme::current().error.name()); });
     outer->addWidget(warnings_);
     auto* scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
@@ -537,7 +554,6 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     auto* panel = new QFrame;
     panel_ = panel;
     panel->setObjectName("tartarus");
-    panel->setStyleSheet("#tartarus { background: rgba(18, 18, 20, 235); border: 1px solid #4a4030; }");
     panel->setFixedWidth(540);
     auto* panelLayout = new QVBoxLayout(panel);
     auto* titleRow = new QHBoxLayout;
@@ -563,10 +579,6 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     gridColumn->addLayout(gridRow, 1);
     categories_ = new QListWidget;
     categories_->setFixedWidth(116);
-    categories_->setStyleSheet("QListWidget { background: transparent; border: none; }"
-                               "QListWidget::item { padding: 7px; margin: 2px; border: 1px solid #3a3a3a; background: #26262a;"
-                               " color: #ddd; }"
-                               "QListWidget::item:selected { background: #5a4a2a; color: white; border: 1px solid #c99a4a; }");
     categories_->addItems(tartarusCategories(skills_));
     categories_->setCurrentRow(0);
     connect(categories_, &QListWidget::currentTextChanged, this, [this](const QString& text) {
@@ -590,7 +602,7 @@ FollowerEditor::FollowerEditor(const nlohmann::json& followers, const nlohmann::
     panelNote_ = styled(QString::fromUtf8("⚠ Max 1 Origin Tartarus Skill"), "color: #ddd;");
     panelLayout->addWidget(panelNote_);
     remove_ = new QPushButton("Remove");
-    remove_->setStyleSheet("QPushButton { background: #d9a733; color: #1b1916; padding: 5px 22px; }");
+    styleTartarus(panel, categories_, remove_);
     connect(remove_, &QPushButton::clicked, this, [this] { QTimer::singleShot(0, this, [this] { equip({}); }); });
     panelLayout->addWidget(remove_, 0, Qt::AlignRight);
     modTabs_ = new QTabBar;
@@ -1254,7 +1266,7 @@ void FollowerEditor::showCard(const std::string& name, const nlohmann::json& ent
         delete item;
     }
     const bool origin = isOrigin(name);
-    card_->setStyleSheet(QString("#followerCard { border-radius: 6px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+    card_->setStyleSheet(QString("#followerCard { border-radius: " + QString::number(theme::radius()) + "px; border: 1px solid %1; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
                                  "stop:0 %2, stop:0.22 #2a2522, stop:1 #201d1b); }")
                              .arg(origin ? "#a8403a" : "#a87038", origin ? "#5e2420" : "#5e3a1e"));
     auto* v = static_cast<QVBoxLayout*>(layout);

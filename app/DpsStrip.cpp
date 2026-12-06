@@ -1,5 +1,7 @@
 #include "DpsStrip.h"
 
+#include "Theme.h"
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QShowEvent>
@@ -12,6 +14,8 @@
 #include <optional>
 
 namespace {
+
+QString grey() { return theme::css(theme::current().muted); }
 
 // 7.941e12 -> "7.941T" (as the Config tab shows DPS).
 QString shortDps(double v) {
@@ -27,8 +31,8 @@ QString shortDps(double v) {
 
 // The Config tab's colours: green a gain, red a loss, grey no change.
 QString changeColour(double change) {
-    if (!std::isfinite(change) || std::abs(change) < 0.0005) return "#8e9ab0";
-    return change > 0 ? "#7ad37a" : "#e46a6a";
+    if (!std::isfinite(change) || std::abs(change) < 0.0005) return grey();
+    return theme::changeColour(change);
 }
 
 std::size_t keyOf(const nlohmann::json& build) { return std::hash<std::string>{}(build.dump()); }
@@ -37,25 +41,21 @@ constexpr int kDebounceMs = 150;
 
 } // namespace
 
-// A dark strip: the DPS with the edit (large), its change, and on the right the base's DPS.
+// A panel strip: the DPS with the edit (large), its change, and on the right the base's DPS.
 DpsStrip::DpsStrip(QWidget* parent) : QFrame(parent) {
     setObjectName("dpsStrip");
-    setStyleSheet("QFrame#dpsStrip { background: #1c2027; border: 1px solid #454a52; }"
-                  "QFrame#dpsStrip QLabel { background: transparent; border: none; }");
     auto* row = new QHBoxLayout(this);
     row->setContentsMargins(14, 6, 14, 6);
     row->setSpacing(18);
     auto* left = new QVBoxLayout;
     left->setSpacing(0);
     title_ = new QLabel;
-    title_->setStyleSheet("color: #c9b37e;");
     left->addWidget(title_);
     now_ = new QLabel;
     QFont big = now_->font();
     big.setPointSizeF(big.pointSizeF() * 1.5);
     big.setBold(true);
     now_->setFont(big);
-    now_->setStyleSheet("color: #f0e6d0;");
     left->addWidget(now_);
     row->addLayout(left);
     change_ = new QLabel;
@@ -66,13 +66,22 @@ DpsStrip::DpsStrip(QWidget* parent) : QFrame(parent) {
     row->addWidget(change_, 0, Qt::AlignBottom);
     row->addStretch(1);
     worn_ = new QLabel;
-    worn_->setStyleSheet("color: #8e9ab0;");
     worn_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     row->addWidget(worn_, 0, Qt::AlignBottom);
     timer_ = new QTimer(this);
     timer_->setSingleShot(true);
     timer_->setInterval(kDebounceMs);
     connect(timer_, &QTimer::timeout, this, &DpsStrip::startJob);
+    theme::onChange(this, [this] {
+        const theme::Tokens& t = theme::current();
+        setStyleSheet(QString("QFrame#dpsStrip { background: %1; border: 1px solid %2; border-radius: %3px; }"
+                              "QFrame#dpsStrip QLabel { background: transparent; border: none; }")
+                          .arg(theme::css(t.panel), theme::css(t.border))
+                          .arg(theme::radius()));
+        title_->setStyleSheet("color: " + theme::css(t.heading) + ";");
+        now_->setStyleSheet("color: " + theme::css(t.textStrong) + ";");
+        worn_->setStyleSheet("color: " + grey() + ";");
+    });
     hide();   // until it has a DPS function
 }
 
@@ -178,15 +187,15 @@ void DpsStrip::show_() {
     const std::optional<double> now = nowKey_ == baseKey_ ? base : find(nowKey_);
     worn_->setText(baseLabel_.toHtmlEscaped() + ": " + (base ? shortDps(*base) : QString::fromUtf8("…")));
     if (!now) {   // the last figure stays, greyed, until the new one is in
-        now_->setStyleSheet("color: #8e8a80;");
+        now_->setStyleSheet("color: " + grey() + ";");
         if (now_->text().isEmpty()) now_->setText(QString::fromUtf8("…"));
-        change_->setText("<span style='color:#8e9ab0'>working out…</span>");
+        change_->setText("<span style='color:" + grey() + "'>working out…</span>");
         return;
     }
-    now_->setStyleSheet("color: #f0e6d0;");
+    now_->setStyleSheet("color: " + theme::css(theme::current().textStrong) + ";");
     now_->setText(shortDps(*now));
     if (!base || !std::isfinite(*now) || !std::isfinite(*base)) {
-        change_->setText(base ? "<span style='color:#8e9ab0'>–</span>" : "<span style='color:#8e9ab0'>working out…</span>");
+        change_->setText("<span style='color:" + grey() + "'>" + (base ? QString::fromUtf8("–") : QString::fromUtf8("working out…")) + "</span>");
         return;
     }
     const double diff = *now - *base;

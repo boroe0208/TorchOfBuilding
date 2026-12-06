@@ -1,5 +1,7 @@
 #include "ConfigPage.h"
 
+#include "Theme.h"
+
 #include "tob/Build.h"
 #include "tob/ModParser.h"
 
@@ -22,6 +24,8 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <utility>
+#include <vector>
 
 using tob::BuildState;
 using tob::Condition;
@@ -189,8 +193,8 @@ QString changeText(double change) {
 }
 
 QString changeColour(double change) {
-    if (!std::isfinite(change) || std::abs(change) < 0.0005) return "#8e9ab0";
-    return change > 0 ? "#7ad37a" : "#e46a6a";
+    if (!std::isfinite(change) || std::abs(change) < 0.0005) return theme::current().muted.name();
+    return theme::changeColour(change);
 }
 
 void repolish(QWidget* w) {
@@ -198,43 +202,66 @@ void repolish(QWidget* w) {
     w->style()->polish(w);
 }
 
-const char* kStyle = R"(
+// The page's style from the theme's tokens: boxes of the base colour with a gold-edged title, inputs and steps of the
+// app's look, the joined segments (square, as one control) with the chosen one in the text colour.
+QString configStyle() {
+    const theme::Tokens& t = theme::current();
+    QString s = R"(
 QScrollArea#configScroll, QWidget#configViewport, QWidget#configColumns { background: transparent; border: none; }
-QFrame#configBox { background: rgba(8, 14, 28, 150); border: 1px solid rgba(160, 180, 210, 38); }
-QLabel#configBoxTitle { color: #f1e8cf; font-weight: 600; padding: 6px 10px; border-left: 3px solid #d6a21e;
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(214, 162, 30, 80), stop:1 rgba(214, 162, 30, 0)); }
-QFrame#configRow { border: none; border-top: 1px solid rgba(160, 180, 210, 26); background: transparent; }
-QFrame#configRow[highlight="true"] { background: rgba(214, 162, 30, 34); }
-QLabel#configLabel { color: #c9d0da; background: transparent; }
-QPushButton#segment { color: #8995a8; background: rgba(0, 0, 0, 70); border: 1px solid rgba(160, 180, 210, 40);
+QFrame#configBox { background: @base150; border: 1px solid @border; border-radius: @rpx; }
+QLabel#configBoxTitle { color: @strong; font-weight: 600; padding: 6px 10px; border-left: 3px solid @gold;
+    border-top-left-radius: @rpx; border-top-right-radius: @rpx;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @gold80, stop:1 @gold0); }
+QFrame#configRow { border: none; border-top: 1px solid @border; background: transparent; }
+QFrame#configRow[highlight="true"] { background: @gold34; }
+QLabel#configLabel { color: @text; background: transparent; }
+QPushButton#segment { color: @muted; background: @alternate; border: 1px solid @border; border-radius: 0px;
     padding: 2px 0; min-height: 18px; }
-QPushButton#segment:hover { color: #dfe4ec; border-color: rgba(214, 162, 30, 150); }
-QPushButton#segment:checked { color: #141c2b; font-weight: 600; border: 1px solid #c7ced8;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #d6dbe2, stop:1 #8a929e); }
-QLineEdit#configValue { color: #ffffff; background: #0b1424; border: 1px solid #56627a; padding: 1px 4px; min-height: 18px; }
-QLineEdit#configValue:focus { border-color: #d6a21e; }
-QLineEdit#configValue[engine="true"] { color: #8e9ab0; font-style: italic; }
-QToolButton#step { color: #e8ecf2; background: #1e2c45; border: 1px solid #56627a; min-width: 18px; max-width: 18px;
-    min-height: 18px; max-height: 18px; font-weight: 600; }
-QToolButton#step:hover { border-color: #d6a21e; }
-QToolButton#reset { color: #d6a21e; background: transparent; border: none; font-size: 13px; }
-QToolButton#reset:hover { color: #ffd35a; }
+QPushButton#segment:hover { color: @strong; border-color: @gold150; }
+QPushButton#segment:checked { color: @window; font-weight: 600; border: 1px solid @text;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @text, stop:1 @muted); }
+QLineEdit#configValue { color: @strong; background: @base; border: 1px solid @borderStrong; border-radius: @rspx;
+    padding: 1px 4px; min-height: 18px; }
+QLineEdit#configValue:focus { border-color: @gold; }
+QLineEdit#configValue[engine="true"] { color: @muted; font-style: italic; }
+QToolButton#step { color: @text; background: @alternate; border: 1px solid @borderStrong; border-radius: @rspx;
+    min-width: 18px; max-width: 18px; min-height: 18px; max-height: 18px; font-weight: 600; padding: 0; }
+QToolButton#step:hover { border-color: @gold; }
+QToolButton#reset { color: @gold; background: transparent; border: none; font-size: 13px; }
+QToolButton#reset:hover { color: @strong; }
 QLabel#delta { background: transparent; }
-QLineEdit#configSearch { color: #ffffff; background: #0b1424; border: 1px solid #56627a; padding: 4px 8px; min-width: 260px; }
-QLineEdit#configSearch:focus { border-color: #d6a21e; }
-QPushButton#showAll { color: #c9d0da; background: rgba(0, 0, 0, 70); border: 1px solid rgba(160, 180, 210, 60); padding: 4px 14px; }
-QPushButton#showAll:hover { border-color: #d6a21e; }
-QPushButton#showAll:checked { color: #2a1d02; font-weight: 600; border: 1px solid #f3c64a;
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f6cf55, stop:1 #c48d12); }
-QLabel#hoverLine { color: #e8e3d3; background: rgba(8, 14, 28, 170); border: 1px solid rgba(160, 180, 210, 38); padding: 5px 10px; }
-QPlainTextEdit#extraLines { color: #ffffff; background: #0b1424; border: 1px solid #56627a; }
-QLabel#configHint { color: #8e9ab0; background: transparent; }
+QLineEdit#configSearch { color: @strong; background: @base; border: 1px solid @borderStrong; border-radius: @rspx;
+    padding: 4px 8px; min-width: 260px; }
+QLineEdit#configSearch:focus { border-color: @gold; }
+QPushButton#showAll { color: @text; background: @alternate; border: 1px solid @border; border-radius: @rspx; padding: 4px 14px; }
+QPushButton#showAll:hover { border-color: @gold; }
+QPushButton#showAll:checked { color: @goldText; font-weight: 600; border: 1px solid @gold;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 @goldLight, stop:1 @goldDark); }
+QLabel#hoverLine { color: @text; background: @base170; border: 1px solid @border; border-radius: @rspx; padding: 5px 10px; }
+QPlainTextEdit#extraLines { color: @strong; background: @base; border: 1px solid @borderStrong; border-radius: @rspx; }
+QLabel#configHint { color: @muted; background: transparent; }
 QWidget#configContent { background: transparent; }
-QLabel#parsedLine { color: #e8ecf2; background: transparent; }
-QLabel#parsedWhat { color: #8e9ab0; background: transparent; }
-QLabel#parsedBad { color: #e46a6a; background: transparent; }
+QLabel#parsedLine { color: @text; background: transparent; }
+QLabel#parsedWhat { color: @muted; background: transparent; }
+QLabel#parsedBad { color: @error; background: transparent; }
 QLabel#parsedDps { background: transparent; font-weight: 600; }
 )";
+    // Longest names first, so @gold does not eat @gold80 and @base @base150.
+    const std::vector<std::pair<QString, QString>> tokens = {
+        {"@borderStrong", theme::css(t.borderStrong)}, {"@goldLight", theme::css(t.gold.lighter(110))},
+        {"@goldDark", theme::css(t.gold.darker(130))}, {"@goldText", theme::css(t.goldText)},
+        {"@alternate", theme::css(t.alternate)},       {"@base150", theme::css(t.base, 150)},
+        {"@base170", theme::css(t.base, 170)},         {"@gold150", theme::css(t.gold, 150)},
+        {"@gold80", theme::css(t.gold, 80)},           {"@gold34", theme::css(t.gold, 34)},
+        {"@gold0", theme::css(t.gold, 0)},             {"@border", theme::css(t.border)},
+        {"@strong", theme::css(t.textStrong)},         {"@window", theme::css(t.window)},
+        {"@muted", theme::css(t.muted)},               {"@error", theme::css(t.error)},
+        {"@text", theme::css(t.text)},                 {"@base", theme::css(t.base)},
+        {"@gold", theme::css(t.gold)},                 {"@rspx", QString("%1px").arg(theme::radiusSmall())},
+        {"@rpx", QString("%1px").arg(theme::radius())}};
+    for (const auto& [name, value] : tokens) s.replace(name, value);
+    return s;
+}
 
 constexpr const char* kHoverHint = "Hover an option to see what changing it does to the DPS.";
 
@@ -379,7 +406,7 @@ void ConfigRow::leaveEvent(QEvent* event) {
 
 ConfigPage::ConfigPage(QWidget* parent) : QWidget(parent) {
     setObjectName("configPage");
-    setStyleSheet(kStyle);
+    theme::onChange(this, [this] { setStyleSheet(configStyle()); });
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -518,17 +545,21 @@ ConfigPage::~ConfigPage() {
     stopJobs(true);
 }
 
-// The navy of the game's Settings menu: a gradient, lighter at the top left.
+// The game's Settings menu: a gradient of the theme's panel colours (Blue: its navy), lighter at the top left.
 void ConfigPage::paintEvent(QPaintEvent*) {
     QPainter p(this);
     QLinearGradient g(0, 0, 0, height());
-    g.setColorAt(0.0, QColor(0x22, 0x33, 0x52));
-    g.setColorAt(0.55, QColor(0x17, 0x24, 0x3d));
-    g.setColorAt(1.0, QColor(0x0e, 0x17, 0x2b));
+    const theme::Tokens& t = theme::current();
+    g.setColorAt(0.0, t.panelTop);
+    g.setColorAt(0.55, t.panel);
+    g.setColorAt(1.0, t.window);
     p.fillRect(rect(), g);
     QRadialGradient glow(QPointF(width() * 0.2, 0), std::max(width(), height()) * 0.7);
-    glow.setColorAt(0.0, QColor(90, 130, 190, 46));
-    glow.setColorAt(1.0, QColor(90, 130, 190, 0));
+    QColor light = t.highlight;
+    light.setAlpha(t.dark ? 30 : 18);
+    glow.setColorAt(0.0, light);
+    light.setAlpha(0);
+    glow.setColorAt(1.0, light);
     p.fillRect(rect(), glow);
 }
 
@@ -1087,10 +1118,10 @@ void ConfigPage::showParsedLines() {
             QString shown, colour = changeColour(gain);
             if (tob::commentLine(text)) {
                 shown = "comment";
-                colour = "#8a8a8a";
+                colour = theme::current().muted.name();
             } else if (!parsed.ok && !named(text)) {
                 shown = "unsupported";
-                colour = "#e46a6a";
+                colour = theme::current().error.name();
             } else if (std::isinf(gain)) shown = "all of it";
             else if (std::isnan(gain)) shown = linesBusy_ ? QString::fromUtf8("…") : QString::fromUtf8("–");
             else shown = std::abs(gain) < 0.0005 ? QString("0%") : changeText(gain);

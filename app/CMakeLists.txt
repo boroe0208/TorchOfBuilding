@@ -50,6 +50,10 @@ add_library(tob_app_ui STATIC
     Effects.h
     HoverStyle.h
     HoverStyle.cpp
+    Theme.h
+    Theme.cpp
+    StatRows.h
+    StatRows.cpp
     GameLog.h
     GameLog.cpp
     PactEditor.h

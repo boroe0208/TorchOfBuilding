@@ -1,5 +1,7 @@
 #include "DpsAsk.h"
 
+#include "Theme.h"
+
 #include <QMetaObject>
 
 #include <string>
@@ -8,7 +10,9 @@ QString DpsLine::text() const { return label.arg(dpsPercent(change)); }
 
 QString dpsPercent(double change) { return (change >= 0 ? "+" : "") + QString::number(change * 100.0, 'f', 2) + "%"; }
 
-QString dpsColourName(double change) { return change > 1e-9 ? "#3aa655" : change < -1e-9 ? "#e05555" : ""; }
+QString dpsColourName(double change) {
+    return change > 1e-9 ? theme::current().gain.name() : change < -1e-9 ? theme::current().loss.name() : "";
+}
 
 QString dpsChangeHtml(double change) {
     const QString text = dpsPercent(change), colour = dpsColourName(change);

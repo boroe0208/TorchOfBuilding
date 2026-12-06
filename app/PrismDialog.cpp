@@ -1,5 +1,6 @@
 #include "PrismDialog.h"
 #include "Searchable.h"
+#include "Theme.h"
 
 #include "CraftDialog.h"
 
@@ -273,7 +274,8 @@ PrismInventoryDialog::PrismInventoryDialog(const nlohmann::json& prisms, nlohman
     : QDialog(parent), prisms_(prisms), inventory_(inventory), inverse_(inverse), canInstall_(canInstall) {
     setWindowTitle(inverse ? "Select the Inverse Image" : "Select the Prism");
     resize(1000, 560);
-    setStyleSheet("QDialog { background: #17151c; } QLabel { color: #e8e8e8; }");
+    setStyleSheet(QString("QDialog { background: %1; } QLabel { color: %2; }")
+                      .arg(theme::current().window.name(), theme::current().text.name()));
     auto* layout = new QVBoxLayout(this);
     auto* note = new QLabel(installed.isEmpty() ? QString("Pick %1 and press Install, then click a talent to place it.")
                                                       .arg(inverse ? "an Inverse Image" : "a prism")
@@ -320,7 +322,7 @@ void PrismInventoryDialog::showCards() {
     }
     if (inventory_.empty()) {
         auto* empty = new QLabel(inverse_ ? "No Inverse Images yet. Add one to install it." : "No prisms yet. Craft one to install it.");
-        empty->setStyleSheet("QLabel { color: #9a9ea6; font-size: 15px; }");
+        empty->setStyleSheet(QString("QLabel { color: %1; font-size: 15px; }").arg(theme::current().muted.name()));
         row->addWidget(empty);
     }
     for (int i = 0; i < static_cast<int>(inventory_.size()); ++i) {
@@ -333,7 +335,7 @@ void PrismInventoryDialog::showCards() {
         auto* card = new QFrame;
         card->setObjectName("prismCard");
         card->setFixedWidth(300);
-        card->setStyleSheet(QString("#prismCard { border: 2px solid %1; border-radius: 6px; background: qlineargradient(x1:0, y1:0, "
+        card->setStyleSheet(QString("#prismCard { border: 2px solid %1; border-radius: " + QString::number(theme::radius()) + "px; background: qlineargradient(x1:0, y1:0, "
                                     "x2:0, y2:1, stop:0 %2, stop:0.35 #2a2622, stop:1 #1d1b1f); }")
                                 .arg(border, top));
         auto* v = new QVBoxLayout(card);
@@ -355,10 +357,12 @@ void PrismInventoryDialog::showCards() {
         auto* install = new QPushButton("Install");
         install->setObjectName(QString("install%1").arg(i));
         install->setEnabled(canInstall_);
-        install->setStyleSheet("QPushButton { color: #1b1b1b; font-weight: bold; padding: 6px 18px; border: none; background: "
-                               "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #f0c040, stop:1 #e0a020); } QPushButton:hover { background: "
-                               "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ffd866, stop:1 #f4b838); } QPushButton:pressed { "
-                               "background: #c88a10; } QPushButton:disabled { color: #6a6e76; background: #3a3d44; }");
+        install->setStyleSheet(QString("QPushButton { color: #1b1b1b; font-weight: bold; padding: 6px 18px; border: none; "
+                                       "border-radius: %1px; background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #f0c040, "
+                                       "stop:1 #e0a020); } QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
+                                       "stop:0 #ffd866, stop:1 #f4b838); } QPushButton:pressed { background: #c88a10; } "
+                                       "QPushButton:disabled { color: #6a6e76; background: #3a3d44; }")
+                                   .arg(theme::radiusSmall()));
         install->setCursor(Qt::PointingHandCursor);
         actions->addWidget(edit);
         actions->addWidget(drop);

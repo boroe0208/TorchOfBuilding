@@ -6,6 +6,7 @@
 #include "DpsStrip.h"
 #include "GameImages.h"
 #include "Searchable.h"
+#include "Theme.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -588,6 +589,34 @@ QStringList splitLines(const std::string& text) {
     for (const QString& part : qs(text).split(" | "))
         if (!part.trimmed().isEmpty()) out << part.trimmed();
     return out;
+}
+
+// Text on a chosen (gold-tinted) button or list row.
+QColor chosenText() {
+    const theme::Tokens& t = theme::current();
+    return t.dark ? t.gold.lighter(125) : t.gold.darker(130);
+}
+
+// The Add Slate dialog's and the Slate Crafter's look (selector: the dialog's "#objectName"): the app's style sheet
+// (Theme.h) for inputs, lists, scroll bars and buttons, with the window's gradient, the section headings and the chosen
+// buttons in the game's gold. padding: the buttons' padding.
+QString slateDialogStyle(const QString& selector, const QString& padding) {
+    const theme::Tokens& t = theme::current();
+    QString s = "@id { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @top, stop:1 @window); }"
+                "@id QLabel { background: transparent; }"
+                "@id QLabel#section { color: @muted; font-size: 11pt; border-bottom: 1px solid @border; padding: 4px 2px; }"
+                "@id QPushButton { padding: @padding; }"
+                "@id QPushButton:checked { background: @tint; border-color: @gold; color: @chosen; }";
+    s.replace("@id", selector)
+        .replace("@top", t.panelTop.name())
+        .replace("@window", t.window.name())
+        .replace("@muted", t.muted.name())
+        .replace("@border", t.border.name())
+        .replace("@padding", padding)
+        .replace("@tint", theme::css(t.gold, 70))
+        .replace("@gold", t.gold.name())
+        .replace("@chosen", chosenText().name());
+    return s;
 }
 
 } // namespace
@@ -1187,7 +1216,7 @@ SlateEditor::SlateEditor(const nlohmann::json& data, QWidget* parent) : QWidget(
     belowLayout->addWidget(notice_);
     warnings_ = new QLabel;
     warnings_->setWordWrap(true);
-    warnings_->setStyleSheet("color: #e05555");
+    theme::onChange(warnings_, [w = warnings_] { w->setStyleSheet("color: " + theme::current().error.name()); });
     belowLayout->addWidget(warnings_);
     outer->addWidget(boardBox, 3);
 
@@ -1274,6 +1303,7 @@ SlateEditor::SlateEditor(const nlohmann::json& data, QWidget* parent) : QWidget(
             !slates()[cardIndex_].contains("cell"))
             showSlateCard(cardIndex_, cardCell_, cardAnchor_, false);
     };
+    theme::onChange(this, [this] { refreshBoard(); });   // the empty cells' corners follow the App style
 }
 
 void SlateEditor::setDpsFunction(std::function<double(const nlohmann::json&)> dps) {
@@ -1330,8 +1360,9 @@ void SlateEditor::refreshBoard() {
             cells_[c][r]->setText(QString());
             cells_[c][r]->setToolTip(QString());
             cells_[c][r]->setStyleSheet(
-                "QToolButton { background: #1c1f26; border: 2px solid transparent; border-radius: 4px; }"
-                " QToolButton:hover { border-color: #5a6272; }");
+                QString("QToolButton { background: #1c1f26; border: 2px solid transparent; border-radius: %1px; }"
+                        " QToolButton:hover { border-color: #5a6272; }")
+                    .arg(theme::radiusSmall()));
         }
     const auto& list = slates();
     std::map<Cell, QStringList> occupants;   // overlaps: a slate dropped where it does not fit (not counted)
@@ -2012,7 +2043,8 @@ void SlateEditor::paintFrame(QPainter& painter) {
         painter.setBrush(dropFits_ ? QColor(79, 195, 247, 70) : QColor(224, 85, 85, 70));
         for (const Cell& c : dropCells_)
             if (c.first >= 0 && c.first < 6 && c.second >= 0 && c.second < 6)
-                painter.drawRoundedRect(QRectF(cells_[c.first][c.second]->geometry()).adjusted(3, 3, -3, -3), 4, 4);
+                painter.drawRoundedRect(QRectF(cells_[c.first][c.second]->geometry()).adjusted(3, 3, -3, -3),
+                                        theme::radiusSmall(), theme::radiusSmall());
     }
 }
 
@@ -2822,16 +2854,12 @@ QDialog* SlateEditor::addSlateDialog() {
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->setObjectName("addSlate");
     dialog->setWindowTitle("Add Slate");
-    dialog->setStyleSheet(
-        "#addSlate { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1a2532, stop:1 #101820); }"
-        "#addSlate QLabel { color: #d8dde6; background: transparent; }"
-        "#addSlate QLabel#section { color: #aab2c0; font-size: 11pt; border-bottom: 1px solid #3a4452; padding: 4px 2px; }"
-        "#addSlate QListWidget { background: #10161e; color: #e6e9f0; border: 1px solid #3a4452; }"
-        "#addSlate QListWidget::item { padding: 6px; }"
-        "#addSlate QListWidget::item:selected { background: #5a4520; color: #ffe2a0; }"
-        "#addSlate QPushButton { background: #232c38; color: #e6e9f0; border: 1px solid #3a4452; padding: 6px 12px; }"
-        "#addSlate QPushButton:hover { border-color: #8aa0c8; }"
-        "#addSlate QPushButton:checked { background: #5a4520; border-color: #e8b04a; color: #ffe2a0; }");
+    theme::onChange(dialog, [dialog] {
+        dialog->setStyleSheet(slateDialogStyle("#addSlate", "6px 12px") +
+                              QString("#addSlate QListWidget::item { padding: 6px; }"
+                                      "#addSlate QListWidget::item:selected { background: %1; color: %2; }")
+                                  .arg(theme::css(theme::current().gold, 70), chosenText().name()));
+    });
     dialog->resize(940, 600);
     auto* outer = new QHBoxLayout(dialog);
     outer->setContentsMargins(18, 16, 18, 16);
@@ -2912,7 +2940,10 @@ QDialog* SlateEditor::addSlateDialog() {
     const auto [divinityBox, divinityGroup] = group("Divinity", divinityOptions, &Choice::variant);
     for (QAbstractButton* b : godGroup->buttons())   // each god's own colour
         if (const God* g = godOf(b->property("value").toString().toStdString()))
-            b->setStyleSheet(QString("QPushButton { color: %1; }").arg(g->colour.lighter(140).name()));
+            theme::onChange(b, [b, c = g->colour.lighter(140)] {
+                const QColor shown = theme::readable(c, theme::current().alternate);
+                b->setStyleSheet(QString("QPushButton { color: %1; }").arg(shown.name()));
+            });
     right->addStretch(1);
     auto* buttons = new QHBoxLayout;
     buttons->addStretch(1);
@@ -2957,7 +2988,8 @@ QDialog* SlateEditor::addSlateDialog() {
         const QPixmap pic = slateIcon(made, 52);
         picture->setPixmap(pic.isNull() ? QPixmap() : pic.scaled(QSize(220, 160) * pic.devicePixelRatio(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
         title->setText(qs(made.value("name", "")).toHtmlEscaped());
-        title->setStyleSheet(QString("color: %1;").arg(type == "god" ? "#b49cff" : type == "Nether King's Divinity" ? "#f4a6e4" : "#f2a24a"));
+        const QColor titleColour(type == "god" ? "#b49cff" : type == "Nether King's Divinity" ? "#f4a6e4" : "#f2a24a");
+        title->setStyleSheet(QString("color: %1;").arg(theme::readable(titleColour, theme::current().window).name()));
         blurb->setText(slateBlurb(type));
     };
     for (QButtonGroup* g : {godGroup, shapeGroup, sideGroup, riftGroup, divinityGroup})
@@ -3015,7 +3047,8 @@ QString changeText(double base, double now) {
     if (base <= 0.0) return dpsText(now) + " DPS";
     const double change = now / base - 1.0;
     QString pct = (change >= 0 ? "+" : "") + QString::number(change * 100.0, 'f', 2) + "%";
-    const QString color = change > 1e-9 ? "#3aa655" : change < -1e-9 ? "#e05555" : "";
+    const theme::Tokens& t = theme::current();
+    const QString color = change > 1e-9 ? t.gain.name() : change < -1e-9 ? t.loss.name() : QString();
     if (!color.isEmpty()) pct = "<span style='color:" + color + "'>" + pct + "</span>";
     return dpsText(now) + " DPS (" + pct + ")";
 }
@@ -3410,8 +3443,8 @@ ItemCard SlateEditor::slateCard(int index, Cell cell, bool withDps, bool sourceO
             plain(QString("(Max Active Divinity Slate%1: %2)").arg(cap > 1 ? "s" : "").arg(cap), QColor("#e0a860"), kCap);
     }
     if (s.contains("unsettled"))
-        card.notes << QString("<span style='color:#e05555'>Not counted: %1. Move it to a free spot.</span>")
-                          .arg(qs(s.value("unsettled", "")).toHtmlEscaped());
+        card.notes << QString("<span style='color:%2'>Not counted: %1. Move it to a free spot.</span>")
+                          .arg(qs(s.value("unsettled", "")).toHtmlEscaped(), theme::current().error.name());
     else if (withDps && dpsOf_ && s.contains("cell")) {
         QString dps = slateTooltip(index);
         const int br = dps.indexOf("<br>");   // its first line is the name, which the card has
@@ -3741,21 +3774,13 @@ void SlateEditor::openCrafter() {
     if (!crafter_) {
         crafter_ = new QDialog(this);
         crafter_->setObjectName("slateCrafter");
-        crafter_->setStyleSheet(
-            "#slateCrafter { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1a2532, stop:1 #101820); }"
-            "#slateCrafter QLabel { color: #d8dde6; background: transparent; }"
-            "#slateCrafter QLabel#section { color: #aab2c0; font-size: 11pt; border-bottom: 1px solid #3a4452; padding: 4px 2px; }"
-            "#slateCrafter QLineEdit { background: #10161e; color: #e6e9f0; border: 1px solid #3a4452; padding: 6px; }"
-            "#slateCrafter QScrollArea { background: transparent; border: none; }"
-            "#slateCrafter QScrollArea > QWidget > QWidget { background: transparent; }"
-            "#slateCrafter QPushButton { background: #232c38; color: #e6e9f0; border: 1px solid #3a4452; padding: 6px 14px; }"
-            "#slateCrafter QPushButton:hover { border-color: #8aa0c8; }"
-            "#slateCrafter QPushButton:checked { background: #5a4520; border-color: #e8b04a; color: #ffe2a0; font-weight: bold; }"
-            "#slateCrafter QScrollBar:vertical { background: #10161e; width: 10px; margin: 0; border: none; }"
-            "#slateCrafter QScrollBar::handle:vertical { background: #3a4452; border-radius: 4px; min-height: 30px; margin: 1px; }"
-            "#slateCrafter QScrollBar::handle:vertical:hover { background: #c9a23a; }"
-            "#slateCrafter QScrollBar::add-line:vertical, #slateCrafter QScrollBar::sub-line:vertical { height: 0; border: none; }"
-            "#slateCrafter QScrollBar::add-page:vertical, #slateCrafter QScrollBar::sub-page:vertical { background: none; }");
+        theme::onChange(crafter_, [c = crafter_] {
+            c->setStyleSheet(slateDialogStyle("#slateCrafter", "6px 14px") +
+                             "#slateCrafter QLineEdit { padding: 6px; }"
+                             "#slateCrafter QScrollArea { background: transparent; border: none; }"
+                             "#slateCrafter QScrollArea > QWidget > QWidget { background: transparent; }"
+                             "#slateCrafter QPushButton:checked { font-weight: bold; }");
+        });
         crafter_->resize(1180, 760);
         auto* column = new QVBoxLayout(crafter_);
         column->setContentsMargins(18, 16, 18, 16);
@@ -3891,7 +3916,10 @@ void SlateEditor::openCrafter() {
             b->setCheckable(true);
             b->setToolTip(QString("Show only %1 talents (with other filters on: any of them)").arg(label));
             QPalette pal = b->palette();
-            b->setStyleSheet(QString("QPushButton { color: %1; }").arg(talentColour(cls).lighter(130).name()));
+            theme::onChange(b, [b, c = talentColour(cls).lighter(130)] {
+                const QColor shown = theme::readable(c, theme::current().alternate);
+                b->setStyleSheet(QString("QPushButton { color: %1; }").arg(shown.name()));
+            });
             connect(b, &QPushButton::toggled, this, [this] { showCraftOptions(); });
             craftFilters_[label] = b;
             filters->addWidget(b);
@@ -3992,13 +4020,15 @@ void SlateEditor::refreshCrafter() {
     const QString title = netherKing ? qs("Nether King's Divinity: " + s->value("divinity", std::string("Judgment"))) : qs(s->value("name", ""));
     const QColor titleColour = netherKing ? QColor("#f4a6e4") : kind == "god" ? QColor("#b49cff") : QColor("#f2a24a");
     craftTitle_->setText(title.toHtmlEscaped());
-    craftTitle_->setStyleSheet(QString("color: %1;").arg(titleColour.name()));
+    craftTitle_->setStyleSheet(QString("color: %1;").arg(theme::readable(titleColour, theme::current().window).name()));
     if (netherKing) {
         const bool active = s->value("branded", nlohmann::json::array()).size() >= 3;
         QString divinity = qs(s->value("divinity", std::string("Judgment")));
         if (divinity == "Banishment" && !s->value("effect", "").empty()) divinity += ": " + qs(s->value("effect", ""));
         craftKind_->setText(QString("Nether King's Authority: %1  ·  <span style='color:%2'>%3</span>")
-                                .arg(divinity.toHtmlEscaped(), active ? "#74d874" : "#9a948a", active ? "Activated" : "Not activated"));
+                                .arg(divinity.toHtmlEscaped(),
+                                     (active ? theme::current().gain : theme::current().muted).name(),
+                                     active ? "Activated" : "Not activated"));
     } else {
         craftKind_->setText(kind == "god" ? "Divinity Slate  ·  " + qs(s->value("god", "")).toHtmlEscaped() : QString("Divinity Slate"));
     }

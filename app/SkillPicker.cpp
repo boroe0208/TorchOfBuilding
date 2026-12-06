@@ -1,7 +1,9 @@
 #include "SkillPicker.h"
 
+#include "CheckColour.h"
 #include "SkillBoard.h"
 #include "SkillCard.h"
+#include "Theme.h"
 
 #include <QAbstractButton>
 #include <QCoreApplication>
@@ -59,7 +61,7 @@ void drawHexIcon(QPainter& p, QPointF c, double r, const QPixmap& icon, const QC
         p.restore();
     }
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(lit ? QColor(255, 214, 120) : QColor(220, 228, 240, 170), lit ? 2.2 : 1.2));
+    p.setPen(QPen(lit ? theme::current().gold : QColor(220, 228, 240, 170), lit ? 2.2 : 1.2));
     p.drawPath(hex);
 }
 
@@ -125,19 +127,20 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
+        const theme::Tokens& t = theme::current();
         const QRectF box = QRectF(rect()).adjusted(1, 1, -1, -1);
         QLinearGradient bg(0, 0, 0, height());
-        bg.setColorAt(0, hover_ ? QColor(58, 64, 80) : QColor(44, 48, 60));
-        bg.setColorAt(1, hover_ ? QColor(36, 40, 52) : QColor(28, 31, 40));
+        bg.setColorAt(0, hover_ ? t.barHover : t.panelTop);
+        bg.setColorAt(1, hover_ ? t.panelTop : t.panel);
         p.setBrush(bg);
-        p.setPen(QPen(queued_ ? QColor(255, 206, 96) : hover_ ? QColor(170, 190, 220) : QColor(70, 76, 92), queued_ ? 2.0 : 1.0));
-        p.drawRoundedRect(box, 4, 4);
+        p.setPen(QPen(queued_ ? t.gold : hover_ ? t.highlight : t.border, queued_ ? 2.0 : 1.0));
+        p.drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
         drawHexIcon(p, QPointF(width() / 2.0, 46), 32, icon_, colour_, queued_);
         // Name: centred, two lines at most.
         QFont f = font();
         f.setPointSizeF(f.pointSizeF() * 1.02);
         p.setFont(f);
-        p.setPen(QColor(232, 236, 244));
+        p.setPen(t.text);
         const QRectF text(6, 84, width() - 12, height() - 88);
         const QFontMetrics fm(f);
         QString shown = name_;
@@ -153,15 +156,15 @@ protected:
             const int w = QFontMetrics(small).horizontalAdvance(c) + 10;
             const QRectF pill(3, 3, w, QFontMetrics(small).height() + 2);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(16, 18, 24, 220));
-            p.drawRoundedRect(pill, 3, 3);
-            QColor pen = change_ > 0.00005 ? QColor(110, 210, 120) : change_ < -0.00005 ? QColor(230, 110, 100) : QColor(160, 166, 180);
+            p.setBrush(QColor(t.base.red(), t.base.green(), t.base.blue(), 220));
+            p.drawRoundedRect(pill, theme::radiusSmall(), theme::radiusSmall());
+            QColor pen = change_ > 0.00005 ? t.gain : change_ < -0.00005 ? t.loss : t.muted;
             if (stale_) pen.setAlpha(110);
             p.setPen(pen);
             p.drawText(pill, Qt::AlignCenter, c);
         }
         if (queued_) {   // a tick in the corner
-            p.setPen(QPen(QColor(255, 206, 96), 2.2));
+            p.setPen(QPen(t.gold, 2.2));
             p.drawLine(QPointF(width() - 22, 14), QPointF(width() - 16, 20));
             p.drawLine(QPointF(width() - 16, 20), QPointF(width() - 7, 8));
         }
@@ -189,7 +192,7 @@ public:
         : QAbstractButton(parent), slot_(slot), now_(now), pending_(pending), energy_(energy), over_(over), target_(target) {
         const QString shown = pending.isEmpty() ? now.name : pending;
         icon_ = shown.isEmpty() ? QPixmap() : skillIcon(card, shown);
-        colour_ = shown.isEmpty() ? QColor(40, 46, 58) : skillColor(card);
+        colour_ = shown.isEmpty() ? QColor() : skillColor(card);
         setFixedSize(124, 150);
         setCursor(now.locked ? Qt::ForbiddenCursor : Qt::PointingHandCursor);
         setToolTip(now.locked ? QString("Held by a trait")
@@ -210,23 +213,26 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
+        const theme::Tokens& t = theme::current();
         const QRectF box = QRectF(rect()).adjusted(1, 1, -1, -1);
-        p.setBrush(target_ ? QColor(58, 50, 26, 200) : QColor(22, 26, 34, 200));
-        p.setPen(QPen(target_ ? QColor(255, 206, 96) : !pending_.isEmpty() ? QColor(120, 200, 255) : QColor(52, 58, 72),
-                      target_ ? 2.0 : 1.0));
-        p.drawRoundedRect(box, 4, 4);
+        QColor fill = t.base;
+        fill.setAlpha(200);
+        if (target_) fill = QColor(t.gold.red(), t.gold.green(), t.gold.blue(), 60);
+        p.setBrush(fill);
+        p.setPen(QPen(target_ ? t.gold : !pending_.isEmpty() ? t.link : t.border, target_ ? 2.0 : 1.0));
+        p.drawRoundedRect(box, theme::radiusSmall(), theme::radiusSmall());
         QFont f = font();
         f.setPointSizeF(f.pointSizeF() * 0.9);
         p.setFont(f);
-        p.setPen(QColor(150, 160, 180));
+        p.setPen(t.muted);
         p.drawText(QRectF(0, 3, width(), 16), Qt::AlignHCenter, QString("Slot %1").arg(slot_ + 1));
         const QPointF c(width() / 2.0, 52);
         const QString shown = pending_.isEmpty() ? now_.name : pending_;
         if (shown.isEmpty()) {   // empty: a dashed hexagon
-            p.setBrush(QColor(16, 19, 26));
-            p.setPen(QPen(QColor(90, 100, 120), 1.2, Qt::DashLine));
+            p.setBrush(t.base);
+            p.setPen(QPen(t.borderStrong, 1.2, Qt::DashLine));
             p.drawPath(hexPath(c, 32));
-            p.setPen(QColor(110, 120, 140));
+            p.setPen(t.muted);
             QFont plus = font();
             plus.setPointSizeF(plus.pointSizeF() * 1.8);
             p.setFont(plus);
@@ -235,21 +241,21 @@ protected:
         } else {
             drawHexIcon(p, c, 32, icon_, colour_, !pending_.isEmpty());
         }
-        p.setPen(QColor(230, 234, 242));
+        p.setPen(t.text);
         p.drawText(QRectF(3, 90, width() - 6, 18), Qt::AlignHCenter,
                    shown.isEmpty() ? QString("Empty") : QFontMetrics(f).elidedText(shown, Qt::ElideRight, width() - 8));
         QString line;
-        QColor colour(140, 150, 166);
+        QColor colour = t.muted;
         if (now_.locked) line = "Trait";
         else if (!pending_.isEmpty()) {
             QFont bold = f;
             bold.setBold(true);
             p.setFont(bold);
             line = energy_ > 0 ? QString("+%1 Energy").arg(energy_) : QString("No Energy");
-            colour = over_ ? QColor(230, 110, 100) : energy_ > 0 ? QColor(120, 200, 255) : QColor(140, 150, 166);
+            colour = over_ ? t.error : energy_ > 0 ? t.link : t.muted;
             if (!now_.name.isEmpty()) {   // what it replaces, above
                 p.setFont(f);
-                p.setPen(QColor(150, 130, 120));
+                p.setPen(t.muted);
                 p.drawText(QRectF(3, 108, width() - 6, 18), Qt::AlignHCenter,
                            QFontMetrics(f).elidedText("for " + now_.name, Qt::ElideRight, width() - 8));
                 p.setFont(bold);
@@ -260,9 +266,9 @@ protected:
         if (!pending_.isEmpty()) {   // undo cross
             const QRectF u = undoBox();
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(70, 30, 30, 220));
+            p.setBrush(QColor(t.error.red(), t.error.green(), t.error.blue(), 70));
             p.drawEllipse(u);
-            p.setPen(QPen(QColor(240, 170, 160), 1.6));
+            p.setPen(QPen(t.error, 1.6));
             p.drawLine(u.topLeft() + QPointF(5, 5), u.bottomRight() - QPointF(5, 5));
             p.drawLine(QPointF(u.right() - 5, u.top() + 5), QPointF(u.left() + 5, u.bottom() - 5));
         }
@@ -296,7 +302,7 @@ protected:
         QFont f = font();
         f.setBold(true);
         p.setFont(f);
-        p.setPen(QColor(240, 226, 190));
+        p.setPen(theme::current().textStrong);
         p.drawText(QRectF(0, 112, width(), 22), Qt::AlignHCenter, QFontMetrics(f).elidedText(name_, Qt::ElideRight, width()));
     }
 
@@ -306,37 +312,63 @@ private:
     QColor colour_;
 };
 
-const char* kStyle = R"(
-QDialog { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1c2230, stop:1 #12151d); }
-QLabel { color: #d6dbe6; background: transparent; }
-QScrollBar:vertical { background: #12151d; width: 10px; margin: 0; border: none; }
-QScrollBar::handle:vertical { background: #3a4252; border-radius: 4px; min-height: 30px; margin: 1px; }
-QScrollBar::handle:vertical:hover { background: #c9a23a; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; background: none; }
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
-QLabel#section { color: #9aa3b8; font-weight: bold; }
-QLineEdit { background: #10131a; color: #e6e9f0; border: 1px solid #3a4152; border-radius: 3px; padding: 6px 8px; }
-QLineEdit:focus { border-color: #c9a64a; }
-QScrollArea { background: transparent; border: 1px solid #2c3242; }
+// The picker's own rules, over the app's style sheet (Theme.h): the gold buttons, the hint labels, the strip's box and the
+// padding that sizes the inputs and buttons.
+QString pickerStyle() {
+    const theme::Tokens& t = theme::current();
+    const QString gold = QString("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %1, stop:1 %2)")
+                             .arg(t.gold.lighter(105).name(), t.gold.darker(125).name());
+    QString s = R"(
+QLabel#section { color: @muted; font-weight: bold; }
+QLineEdit { padding: 6px 8px; }
+QScrollArea { background: transparent; border: 1px solid @border; border-radius: @r; }
 QScrollArea > QWidget > QWidget { background: transparent; }
-QPushButton { background: #232a38; color: #e6e9f0; border: 1px solid #3a4152; border-radius: 3px; padding: 6px 14px; }
-QPushButton:hover { border-color: #8aa0c8; }
-QPushButton#gold { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e8c45a, stop:1 #b88f2a); color: #1a1408;
-                   border: 1px solid #f2d27a; font-weight: bold; }
-QPushButton#gold:disabled { background: #4a4430; color: #8a826a; border-color: #5a5440; }
-QPushButton#danger { color: #f0a090; }
+QPushButton { padding: 6px 14px; }
+QPushButton#gold { background: @goldFill; color: @goldText; border: 1px solid @goldEdge; font-weight: bold; }
+QPushButton#gold:hover { border-color: @strongText; }
+QPushButton#gold:disabled { background: @alternate; color: @muted; border-color: @border; }
+QPushButton#danger { color: @error; }
 QPushButton#all { font-weight: bold; }
-QPushButton#all:checked { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e8c45a, stop:1 #b88f2a); color: #1a1408;
-                          border: 1px solid #f2d27a; }
-QWidget#strip { background: rgba(10, 12, 18, 160); border: 1px solid #2c3242; border-radius: 4px; }
+QPushButton#all:checked { background: @goldFill; color: @goldText; border: 1px solid @goldEdge; }
+QWidget#strip { background: @strip; border: 1px solid @border; border-radius: @rs; }
 )";
+    const std::pair<const char*, QString> tokens[] = {
+        {"@goldFill", gold},
+        {"@goldText", t.goldText.name()},
+        {"@goldEdge", t.gold.lighter(115).name()},
+        {"@strongText", t.textStrong.name()},
+        {"@alternate", t.alternate.name()},
+        {"@muted", t.muted.name()},
+        {"@border", t.border.name()},
+        {"@error", t.error.name()},
+        {"@strip", theme::css(t.base, 160)},
+        {"@rs", QString("%1px").arg(theme::radiusSmall())},
+        {"@r", QString("%1px").arg(theme::radius())},
+    };
+    for (const auto& [name, value] : tokens) s.replace(name, value);
+    return s;
+}
+
+// A tag's filter button: the tag's colour, made to read on the theme's inputs.
+QString tagButtonStyle(const QColor& tag) {
+    const theme::Tokens& t = theme::current();
+    const QColor c = theme::readable(tag, t.base);
+    return QString("QPushButton { text-align: left; border-radius: %6px; padding: 3px 12px; color: %1; "
+                   "background: %7; border: 1px solid %2; }"
+                   "QPushButton:hover { border-color: %3; }"
+                   "QPushButton:checked { color: %4; background: %5; border: 1px solid %3; font-weight: bold; }")
+        .arg(c.darker(t.dark ? 115 : 100).name(), t.dark ? c.darker(260).name() : c.lighter(160).name(), c.name(),
+             tag.lighter(150).name(), tag.darker(230).name())
+        .arg(theme::pill(22))
+        .arg(t.base.name());
+}
 
 } // namespace
 
 SkillPicker::SkillPicker(const nlohmann::json& skillData, const QString& title, std::vector<Option> options, QWidget* parent)
     : QDialog(parent), skillData_(skillData), options_(std::move(options)) {
     setWindowTitle(title);
-    setStyleSheet(kStyle);
+    theme::onChange(this, [this] { setStyleSheet(pickerStyle()); });
     resize(1120, 760);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(16, 14, 16, 14);
@@ -355,7 +387,7 @@ SkillPicker::SkillPicker(const nlohmann::json& skillData, const QString& title, 
     big.setPointSizeF(big.pointSizeF() * 1.35);
     big.setBold(true);
     heading->setFont(big);
-    heading->setStyleSheet("color: #f0e2bc;");
+    theme::onChange(heading, [heading] { heading->setStyleSheet("color: " + theme::current().textStrong.name() + ";"); });
     head->addWidget(heading);
     head->addStretch(1);
     count_ = new QLabel;
@@ -425,12 +457,7 @@ SkillPicker::SkillPicker(const nlohmann::json& skillData, const QString& title, 
         auto* b = new QPushButton(QString("%1  (%2)").arg(tag).arg(n));
         b->setCheckable(true);
         const QColor c = tagColor(tag);
-        b->setStyleSheet(QString("QPushButton { text-align: left; border-radius: 11px; padding: 3px 12px; color: %1; "
-                                 "background: #171a21; border: 1px solid %2; }"
-                                 "QPushButton:hover { border-color: %3; }"
-                                 "QPushButton:checked { color: %4; background: %5; border: 1px solid %3; font-weight: bold; }")
-                             .arg(c.darker(115).name(), c.darker(260).name(), c.name(), c.lighter(150).name(),
-                                  c.darker(230).name()));
+        theme::onChange(b, [b, c] { b->setStyleSheet(tagButtonStyle(c)); });
         b->setToolTip(QString("Show only skills with the %1 tag (with other picked tags: skills with all of them)").arg(tag));
         connect(b, &QPushButton::toggled, this, [this] { filter(); });
         tagButtons_[tag] = b;
@@ -683,7 +710,7 @@ void SkillPicker::showSlots() {
     auto* label = new QLabel(hint);
     label->setWordWrap(true);
     label->setMinimumWidth(160);
-    label->setStyleSheet(note_.isEmpty() && !gap ? "color: #8d94a8;" : "color: #e6a070;");
+    label->setStyleSheet(note_.isEmpty() && !gap ? "color: " + theme::current().muted.name() + ";" : checkcolour::css() + ";");
     stripLayout_->addWidget(label, 1);
 
     for (SkillTile* t : tiles_) t->setQueued(std::find(pending_.begin(), pending_.end(), t->name()) != pending_.end());
@@ -692,7 +719,9 @@ void SkillPicker::showSlots() {
     QString text = QString("Energy: <b>+%1</b>").arg(total);
     if (setup_.energyLeft >= 0)
         text += QString(" of %1 left").arg(setup_.energyLeft) +
-                (total > setup_.energyLeft ? QString(" <span style='color:#e66e64'>(not enough)</span>") : QString());
+                (total > setup_.energyLeft
+                     ? QString(" <span style='color:%1'>(not enough)</span>").arg(theme::current().error.name())
+                     : QString());
     energyLabel_->setText(text);
     equip_->setEnabled(!places.empty() && !gap);
     equip_->setText(places.size() > 1 ? QString("Equip %1").arg(places.size()) : QString("Equip"));

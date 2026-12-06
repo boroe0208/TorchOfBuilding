@@ -1,4 +1,5 @@
 #include "Feedback.h"
+#include "Theme.h"
 
 #include <QBuffer>
 #include <QCheckBox>
@@ -247,7 +248,7 @@ void openReportDialog(QWidget* parent, QWidget* screenshotOf, const nlohmann::js
         status->setText("Sending...");
         post(dialog, "/v1/report", reportPayload(report), [=](bool ok, const nlohmann::json& reply, const QString& error) {
             if (!ok) {
-                status->setText("<span style='color:#e05555'>Not sent: " + error.toHtmlEscaped() + "</span>");
+                status->setText("<span style='color:" + theme::css(theme::current().error) + "'>Not sent: " + error.toHtmlEscaped() + "</span>");
                 send->setEnabled(true);
                 return;
             }

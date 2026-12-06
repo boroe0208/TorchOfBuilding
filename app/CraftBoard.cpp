@@ -1,5 +1,6 @@
 #include "CraftBoard.h"
 #include "GearView.h"
+#include "Theme.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -13,12 +14,16 @@ namespace {
 constexpr int kStrip = 52;   // the slot's colour strip, with the tier box in it
 constexpr int kRing = 34;    // the selection ring's column on the right
 
-const QColor kSlotGround("#262a31");
-const QColor kPickGround("#4d5259");
-
 QFont scaled(QFont f, double by) {
     f.setPointSizeF(f.pointSizeF() * by);
     return f;
+}
+
+// A row's box: the App style's corners (Theme.h).
+QPainterPath rowBox(const QRectF& r) {
+    QPainterPath path;
+    path.addRoundedRect(r, theme::radiusSmall(), theme::radiusSmall());
+    return path;
 }
 
 } // namespace
@@ -58,8 +63,11 @@ int BoardSlot::heightForWidth(int width) const {
 void BoardSlot::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    const theme::Tokens& t = theme::current();
     const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
-    p.fillRect(r, kSlotGround);
+    p.save();
+    p.setClipPath(rowBox(r));
+    p.fillRect(r, t.base);
     // The strip: the tier's colour fading to the right, as the game's.
     if (!empty_ && colour_.isValid()) {
         QLinearGradient g(r.topLeft(), QPointF(r.left() + r.width() * 0.45, r.top()));
@@ -72,6 +80,7 @@ void BoardSlot::paintEvent(QPaintEvent*) {
         p.fillRect(r, g);
         p.fillRect(QRectF(r.left(), r.top(), 3, r.height()), colour_);
     }
+    p.restore();
     const QRectF strip(r.left(), r.top(), kStrip, r.height());
     if (!icon_.isNull()) {
         const QPixmap pic = icon_.scaled(22, 22, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -81,21 +90,21 @@ void BoardSlot::paintEvent(QPaintEvent*) {
         const QSizeF size = box.deviceIndependentSize();
         p.drawPixmap(QPointF(strip.center().x() - size.width() / 2.0, strip.center().y() - size.height() / 2.0), box);
     } else if (empty_) {
-        p.setPen(QColor("#4a4f57"));
-        p.setBrush(QColor("#30343b"));
+        p.setPen(t.border);
+        p.setBrush(t.alternate);
         p.drawRect(QRectF(strip.center().x() - 13, strip.center().y() - 8, 26, 16));
     }
     p.setFont(textFont());
-    p.setPen(empty_ ? QColor("#80858c") : textColour_.isValid() ? textColour_ : QColor("#f2efe9"));
+    p.setPen(empty_ ? t.muted : textColour_.isValid() ? theme::readable(textColour_, t.base) : t.text);
     p.drawText(QRectF(r.left() + kStrip + 4, r.top(), r.width() - kStrip - kRing - 8, r.height()),
                Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, text_);
     // The ring on the right; a blue check when selected.
     const QRectF ring(r.right() - kRing + 6, r.center().y() - 11, 22, 22);
     if (selected_) {
-        p.setPen(QPen(QColor("#6fb6ff"), 2));
-        p.setBrush(QColor("#1d6fd8"));
+        p.setPen(QPen(t.highlight.lighter(140), 2));
+        p.setBrush(t.highlight);
         p.drawEllipse(ring);
-        p.setPen(QPen(Qt::white, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(t.highlightText, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         QPainterPath tick;
         tick.moveTo(ring.left() + 6, ring.center().y());
         tick.lineTo(ring.left() + 10, ring.bottom() - 6);
@@ -103,13 +112,13 @@ void BoardSlot::paintEvent(QPaintEvent*) {
         p.setBrush(Qt::NoBrush);
         p.drawPath(tick);
     } else {
-        p.setPen(QPen(QColor("#15171b"), 1));
-        p.setBrush(QColor("#1b1e23"));
+        p.setPen(QPen(t.border, 1));
+        p.setBrush(t.alternate);
         p.drawEllipse(ring);
     }
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(selected_ ? QColor("#f2efe9") : hover_ ? QColor("#6a7079") : QColor("#1b1e23"), selected_ ? 2 : 1));
-    p.drawRect(r);
+    p.setPen(QPen(selected_ ? t.textStrong : hover_ ? t.borderStrong : t.border, selected_ ? 2 : 1));
+    p.drawPath(rowBox(r));
 }
 
 void BoardSlot::mousePressEvent(QMouseEvent* e) {
@@ -162,14 +171,17 @@ int PickRow::heightForWidth(int width) const {
 void PickRow::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
+    const theme::Tokens& t = theme::current();
     const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
     QLinearGradient g(r.topLeft(), r.bottomLeft());
-    const QColor ground = enabled_ ? (hover_ ? kPickGround.lighter(115) : kPickGround) : QColor("#383b40");
+    const QColor ground = enabled_ ? (hover_ ? t.barHover : t.alternate) : t.window;
     g.setColorAt(0, ground.lighter(108));
     g.setColorAt(1, ground);
-    p.fillRect(r, g);
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawPath(rowBox(r));
     p.setFont(textFont());
-    p.setPen(enabled_ ? QColor("#ffffff") : QColor("#8d9197"));
+    p.setPen(enabled_ ? t.textStrong : t.muted);
     p.drawText(QRectF(r.left() + 12, r.top(), r.width() - 12 - 56, r.height()), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap,
                shown());
     if (!tier_.isEmpty()) {
@@ -177,8 +189,9 @@ void PickRow::paintEvent(QPaintEvent*) {
         const QSizeF size = box.deviceIndependentSize();
         p.drawPixmap(QPointF(r.right() - 16 - size.width(), r.center().y() - size.height() / 2.0), box);
     }
-    p.setPen(QPen(selected_ ? QColor("#f2efe9") : QColor("#2a2d32"), selected_ ? 2 : 1));
-    p.drawRect(r);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(selected_ ? t.textStrong : t.border, selected_ ? 2 : 1));
+    p.drawPath(rowBox(r));
 }
 
 void PickRow::mousePressEvent(QMouseEvent* e) {
@@ -228,8 +241,11 @@ void TierBar::setTiers(const std::vector<std::string>& tiers, const std::string&
         button->setIcon(QIcon(box));
         button->setIconSize(box.deviceIndependentSize().toSize());
         button->setToolTip("T" + QString::fromStdString(tier));
-        button->setStyleSheet("QToolButton { border: 1px solid transparent; padding: 2px; }"
-                              "QToolButton:checked { border: 2px solid #f2efe9; background: rgba(255,255,255,30); }");
+        button->setStyleSheet(QString("QToolButton { background: transparent; border: 1px solid transparent; padding: 2px; "
+                                      "border-radius: %1px; }"
+                                      "QToolButton:checked { border: 2px solid %2; background: %3; }")
+                                  .arg(theme::radiusSmall())
+                                  .arg(theme::current().textStrong.name(), theme::css(theme::current().text, 30)));
         connect(button, &QToolButton::clicked, this, [this, tier] {
             chosen_ = tier;
             emit tierChosen(tier);

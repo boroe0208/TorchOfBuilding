@@ -1,6 +1,7 @@
 ﻿#include "DummyPage.h"
 
 #include "DefenceGlance.h"
+#include "Theme.h"
 
 #include <QCheckBox>
 #include <QApplication>
@@ -42,6 +43,67 @@ QString shortNumber(double v) {
     return QString::number(v, 'f', i == 0 ? 1 : 3) + kSuffix[i];
 }
 
+QColor withAlpha(QColor c, int alpha) {
+    c.setAlpha(alpha);
+    return c;
+}
+
+QColor mix(const QColor& a, const QColor& b, double t) {
+    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t, a.greenF() + (b.greenF() - a.greenF()) * t,
+                            a.blueF() + (b.blueF() - a.blueF()) * t);
+}
+
+// The chart's and timelines' card: the theme's panel gradient with its border and corners.
+void paintCard(QPainter& p, const QRectF& card) {
+    const theme::Tokens& t = theme::current();
+    QLinearGradient back(card.topLeft(), card.bottomLeft());
+    back.setColorAt(0.0, t.panelTop);
+    back.setColorAt(1.0, t.base);
+    p.setPen(QPen(t.border, 1.0));
+    p.setBrush(back);
+    p.drawRoundedRect(card, theme::radius(), theme::radius());
+}
+
+// The meter panel's style: the theme's panel with a gold glow under its title, and Recount as a wide button in the
+// text colour (silver on the dark themes, as the game's).
+QString meterStyle() {
+    const theme::Tokens& t = theme::current();
+    return QString(
+               "#dummyMeterPanel { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %1, stop:1 %2);"
+               " border: 1px solid %3; border-radius: %4px; }"
+               "#dummyMeterPanel QLabel { color: %5; background: transparent; }"
+               "#dummyMeterTitle { font-size: 15px; padding: 2px 0 4px 0; }"
+               "#dummyMeterGlow { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 %6, stop:0.5 %7, stop:1 %6); }"
+               "#dummyMeterPanel QFrame[meterRow=\"true\"] { border: none; border-bottom: 1px solid %8; background: %9; }"
+               "#dummyMeterPanel QFrame[meterRow=\"true\"] QLabel { font-size: 14px; }")
+               .arg(theme::css(t.panelTop, 245), theme::css(t.panel, 245), theme::css(t.border))
+               .arg(theme::radius())
+               .arg(theme::css(t.textStrong), theme::css(t.gold, 0), theme::css(t.gold), theme::css(t.text, 30),
+                    theme::css(t.text, 6)) +
+           QString(
+               "#dummyRecount { color: %1; font-size: 14px; font-weight: bold; padding: 7px; border-radius: %2px;"
+               " border: 1px solid %3; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %4, stop:0.5 %5, stop:1 %6); }"
+               "#dummyRecount:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %4, stop:1 %5); }"
+               "#dummyRecount:pressed { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %6, stop:1 %5); }"
+               "#dummyRecount:disabled { color: %7; }")
+               .arg(theme::css(t.window))
+               .arg(theme::radiusSmall())
+               .arg(theme::css(t.borderStrong), theme::css(t.textStrong), theme::css(t.text),
+                    theme::css(mix(t.text, t.muted, 0.5)), theme::css(t.muted));
+}
+
+// The spread table: the theme's base with a panel header, in a rounded box.
+QString tableStyle() {
+    const theme::Tokens& t = theme::current();
+    return QString("#dummyTable { background: %1; color: %2; gridline-color: %3; border: 1px solid %4; border-radius: %5px; }"
+                   "#dummyTable QHeaderView::section { background: %6; color: %7; border: none;"
+                   " border-bottom: 1px solid %3; padding: 4px; }"
+                   "#dummyTable QTableCornerButton::section { background: %6; border: none; }")
+        .arg(theme::css(t.base), theme::css(t.textStrong), theme::css(t.text, 28), theme::css(t.border))
+        .arg(theme::radius())
+        .arg(theme::css(t.panelTop), theme::css(t.text));
+}
+
 QSpinBox* spin(int lo, int hi, int value, const QString& name, const QString& tip) {
     auto* box = new QSpinBox;
     box->setRange(lo, hi);
@@ -74,13 +136,9 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF card = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        QLinearGradient back(card.topLeft(), card.bottomLeft());
-        back.setColorAt(0.0, QColor(36, 50, 66));
-        back.setColorAt(1.0, QColor(20, 28, 38));
-        p.setPen(QPen(QColor(150, 175, 205, 70), 1.0));
-        p.setBrush(back);
-        p.drawRoundedRect(card, 6, 6);
-        const QColor label(200, 212, 224), grid(255, 255, 255, 22), gold(255, 206, 84);
+        paintCard(p, card);
+        const theme::Tokens& tokens = theme::current();
+        const QColor label = tokens.text, grid = withAlpha(tokens.text, 22), gold = tokens.gold;
         QFont small = font();
         small.setPointSizeF(small.pointSizeF() * 0.9);
         p.setFont(small);
@@ -127,8 +185,8 @@ protected:
         fill.lineTo(x(0), area.bottom());
         fill.closeSubpath();
         QLinearGradient under(area.topLeft(), area.bottomLeft());
-        under.setColorAt(0.0, QColor(255, 206, 84, 110));
-        under.setColorAt(1.0, QColor(255, 206, 84, 8));
+        under.setColorAt(0.0, withAlpha(gold, 110));
+        under.setColorAt(1.0, withAlpha(gold, 8));
         p.setPen(Qt::NoPen);
         p.setBrush(under);
         p.drawPath(fill);
@@ -140,14 +198,14 @@ protected:
         p.drawEllipse(QPointF(x(points_.size() - 1), y(points_.back())), 3.0, 3.0);
         if (fixedTop) {   // the cap: 3T in every 6 frames, 15T a second
             const double cap = constants::kDamageCapPerSecond;
-            const QColor red(235, 110, 100);
+            const QColor red = tokens.error;
             p.setPen(QPen(red, 1.0, Qt::DotLine));
             p.drawLine(QPointF(area.left(), y(cap)), QPointF(area.right(), y(cap)));
             p.setPen(red);
             p.drawText(QPointF(area.left() + 4, y(cap) - 4), "Cap " + shortNumber(cap));
         }
         // The app's DPS; over the scale (a capped build past 16T), at its top with an arrow.
-        const QColor avg(150, 200, 255);
+        const QColor avg = tokens.link;
         const bool over = average_ > top;
         const double at = over ? area.top() : y(average_);
         p.setPen(QPen(avg, 1.2, Qt::DashLine));
@@ -194,13 +252,9 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF card = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        QLinearGradient back(card.topLeft(), card.bottomLeft());
-        back.setColorAt(0.0, QColor(36, 50, 66));
-        back.setColorAt(1.0, QColor(20, 28, 38));
-        p.setPen(QPen(QColor(150, 175, 205, 70), 1.0));
-        p.setBrush(back);
-        p.drawRoundedRect(card, 6, 6);
-        const QColor label(200, 212, 224), faint(255, 255, 255, 26);
+        paintCard(p, card);
+        const theme::Tokens& tokens = theme::current();
+        const QColor label = tokens.text, faint = withAlpha(tokens.text, 26);
         QFont small = font();
         small.setPointSizeF(small.pointSizeF() * 0.9);
         QFont bold = small;
@@ -238,8 +292,8 @@ protected:
             const double top = rowsTop + static_cast<double>(i) * kRow;
             const QRectF lane(left, top + 3, right - left, kRow - 6);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 10));
-            p.drawRoundedRect(lane, 3, 3);
+            p.setBrush(withAlpha(tokens.text, 10));
+            p.drawRoundedRect(lane, std::min(3, theme::radiusSmall()), std::min(3, theme::radiusSmall()));
             const QColor colour = t.group == "Berserk" ? QColor(232, 96, 72) : t.group == "Enemy debuffs" ? QColor(170, 120, 235)
                                                                                                             : QColor(255, 206, 84);
             for (std::size_t k = 0; k < t.steps.size(); ++k) {
@@ -259,7 +313,7 @@ protected:
             p.drawText(QRectF(valueLeft + kValue, top, kUptime - 10, kRow), Qt::AlignRight | Qt::AlignVCenter, up);
         }
         if (shown_ > 0.0 && shown_ < seconds_) {   // where the run is now
-            p.setPen(QPen(QColor(255, 255, 255, 140), 1.0));
+            p.setPen(QPen(withAlpha(tokens.textStrong, 140), 1.0));
             p.drawLine(QPointF(x(shown_), rowsTop), QPointF(x(shown_), rowsBottom));
         }
     }
@@ -351,12 +405,7 @@ DummyPage::DummyPage(bool advanced, QWidget* parent) : QWidget(parent) {
     table_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     table_->setFixedHeight(table_->horizontalHeader()->sizeHint().height() + 6 * table_->verticalHeader()->defaultSectionSize() + 4);
     table_->setToolTip("Once a run stops: this run beside many runs of the same length");
-    table_->setStyleSheet(
-        "#dummyTable { background: rgb(24, 34, 46); color: #eef2f6; gridline-color: rgba(255, 255, 255, 28);"
-        " border: 1px solid rgba(150, 175, 205, 70); border-radius: 6px; }"
-        "#dummyTable QHeaderView::section { background: rgb(36, 50, 66); color: #c8d4e0; border: none;"
-        " border-bottom: 1px solid rgba(255, 255, 255, 30); padding: 4px; }"
-        "#dummyTable QTableCornerButton::section { background: rgb(36, 50, 66); border: none; }");
+    theme::onChange(table_, [this] { table_->setStyleSheet(tableStyle()); });
     layout->addWidget(table_);   // always there: empty until a run stops (owner, 2026-11-09: not popping up at the end)
     table_->setVisible(!advanced);   // not in the Advanced Dummy (owner, 2026-11-10)
     chart_ = new DummyChart;
@@ -392,23 +441,7 @@ QWidget* DummyPage::meterPanel() {
     auto* panel = new QFrame;
     panel->setObjectName("dummyMeterPanel");
     panel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);   // its rows never squeezed
-    panel->setStyleSheet(
-        "#dummyMeterPanel { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(36, 50, 66, 245),"
-        " stop:1 rgba(24, 34, 46, 245)); border: 1px solid rgba(150, 175, 205, 70); border-radius: 6px; }"
-        "#dummyMeterPanel QLabel { color: #eef2f6; background: transparent; }"
-        "#dummyMeterTitle { font-size: 15px; padding: 2px 0 4px 0; }"
-        "#dummyMeterGlow { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(240, 200, 70, 0),"
-        " stop:0.5 rgba(255, 214, 90, 255), stop:1 rgba(240, 200, 70, 0)); }"
-        "#dummyMeterPanel QFrame[meterRow=\"true\"] { border: none; border-bottom: 1px solid rgba(255, 255, 255, 30);"
-        " background: rgba(255, 255, 255, 6); }"
-        "#dummyMeterPanel QFrame[meterRow=\"true\"] QLabel { font-size: 14px; }"
-        "#dummyRecount { color: #1e2228; font-size: 14px; font-weight: bold; padding: 7px; border-radius: 4px;"
-        " border: 1px solid #7d828a; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f2f2f2,"
-        " stop:0.5 #d6d6d6, stop:1 #b4b4b4); }"
-        "#dummyRecount:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ffffff, stop:0.5 #e4e4e4,"
-        " stop:1 #c4c4c4); }"
-        "#dummyRecount:pressed { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #b8b8b8, stop:1 #dcdcdc); }"
-        "#dummyRecount:disabled { color: #6a6e74; }");
+    theme::onChange(panel, [panel] { panel->setStyleSheet(meterStyle()); });
     auto* v = new QVBoxLayout(panel);
     v->setContentsMargins(10, 8, 10, 10);
     v->setSpacing(0);
@@ -509,7 +542,7 @@ void DummyPage::clearRun() {
         for (int c = 0; c < table_->columnCount(); ++c) {
             auto* item = new QTableWidgetItem(QString(QChar(0x2013)));   // an en dash until a run stops
             item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            item->setForeground(QColor(140, 150, 162));
+            item->setForeground(theme::current().muted);
             table_->setItem(row, c, item);
         }
     summary_->setText(results_.empty() ? QString("No main skill.")

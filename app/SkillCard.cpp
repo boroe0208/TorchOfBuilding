@@ -1,5 +1,6 @@
 #include "SkillCard.h"
 #include "HoverStyle.h"
+#include "Theme.h"
 
 #include "GearView.h"
 #include "SkillBoard.h"
@@ -152,7 +153,7 @@ void TagBubbles::paintEvent(QPaintEvent*) {
         fill.setAlpha(235);
         p.setBrush(fill);
         p.setPen(QPen(c, 1.2));
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2);
+        p.drawRoundedRect(r, theme::pill(static_cast<int>(r.height())), theme::pill(static_cast<int>(r.height())));
         p.setPen(c.lighter(135));
         p.drawText(r, Qt::AlignCenter, tags_[static_cast<int>(i)]);
     }
@@ -221,9 +222,8 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
     }();
     const bool support = tags.contains("Support");
     const QColor accent = skillColor(card);
-    setStyleSheet(QString("#skillCard { border: 1px solid %1; border-radius: 6px; background: qlineargradient(x1:0, y1:0, "
-                          "x2:0, y2:1, stop:0 %2, stop:0.25 #242733, stop:1 #1b1d26); }")
-                      .arg(accent.name(), accent.darker(300).name()));
+    const theme::Tokens& t = theme::current();
+    setStyleSheet(theme::cardFrame("#skillCard", accent));
 
     // Head: icon, name, kind and level.
     auto* head = new QHBoxLayout;
@@ -246,7 +246,8 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
                          : support ? QString("Support Skill")
                          : card->value("category", "") == "passive" ? QString("Passive Skill")
                                                                    : QString("Active Skill");
-    titles->addWidget(text(kind + (level > 0 ? QString("  ·  Lv. %1").arg(level) : QString()), "color: #a9b0c2;"));
+    titles->addWidget(text(kind + (level > 0 ? QString("  ·  Lv. %1").arg(level) : QString()),
+                           QString("color: %1;").arg(t.cardMuted.name())));
     // A Noble or Magnificent support's stars and the damage they give.
     if (roll && roll->stars > 0) {
         auto* stars = new QHBoxLayout;
@@ -266,7 +267,8 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
     layout_->addLayout(head);
 
     if (!tags.isEmpty()) {
-        layout_->addWidget(text("Tags", "color: #8d94a8; font-size: 8pt; font-weight: bold; letter-spacing: 1px;"));
+        layout_->addWidget(
+            text("Tags", QString("color: %1; font-size: 8pt; font-weight: bold; letter-spacing: 1px;").arg(t.cardMuted.name())));
         auto* bubbles = new TagBubbles;
         bubbles->setTags(tags);
         bubbles->setFixedSize(kCardWidth - 28, bubbles->heightForWidth(kCardWidth - 28));
@@ -277,11 +279,11 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
         QStringList stats;
         const nlohmann::json statList = card->value("stats", nlohmann::json::object());
         for (const auto& [key, value] : statList.items())
-            stats << QString("%1: <span style='color:#e8ecf4;'>%2</span>")
-                         .arg(qs(key).toHtmlEscaped(),
+            stats << QString("%1: <span style='color:%2;'>%3</span>")
+                         .arg(qs(key).toHtmlEscaped(), t.cardText.name(),
                               (value.is_string() ? qs(value.get<std::string>()) : qs(value.dump())).toHtmlEscaped());
         if (!stats.isEmpty()) {
-            auto* s = text(stats.join("<br>"), "color: #8d94a8;");
+            auto* s = text(stats.join("<br>"), QString("color: %1;").arg(t.cardMuted.name()));
             s->setTextFormat(Qt::RichText);
             layout_->addWidget(s);
         }
@@ -295,8 +297,9 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
         if (!lines.isEmpty()) {
             QStringList html;
             for (const QString& l : lines)
-                html << (l.endsWith(':') ? QString("<b style='color:#f2d38a;'>%1</b>").arg(l.toHtmlEscaped()) : l.toHtmlEscaped());
-            auto* body = text(html.join("<br>"), "color: #e6e9f0;");
+                html << (l.endsWith(':') ? QString("<b style='color:%1;'>%2</b>").arg(t.cardHeading.name(), l.toHtmlEscaped())
+                                         : l.toHtmlEscaped());
+            auto* body = text(html.join("<br>"), QString("color: %1;").arg(t.cardText.name()));
             body->setTextFormat(Qt::RichText);
             layout_->addWidget(body);
         }
@@ -316,7 +319,8 @@ void SkillCard::fill(const nlohmann::json* card, const QString& name, int level,
             }
     }
     if (!note.isEmpty()) {
-        auto* n = text(note, "color: #cfd6e6; background: transparent; border-top: 1px solid #3a3f50; padding-top: 5px;");
+        auto* n = text(note, QString("color: %1; background: transparent; border-top: 1px solid %2; padding-top: 5px;")
+                                .arg(t.cardText.name(), t.cardRule.name()));
         n->setTextFormat(Qt::RichText);
         layout_->addWidget(n);
     }

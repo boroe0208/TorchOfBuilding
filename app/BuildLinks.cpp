@@ -1,4 +1,5 @@
 #include "BuildLinks.h"
+#include "Theme.h"
 
 #include "ShareCode.h"
 
@@ -165,7 +166,7 @@ std::optional<nlohmann::json> importDialog(QWidget* parent) {
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     std::optional<nlohmann::json> result;
     auto fail = [status, ok](const QString& why) {
-        status->setText("<span style='color:#e05555'>" + why.toHtmlEscaped() + "</span>");
+        status->setText("<span style='color:" + theme::css(theme::current().error) + "'>" + why.toHtmlEscaped() + "</span>");
         ok->setEnabled(true);
     };
     QObject::connect(ok, &QPushButton::clicked, &dialog, [&, fail] {
@@ -248,7 +249,7 @@ void shareDialog(QWidget* parent, const nlohmann::json& build) {
         status->setText("Uploading...");
         createLink(&dialog, code, title->text(), author->text(), [=](bool ok, const Created& made, const QString& error) {
             if (!ok) {
-                status->setText("<span style='color:#e05555'>No link made: " + error.toHtmlEscaped() + "</span>");
+                status->setText("<span style='color:" + theme::css(theme::current().error) + "'>No link made: " + error.toHtmlEscaped() + "</span>");
                 make->setEnabled(true);
                 return;
             }
@@ -269,7 +270,7 @@ void shareDialog(QWidget* parent, const nlohmann::json& build) {
         remove->setEnabled(false);
         removeLink(&dialog, *shown, [=](bool ok, const QString& error) {
             if (!ok) {
-                status->setText("<span style='color:#e05555'>Not removed: " + error.toHtmlEscaped() + "</span>");
+                status->setText("<span style='color:" + theme::css(theme::current().error) + "'>Not removed: " + error.toHtmlEscaped() + "</span>");
                 remove->setEnabled(true);
                 return;
             }

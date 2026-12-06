@@ -1,5 +1,7 @@
 #include "SkillBoard.h"
 
+#include "Theme.h"
+
 #include <QApplication>
 #include <QDir>
 #include <QDrag>
@@ -254,7 +256,8 @@ void HexButton::paintEvent(QPaintEvent*) {
     y += fm.height() + 2;
     p.setFont(font());
     if (!badge_.isEmpty()) {
-        p.setPen(warn_ ? QColor(230, 90, 90) : QColor(120, 175, 235));
+        if (onDark_) p.setPen(warn_ ? QColor(230, 90, 90) : QColor(120, 175, 235));
+        else p.setPen(warn_ ? theme::current().error : theme::current().link);   // on the window: the theme's
         p.drawText(QRectF(0, y, width(), fm.height()), Qt::AlignHCenter | Qt::AlignTop, badge_);
         y += fm.height() + 2;
     }
@@ -263,7 +266,7 @@ void HexButton::paintEvent(QPaintEvent*) {
         const QRectF pill((width() - w) / 2.0, y, w, fm.height() + 2);
         p.setPen(Qt::NoPen);
         p.setBrush(pillColor_.darker(250));
-        p.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
+        p.drawRoundedRect(pill, theme::pill(static_cast<int>(pill.height())), theme::pill(static_cast<int>(pill.height())));
         p.setPen(pillColor_.lighter(140));
         p.drawText(pill, Qt::AlignCenter, pill_);
     }

@@ -1,4 +1,5 @@
 #include "HeroBoard.h"
+#include "Theme.h"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -48,7 +49,8 @@ void drawPill(QPainter& p, QPointF top, const QString& text, double height) {
     const QRectF r(top.x() - w / 2, top.y(), w, height);
     p.setPen(QPen(QColor(150, 150, 170, 160), 1));
     p.setBrush(QColor(18, 20, 30, 230));
-    p.drawRoundedRect(r, height / 2, height / 2);
+    const double round = theme::pill(static_cast<int>(height)) > 0 ? height / 2 : 0.0;   // the board's colours; Square: sharp
+    p.drawRoundedRect(r, round, round);
     p.setPen(QColor("#e8e4f0"));
     p.drawText(r, Qt::AlignCenter, text);
 }

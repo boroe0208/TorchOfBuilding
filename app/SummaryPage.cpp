@@ -12,6 +12,7 @@
 #include "SkillCard.h"
 #include "SlateEditor.h"
 #include "TalentEditor.h"
+#include "Theme.h"
 
 #include <QFrame>
 #include <QGridLayout>
@@ -41,6 +42,9 @@ QString qs(const std::string& s) { return QString::fromStdString(s); }
 
 QRect globalRect(const QWidget* w) { return {w->mapToGlobal(QPoint(0, 0)), w->size()}; }
 
+// The theme's grey for notes and captions, for style sheets and rich text.
+QString grey() { return theme::css(theme::current().muted); }
+
 // A section's title bar: a click folds the section away or back (its tab's link, the arrow after the title, opens the
 // tab instead).
 class SectionHeader : public QWidget {
@@ -63,10 +67,12 @@ public:
         setAlignment(Qt::AlignCenter);
         setFixedSize(size, size);
         setCursor(Qt::PointingHandCursor);
-        setStyleSheet(QString("QLabel { color: #f1d27a; background: rgba(214, 162, 30, 28); border: 1px solid rgba(214, 162, 30, 200);"
-                              " border-radius: %1px; font-weight: bold; }"
-                              " QLabel:hover { background: rgba(214, 162, 30, 90); color: #fff3c4; }")
-                          .arg(std::max(2, size / 6)));
+        const theme::Tokens& t = theme::current();
+        setStyleSheet(QString("QLabel { color: %2; background: %3; border: 1px solid %4; border-radius: %1px; font-weight: bold; }"
+                              " QLabel:hover { background: %5; color: %6; }")
+                          .arg(theme::radiusSmall() == 0 ? 0 : std::max(2, size / 6))
+                          .arg(theme::css(t.heading), theme::css(t.heading, 28), theme::css(t.heading, 200), theme::css(t.heading, 90),
+                               theme::css(t.textStrong)));
     }
     std::function<void()> clicked;
 
@@ -81,7 +87,7 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         const QPointF c = QRectF(rect()).center();
         const double arm = width() * 0.2;
-        p.setPen(QPen(underMouse() ? QColor("#fff3c4") : QColor("#f1d27a"), std::max(1.5, width() / 11.0), Qt::SolidLine, Qt::RoundCap,
+        p.setPen(QPen(underMouse() ? theme::current().textStrong : theme::current().heading, std::max(1.5, width() / 11.0), Qt::SolidLine, Qt::RoundCap,
                       Qt::RoundJoin));
         if (mark_ == Mark::Arrow) {   // a chevron, its weight centred: the tip a little right of the middle
             const double dx = arm * 0.55;
@@ -119,11 +125,15 @@ public:
             for (const QString& word : text.split(' ', Qt::SkipEmptyParts))
                 if (initials.size() < 2 && word[0].isLetter()) initials += word[0].toUpper();
             icon->setText(initials);
-            icon->setStyleSheet("background: #2c3a4a; color: #d8dde4; border-radius: 4px; font-weight: bold;");
+            icon->setStyleSheet(QString("background: %1; color: %2; border-radius: %3px; font-weight: bold;")
+                                    .arg(theme::css(theme::current().alternate), theme::css(theme::current().text))
+                                    .arg(theme::radiusSmall()));
         }
         if (!badge.isEmpty()) {
             auto* mark = new QLabel(badge, icon);
-            mark->setStyleSheet(QString("background: rgba(20, 20, 24, 210); color: #f0e0a0; border-radius: 3px; padding: 0 2px; font-size: %1px;").arg(std::max(9, size / 3)));
+            // A dark badge on the picture in every theme (it sits on the game's art).
+            mark->setStyleSheet(QString("background: rgba(20, 20, 24, 210); color: #f0e0a0; border-radius: %2px; padding: 0 2px; font-size: %1px;")
+                                    .arg(std::max(9, size / 3)).arg(std::min(3, theme::radiusSmall())));
             mark->adjustSize();
             mark->move(size - mark->width(), size - mark->height());
         }
@@ -156,14 +166,14 @@ const char* const kSummarySections[] = {"Hero", "Skills", "Follower", "Config", 
 
 QLabel* note(const QString& text) {
     auto* l = new QLabel(text);
-    l->setStyleSheet("color: #8a93a0;");
+    l->setStyleSheet("color: " + grey() + ";");
     l->setWordWrap(true);
     return l;
 }
 
 QLabel* subhead(const QString& text) {
     auto* l = new QLabel(text);
-    l->setStyleSheet("color: #8a93a0; font-weight: bold;");
+    l->setStyleSheet("color: " + grey() + "; font-weight: bold;");
     return l;
 }
 
@@ -221,10 +231,15 @@ QPixmap emptySlot(int size, qreal dpr) {
     QPainter p(&out);
     p.setRenderHint(QPainter::Antialiasing);
     const QRectF r(1.5, 1.5, size - 3, size - 3);
-    p.setPen(QPen(QColor(150, 160, 180, 170), 1.5));
-    p.setBrush(QColor(20, 26, 40, 200));
+    const theme::Tokens& t = theme::current();
+    auto alpha = [](QColor c, int a) {
+        c.setAlpha(a);
+        return c;
+    };
+    p.setPen(QPen(alpha(t.muted, 170), 1.5));
+    p.setBrush(alpha(t.base, 200));
     p.drawEllipse(r);
-    p.setPen(QPen(QColor(200, 206, 218, 210), std::max(1.5, size / 14.0), Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(alpha(t.text, 210), std::max(1.5, size / 14.0), Qt::SolidLine, Qt::RoundCap));
     const double arm = size * 0.2;
     p.drawLine(r.center() - QPointF(arm, 0), r.center() + QPointF(arm, 0));
     p.drawLine(r.center() - QPointF(0, arm), r.center() + QPointF(0, arm));
@@ -246,7 +261,9 @@ protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(QColor(150, 160, 180, 150), 2));
+        QColor line = theme::current().muted;
+        line.setAlpha(150);
+        p.setPen(QPen(line, 2));
         QWidget* last = nullptr;
         for (QWidget* w : findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
             if (last) p.drawLine(QPointF(last->geometry().center()), QPointF(w->geometry().center()));
@@ -329,9 +346,27 @@ private:
     std::pair<int, int> shown_{-1, -1};
 };
 
+// The Summary bar's boxes: gold-edged chips on the panel colour, grey when unticked.
+QString barStyle() {
+    const theme::Tokens& t = theme::current();
+    return QString("QFrame#summaryBar { background: transparent; }"
+                   " QCheckBox { color: %1; font-weight: 600; spacing: 6px; padding: 3px 9px;"
+                   "  border: 1px solid %2; border-radius: %8px;"
+                   "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 %3, stop:1 %4); }"
+                   " QCheckBox:unchecked { color: %5; border-color: %6; }"
+                   " QCheckBox:hover { border-color: %1; }"
+                   " QCheckBox::indicator { width: 11px; height: 11px; border: 1px solid %7; border-radius: %9px;"
+                   "  background: %4; }"
+                   " QCheckBox::indicator:checked { background: %1; }")
+        .arg(theme::css(t.tick), theme::css(t.tick, 170), theme::css(t.panelTop), theme::css(t.base), theme::css(t.muted),
+             theme::css(t.border), theme::css(t.tick, 220))
+        .arg(theme::radiusSmall() == 0 ? 0 : 5)
+        .arg(std::min(2, theme::radiusSmall()));
+}
+
 QLabel* small(const QString& text) {
     auto* l = new QLabel(text);
-    l->setStyleSheet("color: #8a93a0;");
+    l->setStyleSheet("color: " + grey() + ";");
     return l;
 }
 
@@ -360,6 +395,11 @@ SummaryPage::SummaryPage(const Sources& sources, QWidget* parent) : QWidget(pare
     resizeTimer_->setSingleShot(true);
     resizeTimer_->setInterval(120);
     connect(resizeTimer_, &QTimer::timeout, this, [this] {
+        if (isVisible()) rebuild();
+    });
+    // The sections take the theme's colours when drawn: a theme or App style switch draws them again.
+    theme::onChange(this, [this] {
+        stale_ = true;
         if (isVisible()) rebuild();
     });
     dpsAsker_->done = [this] {
@@ -526,17 +566,20 @@ QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, con
     box->setObjectName("summarySection");
     box->setProperty("tab", tab);
     // The game's deep blue with a rounded gold edge, as the Config tab's boxes (owner, 2026-12-06: tried on every section).
+    // Its colours are the theme's panel and gold (the page is drawn again on a theme switch).
+    const theme::Tokens& t = theme::current();
     box->setStyleSheet(QString("QFrame#summarySection, QFrame#summaryConfig { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
-                               " stop:0 #16263f, stop:1 #0b1424); border: 1px solid rgba(214, 162, 30, 170); border-radius: %1px; }"
-                               " QLabel { color: #dfe4ec; background: transparent; }")
-                           .arg(px(8)));
+                               " stop:0 %2, stop:1 %3); border: 1px solid %4; border-radius: %1px; }"
+                               " QLabel { color: %5; background: transparent; }")
+                           .arg(theme::radius() == 0 ? 0 : px(8))
+                           .arg(theme::css(t.panelTop), theme::css(t.base), theme::css(t.gold, 170), theme::css(t.text)));
     auto* v = new QVBoxLayout(box);
     v->setContentsMargins(8, 6, 8, 8);
     v->setSpacing(4);
     // The title bar (owner, 2026-12-06: sections can be folded away): a fold mark, the title, and the arrow that opens
     // the tab.
     const bool folded = sectionCollapsed(tab);
-    const QString colour = linkColour.isEmpty() ? QString("#f1d27a") : linkColour;
+    const QString colour = linkColour.isEmpty() ? theme::css(theme::current().heading) : linkColour;
     QFont f = QWidget::font();
     f.setBold(true);
     f.setPointSizeF(QWidget::font().pointSizeF() * 1.15 * scale_);
@@ -641,15 +684,7 @@ void SummaryPage::contextMenuEvent(QContextMenuEvent* e) {
 QWidget* SummaryPage::buildBar() {
     auto* bar = new QFrame;
     bar->setObjectName("summaryBar");
-    bar->setStyleSheet("QFrame#summaryBar { background: transparent; }"
-                       " QCheckBox { color: #f1d27a; font-weight: 600; spacing: 6px; padding: 3px 9px;"
-                       "  border: 1px solid rgba(214, 162, 30, 170); border-radius: 5px;"
-                       "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #16263f, stop:1 #0b1424); }"
-                       " QCheckBox:unchecked { color: #8a93a0; border-color: rgba(130, 134, 145, 140); }"
-                       " QCheckBox:hover { border-color: #f1d27a; }"
-                       " QCheckBox::indicator { width: 11px; height: 11px; border: 1px solid rgba(214, 162, 30, 220); border-radius: 2px;"
-                       "  background: #0b1424; }"
-                       " QCheckBox::indicator:checked { background: #d6a21e; }");
+    theme::onChange(bar, [bar] { bar->setStyleSheet(barStyle()); });
     auto* row = new QHBoxLayout(bar);
     row->setContentsMargins(8, 6, 8, 0);
     row->setSpacing(6);
@@ -669,7 +704,7 @@ QWidget* SummaryPage::buildBar() {
 }
 
 QWidget* SummaryPage::placeholder(int size, const QString& text) {
-    return chip(emptySlot(px(size), devicePixelRatioF()), size, text.isEmpty() ? QString() : "<span style=\"color:#8a93a0;\">" + text.toHtmlEscaped() + "</span>",
+    return chip(emptySlot(px(size), devicePixelRatioF()), size, text.isEmpty() ? QString() : "<span style=\"color:" + grey() + ";\">" + text.toHtmlEscaped() + "</span>",
                 nullptr, nullptr);
 }
 
@@ -800,9 +835,9 @@ void SummaryPage::addFollower(QVBoxLayout* column) {
     // four lines and the page no longer fit); the innate one's name on one line, beside the follower.
     const char* labels[] = {"Innate Follower skill", "Follower Skill 1", "Follower Skill 2"};
     auto skill = [this, editor, &skills, &labels](int k) {
-        const QString label = QString("<span style=\"color:#8a93a0;\">%1</span><br>").arg(labels[k]);
+        const QString label = QString("<span style=\"color:" + grey() + ";\">%1</span><br>").arg(labels[k]);
         QWidget* c = k >= skills.size() || skills[k].isEmpty()
-                         ? chip(emptySlot(px(28), devicePixelRatioF()), 28, label + "<span style=\"color:#8a93a0;\">Empty</span>", nullptr, nullptr)
+                         ? chip(emptySlot(px(28), devicePixelRatioF()), 28, label + "<span style=\"color:" + grey() + ";\">Empty</span>", nullptr, nullptr)
                          : chip(followerSkillImage(skills[k].toStdString()), 28, label + skills[k].toHtmlEscaped(),
                                 [editor, k](QWidget* w) { editor->showSkillCardAt(k, globalRect(w)); }, [editor] { editor->hideSkillCard(); });
         if (k == 0)
@@ -831,10 +866,11 @@ void SummaryPage::addFollower(QVBoxLayout* column) {
 // The Config settings the build sets (a switch turned on or off, a value typed, the enemy's), as the Config tab words
 // them, in its blue and gold.
 void SummaryPage::addConfig(QVBoxLayout* column) {
-    QVBoxLayout* v = section(column, "Config", "Config", "#f1d27a");
+    QVBoxLayout* v = section(column, "Config", "Config");
     QWidget* box = v->parentWidget()->parentWidget();   // the section's box (v is its body's)
     box->setObjectName("summaryConfig");
-    box->setStyleSheet(box->styleSheet() + " QLabel#configName { color: #c9d0da; } QLabel#configSet { color: #f1d27a; font-weight: 600; }");
+    box->setStyleSheet(box->styleSheet() + " QLabel#configName { color: " + theme::css(theme::current().text) + "; } QLabel#configSet { color: " +
+                       theme::css(theme::current().heading) + "; font-weight: 600; }");
     box->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     column->setAlignment(box, Qt::AlignLeft);
     const nlohmann::json cfg = build_->value("config", nlohmann::json::object());
@@ -992,7 +1028,7 @@ void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json
     // The core talents on the page's own line, right after its name (owner, 2026-12-06).
     auto* head = new QHBoxLayout;
     head->setSpacing(4);
-    QWidget* title = chip(boardImage(slug), 28, QString("<b>%1</b><br><span style=\"color:#8a93a0;\">%2 points</span>").arg(name.toHtmlEscaped()).arg(points),
+    QWidget* title = chip(boardImage(slug), 28, QString("<b>%1</b><br><span style=\"color:" + grey() + ";\">%2 points</span>").arg(name.toHtmlEscaped()).arg(points),
                           nullptr, nullptr);
     for (QLabel* l : title->findChildren<QLabel*>()) l->setWordWrap(false);   // the name, its points under it, the cores after
     head->addWidget(title);
@@ -1079,7 +1115,7 @@ void SummaryPage::addPacts(QVBoxLayout* column) {
             const PactEditor::Pick pick = p.pick;
             auto show = [editor, pick](QWidget* w) { editor->showSummaryCard(pick, w); };
             if (pick.part == PactEditor::Part::Portrait) {
-                v->addWidget(chip(p.picture, 34, "<b>" + p.title.toHtmlEscaped() + "</b>  <span style=\"color:#8a93a0;\">" +
+                v->addWidget(chip(p.picture, 34, "<b>" + p.title.toHtmlEscaped() + "</b>  <span style=\"color:" + grey() + ";\">" +
                                                      p.where.toHtmlEscaped() + "</span>",
                                   show, hide));
                 chain = new LinkedRow;
