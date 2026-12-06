@@ -1,6 +1,29 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.1-alpha
+------------
+Themes
+- View > Theme: Game (the new default, styled on the game's own UI), Dark, Pitch OLED, Blue, Crimson, Emerald,
+  Arctic, Sandstone and Light. Switching re-styles the open window at once; your old dark-mode choice carries over.
+- View > App style: Soft (rounded) or Square (sharp corners).
+- Game-style boards and hover cards keep the game's colours, and checks, gains, losses and errors stay readable on
+  every theme.
+
+Summary tab
+- Talent pages show as mini trees with their allocated talents, links and prism areas.
+- A row of boxes above the sections shows and hides each one; click a section's title to fold it, and right-click
+  to collapse or expand them all. Your choices are kept. Config starts hidden.
+- An empty build shows its empty slots (hero, skills, follower, talent pages, Pactspirits, slate board).
+- The follower's innate and equipped skills are labelled, gear tiles are bigger, and the columns are reordered:
+  Gear and Slates second, Talents and Pactspirits third.
+- Fixes: an empty talent page no longer shows the previous page's talents; the off-hand letter is O.
+
+Sharing
+- Share codes and build links carry the game's ids for each loadout (hero, traits, skills and supports,
+  Pactspirits and Fates, talents, slate talents, items, crafted affixes and legendary lines), so other tools such as
+  TLI Companion can read them.
+
 0.12.0-alpha
 ------------
 Summary tab
