@@ -134,7 +134,7 @@ The TypeScript types are `Reported`, `ReportedLoadout`, `ReportedSummary` and `R
 
 From the release after **0.12.0-alpha**, each loadout's entry in `reported` also has `ids`: the game's ids of its hero,
 hero traits, skills and supports, Pactspirits and Fates, talent boards and talents, slate talents, and worn items'
-bases and legendaries. Use them to link a shared build to your own data, or to find the ids your data still has from
+bases, legendaries, crafted affixes and legendary lines. Use them to link a shared build to your own data, or to find the ids your data still has from
 older patches.
 
 ```json
@@ -145,14 +145,18 @@ older patches.
   "pactspirits": [{"id": 19230, "fates": {"2": 100350009}}, null, null],
   "talents": [{"board": 42, "core": [42001200], "nodes": [[6, 2, 42070300]]}, ...],
   "slates": [{"talents": [42070300, null]}, null],
-  "items": [{"slot": "Amulet", "base": 4537, "legendary": 113287}]
+  "items": [{"slot": "Amulet", "base": 4537, "legendary": 113287, "lines": [650005, 51528710, 51528741]},
+            {"slot": "Main Hand", "base": 2019, "legendary": null, "prefixes": [140320602, 140320680], "suffixes": [...]}]
 }
 ```
 
 - **Only exact ids.** An id is filled in only when the name or text gives exactly one. Anything else is `null`,
   never a guess.
-- **Not yet:** gear affix lines, Hero Memory affixes and Prism lines. One text there has several ids (by slot,
-  tier or legendary), so the text alone cannot pick one.
+- **Gear:** a crafted affix's id is its family × 100 + its tier (T0+ is 80), exact. A legendary's lines get the id
+  of the one line on its tlidb page they fit, rolls included. In the saved builds 1,825 of 1,976 such lines (92%)
+  get an id; the rest are random lines tlidb gives no id for, lower tiers, or lines several ids fit.
+- **Not yet:** Hero Memory affixes, Prism lines, and gear base affixes, corrosion, TOWER Sequence and Blending
+  lines.
 - **Where they come from:** tlidb (skills, traits, talents, slate talents, Fates, gear bases and legendaries) and
   a public id table (heroes, Pactspirits). They match what the game log writes.
 - **Layout:** every field and the talent id rule are in [share-code-format.md](share-code-format.md#ids).

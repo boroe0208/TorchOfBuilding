@@ -48,6 +48,7 @@ private:
     std::map<std::pair<std::string, std::string>, long long> coreByName_;              // (board slug, core name)
     std::map<std::pair<std::string, std::string>, std::vector<long long>> talentByText_;   // (board name, text)
     std::map<std::string, std::vector<long long>> fateByText_, netherKingByText_, coreAnywhere_;
+    std::map<std::string, std::vector<std::pair<long long, std::string>>> legendaryLines_;   // name -> (line id, text)
     std::map<std::string, std::vector<std::string>> boardsOfGod_;   // a god's name -> its board and professions' names
 };
 

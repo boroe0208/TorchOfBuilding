@@ -374,7 +374,15 @@ export interface ReportedIds extends Open {
   talents?: ({ board: number | null; core: (number | null)[]; nodes: [number, number, number | null][] } | null)[];
   /** A god slate's fixed then branded talents; a legendary slate's mods then core talents. */
   slates?: ({ talents: (number | null)[] } | null)[];
-  items?: { slot: string; base: number | null; legendary: number | null }[];
+  /** `prefixes`/`suffixes`: a crafted or Vorax item's affixes, in its craft block's order; `lines`: a legendary's, per line. */
+  items?: {
+    slot: string;
+    base: number | null;
+    legendary: number | null;
+    prefixes?: (number | null)[];
+    suffixes?: (number | null)[];
+    lines?: (number | null)[];
+  }[];
 }
 
 /** Percentages are 0-100. */

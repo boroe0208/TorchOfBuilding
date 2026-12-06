@@ -112,7 +112,8 @@ no id, or with several to choose from, is `null` (never a guess). The ids are tl
   "pactspirits": [{"id": 19230, "fates": {"2": 100350009}}, null, null],
   "talents": [{"board": 42, "core": [42001200], "nodes": [[6, 2, 42070300]]}, ...],
   "slates": [{"talents": [42070300, null]}, null],
-  "items": [{"slot": "Amulet", "base": 4537, "legendary": 113287}]
+  "items": [{"slot": "Amulet", "base": 4537, "legendary": 113287, "lines": [650005, 51528710, 51528741]},
+            {"slot": "Main Hand", "base": 2019, "legendary": null, "prefixes": [140320602, 140320680], "suffixes": [...]}]
 }
 ```
 
@@ -124,10 +125,15 @@ no id, or with several to choose from, is `null` (never a guess). The ids are tl
 | `pactspirits` | One entry per Pactspirit slot: its `id` and `fates`, each Fate's id by point. |
 | `talents` | One entry per page (`null` for an empty page): the board's `id` (the game's career id: gods 1-6, professions god × 10 + 1-4), the chosen `core` talents' ids, and each allocated talent as `[column, row, id]`. The prism's and Inverse Image's own cells and the cells an Inverse Image mirrors are left out. With Prophecy of Revelation, the fourth page's Legendary Medium talents are their Prophecy versions, whose ids end `01`. |
 | `slates` | One entry per slate, in the build's order: `talents`, the ids of a god slate's or Nether King's Divinity's `fixed` then `branded` talents, or of a legendary slate's `mods` then a Pedigree of Gods' `core_talents`. A Sparks slate copies its neighbours' and is `null`. |
-| `items` | Each worn item: its `slot`, its `base` id and, for a legendary, its `legendary` id. |
+| `items` | Each worn item: its `slot`, its `base` id and, for a legendary, its `legendary` id. A crafted or Vorax item also has `prefixes` and `suffixes`, one id per affix in the order of its `craft` block. A legendary also has `lines`, one id per line of the item's `lines`. |
 
-Gear affix lines, Hero Memory affixes and Prism lines have no ids here yet: one text has several ids (by slot, tier
-or legendary), so a text alone cannot pick one.
+**Gear affix ids.** A crafted affix's id is its `family` × 100 + its tier, with T0+ as 80 (`140320602` is family
+1403206 at T2); tlidb's ids follow this for 9,718 of its 9,731 gear affix rows, and the game log writes the same ids.
+A legendary line's id is the one line on tlidb's page for that legendary whose text the line fits, with its rolls
+inside the line's ranges; `null` when no line or several fit (a random line tlidb gives no id for, a lower tier).
+Base affixes, corrosion, TOWER Sequence and Blending lines have no ids here yet.
+
+Hero Memory affixes and Prism lines have no ids here yet: one text has several ids, so a text alone cannot pick one.
 
 Talent ids: `<board><column+1, 2 digits><row+1, 2 digits>00` for a grid talent (`01` for a Prophecy version),
 `<board>00<tier><option>00` for a core talent (tier by the points it needs, option in tlidb's order); tlidb's

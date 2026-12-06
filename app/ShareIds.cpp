@@ -4,6 +4,7 @@
 #include "tob/Talents.h"
 
 #include <fstream>
+#include <regex>
 
 namespace shareids {
 
@@ -47,6 +48,46 @@ const nlohmann::json& member(const nlohmann::json& j, const char* key) {
     if (!j.is_object()) return kEmpty;
     const auto it = j.find(key);
     return it != j.end() && it->is_object() ? *it : kEmpty;
+}
+
+// Whether an item's line is a table line with its rolls in: each "(lo–hi)" range of the table's text matches a number
+// within it (either order, for negative ranges), everything else must match as written; spacing is ignored (tlidb
+// writes "Blessing . Stacks").
+bool lineFits(const std::string& table, const std::string& line) {
+    static const std::regex kRange("\\((-?[\\d.]+)\\s*\xE2\x80\x93\\s*(-?[\\d.]+)\\)");   // "(lo–hi)", an en dash
+    std::string pattern = "^";
+    std::vector<std::pair<double, double>> ranges;
+    auto literal = [&](const std::string& s) {
+        for (char ch : s) {
+            if (ch == ' ' || ch == '\t') continue;
+            if (std::string("\\^$.|?*+()[]{}").find(ch) != std::string::npos) pattern += '\\';
+            pattern += ch;
+        }
+    };
+    std::size_t at = 0;
+    for (auto it = std::sregex_iterator(table.begin(), table.end(), kRange); it != std::sregex_iterator(); ++it) {
+        literal(table.substr(at, static_cast<std::size_t>(it->position()) - at));
+        pattern += "(-?[\\d.]+)";
+        const double a = std::stod((*it)[1].str()), b = std::stod((*it)[2].str());
+        ranges.push_back({std::min(a, b), std::max(a, b)});
+        at = static_cast<std::size_t>(it->position() + it->length());
+    }
+    literal(table.substr(at));
+    pattern += "$";
+    std::string bare;
+    for (char ch : line)
+        if (ch != ' ' && ch != '\t') bare += ch;
+    std::smatch m;
+    try {
+        if (!std::regex_match(bare, m, std::regex(pattern))) return false;
+    } catch (const std::exception&) {
+        return false;
+    }
+    for (std::size_t i = 0; i < ranges.size(); ++i) {
+        const double v = std::stod(m[i + 1].str());
+        if (v < ranges[i].first - 1e-9 || v > ranges[i].second + 1e-9) return false;
+    }
+    return true;
 }
 
 // The one id a list holds, or null when it holds none or several.
@@ -104,6 +145,8 @@ void IdIndex::index(const nlohmann::json& itemIds, const nlohmann::json& servant
         if (leg.is_object()) {
             legendaryByName_[leg.value("name", "")] = toId(id);
             if (leg.contains("base") && leg["base"].is_string()) legendaryBase_[leg.value("name", "")] = toId(leg["base"].get<std::string>());
+            for (const auto& [line, text] : member(leg, "lines").items())
+                if (text.is_string()) legendaryLines_[leg.value("name", "")].push_back({toId(line), text.get<std::string>()});
         }
     for (const auto& [id, base] : member(ids, "bases").items())
         if (base.is_object()) baseByName_[base.value("name", "")] = toId(id);
@@ -332,9 +375,38 @@ nlohmann::json IdIndex::itemIdsOf(const nlohmann::json& build) const {
         if (base.empty() && baseByName_.contains(name)) base = name;
         nlohmann::json baseId = base.empty() ? nlohmann::json(nullptr) : idOf(baseByName_, base);
         if (baseId.is_null() && !legendary.empty()) baseId = idOf(legendaryBase_, legendary);   // tlidb's legendary page
-        out.push_back({{"slot", item.value("slot", "")},
-                       {"base", baseId},
-                       {"legendary", legendary.empty() ? nlohmann::json(nullptr) : idOf(legendaryByName_, legendary)}});
+        nlohmann::json entry = {{"slot", item.value("slot", "")},
+                                {"base", baseId},
+                                {"legendary", legendary.empty() ? nlohmann::json(nullptr) : idOf(legendaryByName_, legendary)}};
+        // A crafted or Vorax affix's id is its family x 100 + its tier, 80 for T0+ (the game-log import reads it back
+        // the same way: GameLog.cpp affixRow; tlidb's ids follow it for 9,718 of its 9,731 gear affix rows).
+        if (craft.is_object())
+            for (const char* side : {"prefixes", "suffixes"}) {
+                if (!craft.contains(side) || !craft[side].is_array()) continue;
+                nlohmann::json ids = nlohmann::json::array();
+                for (const auto& a : craft[side]) {
+                    const std::string tier = a.is_object() ? a.value("tier", "") : "";
+                    const bool known = a.is_object() && a.contains("family") && a["family"].is_number_integer() &&
+                                       (tier == "0+" || (!tier.empty() && tier.find_first_not_of("0123456789") == std::string::npos));
+                    ids.push_back(known ? nlohmann::json(a["family"].get<long long>() * 100 + (tier == "0+" ? 80 : std::stoll(tier)))
+                                        : nlohmann::json(nullptr));
+                }
+                entry[side] = ids;
+            }
+        // A legendary's lines, one id per line of the item as worn: the one line of tlidb's legendary page the text
+        // and rolls fit, null when none or several do (a random line tlidb gives no id for, a lower tier).
+        if (const auto lines = legendaryLines_.find(legendary); lines != legendaryLines_.end()) {
+            nlohmann::json ids = nlohmann::json::array();
+            for (const auto& l : item.value("lines", nlohmann::json::array())) {
+                std::vector<long long> found;
+                if (l.is_string())
+                    for (const auto& [id, text] : lines->second)
+                        if (lineFits(text, l.get<std::string>())) found.push_back(id);
+                ids.push_back(only(&found));
+            }
+            entry["lines"] = ids;
+        }
+        out.push_back(std::move(entry));
     }
     return out;
 }

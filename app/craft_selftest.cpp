@@ -245,7 +245,13 @@ bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json) 
         {"slates", {{{"kind", "legendary"}, {"mods", {{{"god", "Ronin"}, {"text", "Shadow Quantity +1(Max Active Divinity: 1)"}},
                                                     {{"god", "Ronin"}, {"text", "No such talent"}}}}},
                     {{"kind", "sparks"}}}},
-        {"items", {{{"slot", "Amulet"}, {"name", "x"}, {"craft", {{"kind", "legendary"}, {"legendary", {{"name", "Immolating World"}}}}}}}}};
+        {"items", {{{"slot", "Amulet"}, {"name", "x"}, {"craft", {{"kind", "legendary"}, {"legendary", {{"name", "Immolating World"}}}}},
+                    {"lines", {"+24 Intelligence", "Replaces the Main Skill with Lv. 23 True Flame Immolation",
+                               "+7% additional Cold Damage for each stack of Tenacity Blessing. Stacks up to 8 time(s)", "Not a line"}}},
+                   {{"slot", "Main Hand"}, {"name", "x"},
+                    {"craft", {{"kind", "crafted"}, {"base", "Headless Cleric Wand"},
+                               {"prefixes", {{{"family", 1403206}, {"tier", "2"}}, {{"family", 1403206}, {"tier", "0+"}}}},
+                               {"suffixes", {{{"tier", "1"}}}}}}}}}};
     const nlohmann::json ids = index.loadoutIds(build);
     std::printf("    share code ids: %s\n", ids.dump().c_str());
     const nlohmann::json want = {
@@ -255,7 +261,9 @@ bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json) 
         {"pactspirits", {{{"id", 19230}, {"fates", {{"2", 100350009}}}}, nullptr}},
         {"talents", {{{"board", 42}, {"core", {42001200}}, {"nodes", {{6, 2, 42070300}}}}}},
         {"slates", {{{"talents", {42070300, nullptr}}}, nullptr}},
-        {"items", {{{"slot", "Amulet"}, {"base", 4537}, {"legendary", 113287}}}}};
+        {"items", {{{"slot", "Amulet"}, {"base", 4537}, {"legendary", 113287}, {"lines", {650005, 51528710, 51528741, nullptr}}},
+                   {{"slot", "Main Hand"}, {"base", ids["items"][1]["base"]}, {"legendary", nullptr},
+                    {"prefixes", {140320602, 140320680}}, {"suffixes", {nullptr}}}}}};
     nlohmann::json got = ids;
     got["traits"][0] = nullptr;   // checked below against the tree itself
     const nlohmann::json* tree = game.traitTree("Licorice_Note");
@@ -277,7 +285,18 @@ bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json) 
             ++wrong;
     }
     std::printf("    talent ids: %zu in the table, %d not given back\n", table.size(), wrong);
-    return got == want && trait && !table.empty() && wrong == 0;
+    // How much of the saved builds' gear the ids cover (printed only).
+    int lines = 0, lineIds = 0;
+    for (const auto& f : std::filesystem::directory_iterator(json.parent_path() / "builds"))
+        if (f.path().extension() == ".json") try {
+                const nlohmann::json shared = index.loadoutIds(readJson(f.path()));
+                for (const auto& item : shared["items"])
+                    for (const char* part : {"prefixes", "suffixes", "lines"})
+                        for (const auto& id : item.value(part, nlohmann::json::array())) ++lines, lineIds += id.is_null() ? 0 : 1;
+            } catch (const std::exception&) {
+            }
+    std::printf("    gear line ids in data/builds: %d of %d\n", lineIds, lines);
+    return got == want && trait && !table.empty() && wrong == 0 && !ids["items"][1]["base"].is_null();
 }
 
 bool shareCodeChecksLength() {
