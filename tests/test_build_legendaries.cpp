@@ -1138,6 +1138,31 @@ TEST_CASE("Legendary rulings of 2026-11-06: minions") {
     CHECK(provision.mods.at(0).conditions.size() == 1);
 }
 
+TEST_CASE("Sheet: the attributes a line in use reads show on Overall, not only the skill's main stats (2026-12-06)") {
+    // Test Spark has no main stat, so it shows none of its own.
+    auto shown = [](std::initializer_list<const char*> lines) {
+        const SkillDpsResult r = skillWith("Test Spark", lines);
+        std::string out;
+        for (const char* a : {"Strength", "Dexterity", "Intelligence"})
+            if (const SheetStat* row = sheetRow(r, a); row && row->group == "Overall") out += std::string(a) + " ";
+        return out;
+    };
+    CHECK(shown({}).empty());
+    CHECK(shown({"+120 Dexterity", "+8% additional Lightning Damage per 10 Dexterity"}) == "Dexterity ");
+    CHECK(shown({"+1% damage per 12 stats"}) == "Strength Dexterity Intelligence ");
+    CHECK(shown({"+1% damage per 16 of the lowest stat"}) == "Strength Dexterity Intelligence ");
+    // Pantheon's Elegy's Goddess of Knowledge Dirge reads all three, whatever the skill scales from.
+    CHECK(shown({"+2% additional damage per 3 points of your lowest attribute among Strength, Dexterity, and Intelligence. "
+                 "(Up to 80%. If the lowest attributes are tied, the bonuses from each tied attribute multiply with one another)"}) ==
+          "Strength Dexterity Intelligence ");
+    // The row is the attribute's total, with the lines behind it.
+    const SkillDpsResult withDex = skillWith("Test Spark", {"+120 Dexterity", "+8% additional Lightning Damage per 10 Dexterity"});
+    const SheetStat* dex = sheetRow(withDex, "Dexterity");
+    REQUIRE(dex);
+    CHECK(dex->value == "120");
+    CHECK(dex->sources.size() == 1);
+}
+
 TEST_CASE("Legendary lines that read a value nothing set (2026-11-07)") {
     const double spark = skillWith("Test Spark", {}).hitDps;
 

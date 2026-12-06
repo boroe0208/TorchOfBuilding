@@ -602,6 +602,7 @@ struct CalcContext {
     void troopHits();
     void troopAilments();
     void troopSheet();
+    std::vector<std::string> troopSheetAttributes();
     double useHits(const MainSkill::MinionSkill& ms);
     double useRolls(const MainSkill::MinionSkill& ms);
     EvalContext skillCtx(const MainSkill::MinionSkill& ms);
@@ -724,7 +725,15 @@ struct CalcContext {
     void sheetAdventure(SheetRows& w, bool readsSealedMana);   // Other: Movement Speed, Duration, CDR, Skill Area, Sealed Mana
     void sheetBattle(SheetRows& w);        // Other: ailment chances, Max Sentry Quantity
     void sheetEngineOnly(SheetRows& w, const std::string& group);   // DoT, ailment, Affliction, Reaping and Numbed rows
+    // Overall's attribute rows: the main stats and those `from`'s lines in use read, and the rows themselves.
+    std::vector<std::string> sheetAttributes(const ModDB& from, const std::vector<EvalContext>& asked,
+                                             const std::vector<std::string>& mainStats);
+    void sheetAttributeRows(SheetRows& w, const std::vector<std::string>& attributes);
+    std::vector<EvalContext> dealtContexts(const EvalContext& base);   // base, and as each type the skill deals
     bool appliedLineReads(std::string_view name);   // an applied line's "per" or condition names a var with this in it
+    bool appliedLineReadsVar(std::string_view name);   // ... names this var exactly (or as a part of a sum)
+    void sheetDefense(SheetRows& w, bool readsBlock);   // Defense: resistances, Armor, Evasion, Block, Life, ES, Mana
+    void sheetReadStats(SheetRows& w, const std::string& group);   // Life lost, Charges, Jumps, Knockback, combat states
     bool appliesStat(std::string_view stat);   // an applied line has this stat
 };
 

@@ -112,11 +112,7 @@ TOB_NOINLINE void CalcContext::fillSheet() {
     // Overall.
     add("Overall", kind + " DPS", std::format("{:.4g}", r.dps));
     add("Overall", "Main skill", std::format("{} (level {})", s.name, s.level));
-    for (const std::string& a : s.mainStats) {   // only the skill's own main stats add damage
-        SheetStat& row = add("Overall", a, num(attribute(a), 0));
-        sources(row, ModType::Base, {a}, ctx, false);
-        sources(row, ModType::Increased, {a}, ctx, false);
-    }
+    sheetAttributeRows(w, sheetAttributes(db, dealtContexts(ctx), s.mainStats));
     const std::size_t firstOptional = r.sheet.size();
 
     // Damage.
@@ -223,7 +219,7 @@ TOB_NOINLINE void CalcContext::fillSheet() {
     bonusRow("Damage", "Armor DMG Mitigation Penetration", ModType::Base, {"ArmorPenetration"}, typed);
     bonusRow("Damage", "Double Damage Chance", ModType::Base, {"DoubleDamageChance"}, ctx);
     bonusRow("Damage", "Triple Damage Chance", ModType::Base, {"TripleDamageChance"}, ctx);   // rolled before Double Damage
-    if (s.tags & bit(SkillTag::SlashStrike))
+    if ((s.tags & bit(SkillTag::SlashStrike)) || appliedLineReadsVar("steep strike chance"))
         bonusRow("Damage", "Steep Strike Chance", ModType::Base, {"SteepStrikeChance"}, ctx);
     {
         // Effects of the build's auras and curses, whichever skill they are on.
@@ -232,7 +228,7 @@ TOB_NOINLINE void CalcContext::fillSheet() {
         bonusRow("Damage", "Aura Effect", ModType::Increased, {"AuraEffect"}, any);
         bonusRow("Damage", "Curse Effect", ModType::Increased, {"CurseEffect"}, any);
     }
-    if (s.tags & bit(SkillTag::Projectile))
+    if ((s.tags & bit(SkillTag::Projectile)) || appliedLineReadsVar("projectile speed") || appliesStat("ProjectileSpeedToDamage"))
         bonusRow("Damage", "Projectile Speed", ModType::Increased, {"ProjectileSpeed"}, ctx);
     if (flagSet("InflictFrostbite") || cfg.flag("frostbitten")) {
         // The sheet shows the uncapped total (owner); 120 still applies in combat.
@@ -258,10 +254,7 @@ TOB_NOINLINE void CalcContext::fillSheet() {
             readsBlock = readsBlock || m.per->var.find("block chance") != std::string::npos;
             readsSealedMana = readsSealedMana || m.per->var.find("sealed mana") != std::string::npos;
         }
-    if (readsBlock) {
-        bonusRow("Defense", "Attack Block Chance", ModType::Base, {"AttackBlock"}, ctx);
-        bonusRow("Defense", "Spell Block Chance", ModType::Base, {"SpellBlock"}, ctx);
-    }
+    sheetDefense(w, readsBlock);
     sheetAdventure(w, readsSealedMana);
     sheetBattle(w);
 
@@ -324,7 +317,8 @@ TOB_NOINLINE void CalcContext::fillSheet() {
         row.sources.push_back({"Base", num(kBaseMaxBlessings, 0)});
         sources(row, ModType::Base, {"MaxAgilityBlessing", "AdditionalAgilityBlessing"}, ctx, false);
     }
-    if (spell) {
+    sheetReadStats(w, engineOnly);
+    if (spell || appliedLineReadsVar("max spell burst") || appliedLineReadsVar("spell burst charge speed")) {
         SheetStat& row = add(engineOnly, "Max Spell Burst", "");
         row.value = num(sources(row, ModType::Base, {"MaxSpellBurst"}, ctx, false), 0);
         bonusRow(engineOnly, "Spell Burst Charge Speed", ModType::Increased, {"SpellBurstChargeSpeed"}, ctx);
@@ -427,16 +421,205 @@ TOB_NOINLINE void CalcContext::fillSheet() {
     r.sheet = std::move(kept);
 }
 
+// The attributes the Overall rows show, in the game's order: the skill's main stats, and every one a line in use reads
+// ("per 10 Dexterity", "when Strength is greater than Dexterity"); lines on all three ("per 12 stats", the lowest or
+// highest attribute, two attributes equal, Goddess of Knowledge's Dirge) show all three.
+namespace {
+// A line of `from` that applies to one of `asked` has a "per" or condition naming a var with `name` in it.
+bool linesRead(const ModDB& from, const std::vector<EvalContext>& asked, std::string_view name) {
+    return std::ranges::any_of(from.mods(), [&](const Mod& m) {
+        const bool per = m.per && m.per->var.find(name) != std::string::npos;
+        const bool condition = std::ranges::any_of(m.conditions, [&](const Condition& c) { return c.var.find(name) != std::string::npos; });
+        return (per || condition) && std::ranges::any_of(asked, [&](const EvalContext& c) { return from.applies(m, c); });
+    });
+}
+
+// The var is `name`, or one part of a sum ("cooldown recovery speed + skill effect duration").
+bool namesVar(std::string_view var, std::string_view name) {
+    for (std::size_t start = 0;;) {
+        const std::size_t plus = var.find(" + ", start);
+        if (var.substr(start, plus == std::string_view::npos ? std::string_view::npos : plus - start) == name) return true;
+        if (plus == std::string_view::npos) return false;
+        start = plus + 3;
+    }
+}
+
+bool modReadsVar(const Mod& m, std::string_view name) {
+    return (m.per && namesVar(m.per->var, name)) ||
+           std::ranges::any_of(m.conditions, [&](const Condition& c) { return namesVar(c.var, name); });
+}
+} // namespace
+
+bool CalcContext::appliedLineReadsVar(std::string_view name) {
+    const std::vector<EvalContext> asked = dealtContexts(ctx);
+    return std::ranges::any_of(db.mods(), [&](const Mod& m) {
+        return modReadsVar(m, name) && std::ranges::any_of(asked, [&](const EvalContext& c) { return db.applies(m, c); });
+    });
+}
+
+// The in-game sheet's Defense tab, in its order (resistances; Armor, Evasion, Block; Life, Energy Shield, Mana), each
+// only when a line in use reads it. The values are the defences' (Defence.cpp) and the sources their lines, read as the
+// defences read them (with the Armor and Evasion the resistance lines need); what a line reads is what the Config sets
+// where it sets one.
+TOB_NOINLINE void CalcContext::sheetDefense(SheetRows& w, bool readsBlock) {
+    const std::string group = "Defense";
+    const Defences& d = r.defences;
+    Config defCfg = cfg;
+    defCfg.vars.try_emplace("armor", d.armor);
+    defCfg.vars.try_emplace("evasion", d.evasion);
+    const EvalContext dc{0, 0, &defCfg, "", &resolver};
+    auto num = [](double v) { return std::format("{:.0f}", v); };
+    const bool identicalElemental = appliedLineReadsVar("types of elemental resistance with identical values");
+    const bool identicalAll = appliedLineReadsVar("types of resistance with identical values");
+    for (const auto& [kind, res] : {std::pair{"Fire", &d.fire}, {"Cold", &d.cold}, {"Lightning", &d.lightning}, {"Erosion", &d.erosion}}) {
+        std::string var = std::string(kind) + " resistance";
+        std::ranges::transform(var, var.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        const bool elemental = std::string_view(kind) != "Erosion";
+        if (!appliedLineReadsVar(var) && !identicalAll && !(identicalElemental && elemental)) continue;
+        SheetStat& row = w.add(group, std::string(kind) + " Resistance", resistanceText(*res));
+        w.sources(row, db, ModType::Base, {std::string(kind) + "Resistance"}, dc, true);
+        row.sources.push_back({"Max Resistance", std::format("{:.0f}%", res->max)});
+    }
+    // A stat scaled as Defence.cpp's: (level base + flat) x (1 + increased) x each additional. The level base is what is
+    // left of the total once the lines are taken out.
+    auto scaledRow = [&](const std::string& name, const char* stat, double total, const char* baseLabel) {
+        SheetStat& row = w.add(group, name, num(total));
+        const double flat = db.sum(ModType::Base, {stat}, dc), inc = db.sum(ModType::Increased, {stat}, dc);
+        const double more = db.more({stat}, dc);
+        const double levelBase = (1.0 + inc / 100.0) * more > 0.0 ? total / ((1.0 + inc / 100.0) * more) - flat : 0.0;
+        if (baseLabel && levelBase > 0.5) row.sources.push_back({baseLabel, num(levelBase)});
+        w.sources(row, db, ModType::Base, {stat}, dc, false);
+        w.sources(row, db, ModType::Increased, {stat}, dc, true);
+        w.sources(row, db, ModType::Additional, {stat}, dc, true);
+        return &row;
+    };
+    // What the lines read, and the Config's value where it sets another.
+    auto configured = [&](SheetStat* row, const char* var, double total) {
+        if (const double read = cfg.varOr(var, total); std::abs(read - total) > 0.5) {
+            row->value = num(read);
+            row->sources.push_back({"Set in Config", num(read)});
+        }
+    };
+    if (appliedLineReadsVar("armor")) configured(scaledRow("Total Armor", "Armor", d.armor, nullptr), "armor", d.armor);
+    if (appliedLineReadsVar("evasion"))
+        configured(scaledRow("Total Evasion", "Evasion", d.evasion, "Character level"), "evasion", d.evasion);
+    if (readsBlock) {
+        w.bonus(group, "Attack Block Chance", db, ModType::Base, {"AttackBlock"}, ctx);
+        w.bonus(group, "Spell Block Chance", db, ModType::Base, {"SpellBlock"}, ctx);
+    }
+    if (appliedLineReadsVar("block ratio")) {
+        SheetStat& row = w.add(group, "Damage Block Ratio", SheetRows::pct(cfg.varOr("block ratio", d.blockRatio)));
+        row.sources.push_back({"Base ratio", "30%"});
+        w.sources(row, db, ModType::Base, {"BlockRatio"}, ctx, true);
+    }
+    if (appliedLineReadsVar("max life") || appliedLineReadsVar("missing life"))
+        configured(scaledRow("Total Life", "MaxLife", d.maxLife, "Character level"), "max life", d.maxLife);
+    if (appliedLineReadsVar("max energy shield")) {
+        SheetStat* row = scaledRow("Total Energy Shield", "MaxEnergyShield", d.maxEnergyShield, nullptr);
+        for (const auto& [stat, from, label] : {std::tuple{"LifeToEnergyShield", d.maxLife, "of Max Life"},
+                                                {"SealedManaToEnergyShield", d.sealedMana, "of Sealed Mana"},
+                                                {"SealedLifeToEnergyShield", d.sealedLife, "of Sealed Life"}})
+            for (const auto& x : db.contributions(ModType::Base, {stat}, dc))
+                row->sources.push_back({x.mod->source, std::format("{:+.0f} ({:g}% {})", from * x.value / 100.0, x.value, label)});
+        configured(row, "max energy shield", d.maxEnergyShield);
+    }
+    if (appliedLineReadsVar("max mana"))
+        configured(scaledRow("Total Mana", "MaxMana", d.maxMana, "Character level"), "max mana", d.maxMana);
+}
+
+// Not on the in-game sheet: the other values lines in use read ("for every +1 Charge", "for every Jump", "per 4 Fervor
+// Rating"), as the calculation reads them.
+TOB_NOINLINE void CalcContext::sheetReadStats(SheetRows& w, const std::string& group) {
+    auto value = [](double v) { return std::format("{:.4g}", v); };
+    // Desperation's "for every 5% Life lost": sealed Life counts as lost (situationDefaults).
+    if (appliedLineReadsVar("life lost")) {
+        const double lost = cfg.varOr("life lost", 0.0);
+        SheetStat& row = w.add(group, "Life lost", SheetRows::pct(lost));
+        const bool sealed = std::abs(lost - r.defences.sealedLifePercent) < 1e-9;
+        const bool swing = cfg.flags.contains("berserk");   // berserkCycle sets each part's Life
+        row.sources.push_back({sealed ? "Sealed Life counts as lost" : swing ? "Life swing of the Berserk cycle" : "Set in Config",
+                               SheetRows::pct(lost)});
+    }
+    // "for every +1 Charge" (a support's effect on its Empower skill): each skill's Max Charges, asked as that skill.
+    std::vector<std::string> charged;
+    for (const Mod& m : db.mods()) {
+        if (!modReadsVar(m, "max charges")) continue;
+        EvalContext c = ctx;
+        if (!m.effectScope.empty()) c.skillName = m.effectScope;
+        if ((db.applies(m, ctx) || db.applies(m, c)) && std::ranges::find(charged, c.skillName) == charged.end()) charged.push_back(c.skillName);
+    }
+    for (const std::string& skill : charged) {
+        EvalContext c = ctx;
+        c.skillName = skill;
+        SheetStat& row = w.add(group, "Max Charges: " + skill, "");
+        row.value = value(w.sources(row, db, ModType::Base, {"MaxCharges"}, c, false));
+    }
+    if (appliedLineReadsVar("jumps")) {
+        SheetStat& row = w.add(group, "Jumps", value(cfg.varOr("jumps", jumps)));
+        w.sources(row, db, ModType::Base, {"Jumps"}, ctx, false);
+    }
+    if (appliedLineReadsVar("knockback distance"))
+        w.bonus(group, "Knockback Distance", db, ModType::Increased, {"KnockbackDistance"}, ctx);
+    // Combat states: the value the calculation holds them at (Config sets each). A Berserk build's Rage is in its own
+    // Berserk group (SkillDps.cpp).
+    for (const auto& [var, label] : {std::pair{"fervor rating", "Fervor Rating"}, {"rage", "Rage"}, {"blur rating", "Blur Rating"}})
+        if (appliedLineReadsVar(var) && !(std::string_view(var) == "rage" && cfg.flags.contains("berserk"))) {
+            SheetStat& row = w.add(group, label, value(db.varValue(var, ctx)));
+            row.sources.push_back({"As the calculation holds it (Config sets it)", ""});
+        }
+    const bool anyBlessing = appliedLineReadsVar("total blessing") || appliedLineReadsVar("highest blessing") ||
+                             appliedLineReadsVar("stack of blessing") || appliedLineReadsVar("stack of any blessing");
+    for (const auto& [var, label] : {std::pair{"focus blessing", "Focus Blessing stacks"}, {"agility blessing", "Agility Blessing stacks"},
+                                     {"tenacity blessing", "Tenacity Blessing stacks"}})
+        if (anyBlessing || appliedLineReadsVar(var)) {
+            SheetStat& row = w.add(group, label, value(cfg.varOr(var, 0.0)));
+            row.sources.push_back({"As the calculation holds it (Config sets it)", ""});
+        }
+}
+
+std::vector<std::string> CalcContext::sheetAttributes(const ModDB& from, const std::vector<EvalContext>& asked,
+                                                      const std::vector<std::string>& mainStats) {
+    const bool all = linesRead(from, asked, "stats") || linesRead(from, asked, "of the lowest stat") ||
+                     linesRead(from, asked, "of the highest stat") || linesRead(from, asked, "two attributes equal") ||
+                     std::ranges::any_of(from.mods(), [&](const Mod& m) {
+                         return m.stat == "LowestAttributeDamage" && std::ranges::any_of(asked, [&](const EvalContext& c) { return from.applies(m, c); });
+                     });
+    std::vector<std::string> out;
+    for (const char* a : {"Strength", "Dexterity", "Intelligence"}) {
+        std::string var = a;
+        std::ranges::transform(var, var.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (all || std::ranges::find(mainStats, a) != mainStats.end() || linesRead(from, asked, var)) out.emplace_back(a);
+    }
+    return out;
+}
+
+// The attribute rows: your attribute (minions read yours too) with the lines behind it.
+void CalcContext::sheetAttributeRows(SheetRows& w, const std::vector<std::string>& attributes) {
+    for (const std::string& a : attributes) {
+        SheetStat& row = w.add("Overall", a, std::format("{:.0f}", attribute(a)));
+        w.sources(row, db, ModType::Base, {a}, ctx, false);
+        w.sources(row, db, ModType::Increased, {a}, ctx, false);
+    }
+}
+
+// The main skill's query, and one per damage type it deals: a typed line ("+8% additional Lightning Damage per 10
+// Dexterity") applies when the skill deals that type (damageTypesDealt's "<type> damage dealt").
+std::vector<EvalContext> CalcContext::dealtContexts(const EvalContext& base) {
+    std::vector<EvalContext> asked{base};
+    for (DamageType t : kAllDamageTypeList)
+        if (cfg.varOr(normalizeText(toString(t)) + " damage dealt", 0.0) > 0.0) {
+            asked.push_back(base);
+            asked.back().damageTypes = bit(t);
+        }
+    return asked;
+}
+
 bool CalcContext::appliesStat(std::string_view stat) {
     return std::ranges::any_of(db.mods(), [&](const Mod& m) { return m.stat == stat && db.applies(m, ctx); });
 }
 
 bool CalcContext::appliedLineReads(std::string_view name) {
-    return std::ranges::any_of(db.mods(), [&](const Mod& m) {
-        const bool per = m.per && m.per->var.find(name) != std::string::npos;
-        const bool condition = std::ranges::any_of(m.conditions, [&](const Condition& c) { return c.var.find(name) != std::string::npos; });
-        return (per || condition) && db.applies(m, ctx);
-    });
+    return linesRead(db, dealtContexts(ctx), name);
 }
 
 // Multistrike (owner, 2026-11-22: after the speed rows), as multistrike() reads it: its chance, the increment, the counts
@@ -515,6 +698,10 @@ TOB_NOINLINE void CalcContext::sheetBattle(SheetRows& w) {
         SheetStat& row = w.add(group, "Max Sentry Quantity", "");
         row.sources.push_back({"Base", std::format("{:g}", card)});
         row.value = std::format("{:g}", card + w.sources(row, db, ModType::Base, {"MaxSentryQuantity"}, ctx, false));
+    } else if (appliedLineReadsVar("max sentry quantity bonus") || appliedLineReadsVar("max sentry quantity")) {
+        // A line on another skill reads it ("+1 to Max Tangle Quantity for every +1 to Max Sentry Quantity"): the bonus.
+        SheetStat& row = w.add(group, "Max Sentry Quantity Bonus", "");
+        row.value = std::format("{:+g}", w.sources(row, db, ModType::Base, {"MaxSentryQuantity"}, ctx, false));
     }
 }
 

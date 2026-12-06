@@ -761,6 +761,18 @@ TEST_CASE("Synthetic Troop and Spirit Magus sheets: each minion skill's rows and
     CHECK(row(rock, "Overall", "Enhanced Skill Chance")->value == "30%");
     CHECK(row(rock, "Shattered Stone", "Uses per second"));
     CHECK(row(rock, "Shattered Stone", "Average hit"));
+
+    // Attributes (2026-12-06): the minion skills' main stats (their damage reads yours) and those their lines read.
+    auto attributes = [&](const SkillDpsResult& r) {
+        std::string out;
+        for (const char* a : {"Strength", "Dexterity", "Intelligence"})
+            if (row(r, "Overall", a)) out += std::string(a) + " ";
+        return out;
+    };
+    CHECK(attributes(guard) == "Strength Intelligence ");   // Overpower's main stats
+    const SkillDpsResult reads = calculateMainSkillDps(loadBuild(data, build("Summon Machine Guard",
+        {"+20% Minion Damage", "+50% Minion Critical Strike Damage", "+100% damage", "+1% Minion Physical Damage per 12 Dexterity"})));
+    CHECK(attributes(reads) == "Strength Dexterity Intelligence ");
 }
 
 TEST_CASE("Synthetic Troops attack in whole 1/15 s steps (owner's Spider Tank clips, 2026-11-10)") {

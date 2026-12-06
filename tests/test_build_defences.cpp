@@ -472,3 +472,33 @@ TEST_CASE("No Loose Ends fixes Max Energy Shield at 0") {
     CHECK(calculateDefences(with).maxEnergyShield == 0.0);
     CHECK(with.config.flag("no energy shield"));
 }
+
+TEST_CASE("Sheet: the Defense rows a line in use reads (2026-12-06)") {
+    // None without a line that reads them.
+    const SkillDpsResult plain = skillWith("Test Spark", {"+40% Lightning Resistance", "+1000 Evasion", "+100 Max Mana"});
+    for (const char* name : {"Lightning Resistance", "Total Evasion", "Total Mana", "Total Life", "Damage Block Ratio"})
+        CHECK_FALSE(sheetRow(plain, name));
+
+    const SkillDpsResult r = skillWith("Test Spark", {"+75% Lightning Resistance", "For every 1% Lightning Resistance, +1% Attack and Cast Speed, up to +275%",
+                                                      "+1000 Evasion", "+1% additional Max Damage for every 600 Evasion you have, up to +200%",
+                                                      "+100 Max Mana", "+1% additional damage for every 100 Max Mana",
+                                                      "-1% additional Damage Over Time taken for every +2% Block Ratio owned"});
+    // Resistances as the Main tab: past the max, the lines' total in brackets.
+    const SheetStat* res = sheetRow(r, "Lightning Resistance");
+    REQUIRE(res);
+    CHECK(res->group == "Defense");
+    CHECK(res->value == "60% (75%)");
+    const SheetStat* evasion = sheetRow(r, "Total Evasion");
+    REQUIRE(evasion);
+    CHECK(evasion->value == std::format("{:.0f}", r.defences.evasion));
+    const SheetStat* mana = sheetRow(r, "Total Mana");
+    REQUIRE(mana);
+    CHECK(mana->value == std::format("{:.0f}", r.defences.maxMana));
+    // The level base and the line add up to the total.
+    REQUIRE(mana->sources.size() == 2);
+    CHECK(mana->sources[0].source == "Character level");
+    CHECK(std::stod(mana->sources[0].value) + 100.0 == Approx(r.defences.maxMana).margin(1.0));
+    const SheetStat* ratio = sheetRow(r, "Damage Block Ratio");
+    REQUIRE(ratio);
+    CHECK(ratio->value == "30%");
+}

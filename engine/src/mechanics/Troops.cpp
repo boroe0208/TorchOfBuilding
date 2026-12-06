@@ -805,6 +805,23 @@ void CalcContext::troopAilments() {
     }
 }
 
+// The attributes the troop sheet shows: the main stats of the minion skills in use (their damage reads yours), and those
+// their lines read ("when any two of Strength, Dexterity, and Intelligence are equal").
+std::vector<std::string> CalcContext::troopSheetAttributes() {
+    std::vector<std::string> mainStats;
+    std::vector<EvalContext> asked;
+    if (magus) asked.push_back(magusCtx);
+    for (std::size_t i = 0; i < n; ++i) {
+        const MainSkill::MinionSkill& ms = s.minions.skills[i];
+        if (perSecond[i] <= 0.0) continue;
+        if (mainStatPerPoint > 0.0) mainStats.insert(mainStats.end(), ms.mainStats.begin(), ms.mainStats.end());
+        asked.push_back(skillCtx(ms));
+        asked.push_back(asked.back());
+        asked.back().damageTypes = bit(ms.damageType);
+    }
+    return sheetAttributes(troopDb, asked, mainStats);
+}
+
 // The sheet (owner, 2026-11-07): like your own, a group for each troop or Magus skill, every row from the sums its damage
 // above uses (its own lines, the minions' and the enemy's), with their sources.
 void CalcContext::troopSheet() {
@@ -822,6 +839,7 @@ void CalcContext::troopSheet() {
             if (levelFactor != 1.0)
                 row.sources.push_back({std::format("Levels past 20 (Lv. {})", s.level), std::format("x{:.3f} additional", levelFactor)});
         }
+        sheetAttributeRows(w, troopSheetAttributes());
         if (magus) {
             w.add("Overall", "Stage", std::format("{}", s.minions.magusStage));
             SheetStat& row = w.add("Overall", "Enhanced Skill Chance", SheetRows::pct(enhancedChance * 100.0));

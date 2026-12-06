@@ -1882,3 +1882,31 @@ TEST_CASE("A slate's additional base effect for an Aura joins the Aura's lines")
     CHECK(run(true).doubleDamageChance == Approx(0.07));   // 3.5% x (1 + 100% Aura Effect)
     CHECK(run(false).doubleDamageChance == Approx(0.0));
 }
+
+TEST_CASE("Sheet: the other values a line in use reads, in \"Not on the in-game sheet\" (2026-12-06)") {
+    const SkillDpsResult plain = skillWith("Test Spark", {"+20% Knockback distance", "Max Sentry Quantity +1"});
+    for (const char* name : {"Knockback Distance", "Max Sentry Quantity Bonus", "Fervor Rating", "Projectile Speed"})
+        CHECK_FALSE(sheetRow(plain, name));
+
+    const SkillDpsResult r = skillWith("Test Spark", {"+20% Knockback distance",
+                                                      "For every +1% Knockback distance, 0.6% additional damage and -0.1 Projectile Max Deviation Angle. Stacks up to 100 time(s)",
+                                                      "Max Sentry Quantity +1", "+1 to Max Tangle Quantity for every +1 to Max Sentry Quantity",
+                                                      "Have Fervor", "+1% additional damage per 2 Fervor Rating"},
+                                       {{"fervor rating", 40.0}});
+    const SheetStat* knockback = sheetRow(r, "Knockback Distance");
+    REQUIRE(knockback);
+    CHECK(knockback->group == "Not on the in-game sheet");
+    CHECK(knockback->value == "20%");
+    // Test Spark is no Sentry skill: the bonus the line reads, in Other.
+    const SheetStat* sentry = sheetRow(r, "Max Sentry Quantity Bonus");
+    REQUIRE(sentry);
+    CHECK(sentry->group == "Other");
+    CHECK(sentry->value == "+1");
+    const SheetStat* fervor = sheetRow(r, "Fervor Rating");
+    REQUIRE(fervor);
+    CHECK(fervor->value == "40");
+    // With no Fervor the calculation holds the rating at 0, and the row says so.
+    const SkillDpsResult noFervor = skillWith("Test Spark", {"+1% additional damage per 2 Fervor Rating"});
+    const SheetStat* none = sheetRow(noFervor, "Fervor Rating");
+    CHECK((none && none->value == "0"));
+}
