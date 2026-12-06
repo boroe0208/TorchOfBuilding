@@ -1,0 +1,115 @@
+{
+ "source": "TLI Companion data API (https://tlicompanion.com/api/data/v1/search); icons (c) XD Inc., kept out of git",
+ "core_talents": [
+  {
+   "board": "Ethereal_Prism",
+   "name": "One For All",
+   "image": "talents/One_For_All.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Unwavering Fortress",
+   "image": "talents/Unwavering_Fortress.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Unstoppable Force",
+   "image": "talents/Unstoppable_Force.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Hare's Agility",
+   "image": "talents/Hare_s_Agility.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Sweeping Fury",
+   "image": "talents/Sweeping_Fury.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Keen Intellect",
+   "image": "talents/Keen_Intellect.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Towering Presence",
+   "image": "talents/Towering_Presence.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Spell Ripple",
+   "image": "talents/Spell_Ripple.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Juggernaut",
+   "image": "talents/Juggernaut.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Adaptive Defense",
+   "image": "talents/Adaptive_Defense.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Unmatched Valor",
+   "image": "talents/Unmatched_Valor.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Self-Delusion",
+   "image": "talents/Self-Delusion.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Escalating Affliction",
+   "image": "talents/Escalating_Affliction.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Commander's Gambit",
+   "image": "talents/Commander_s_Gambit.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Circle of Life",
+   "image": "talents/Circle_of_Life.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Miraculous Touch",
+   "image": "talents/Miraculous_Touch.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Dark Advance",
+   "image": "talents/Dark_Advance.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Effortless Command",
+   "image": "talents/Effortless_Command.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Crushing Blast",
+   "image": "talents/Crushing_Blast.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Storm's Command",
+   "image": "talents/Storm_s_Command.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Fire's Allure",
+   "image": "talents/Fire_s_Allure.png"
+  },
+  {
+   "board": "Ethereal_Prism",
+   "name": "Fiery Fantasy",
+   "image": "talents/Fiery_Fantasy.png"
+  }
+ ]
+}

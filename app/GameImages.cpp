@@ -95,6 +95,15 @@ void loadGameImages(const QString& dataDir, const QString& iconDir) {
     }
     for (const auto& e : j.value("pact_nodes", nlohmann::json::array()))
         k.pactNodes[{e.value("pactspirit", ""), e.value("order", 0)}] = e.value("image", "");
+    // Pictures tlidb lacks, from TLI Companion (tools/scraper/tlicompanion_icons.py): the Ethereal Prisms'
+    // replacement core talents.
+    QFile extra(QDir(dataDir).filePath("json/images_tlicompanion.json"));
+    if (extra.open(QIODevice::ReadOnly)) {
+        const auto x = nlohmann::json::parse(extra.readAll().toStdString(), nullptr, false);
+        if (x.is_object())
+            for (const auto& e : x.value("core_talents", nlohmann::json::array()))
+                k.cores.try_emplace({e.value("board", ""), e.value("name", "")}, e.value("image", ""));
+    }
 }
 
 QPixmap slateImage(const std::string& named, const std::string& god, const std::string& shape, bool flip) {
