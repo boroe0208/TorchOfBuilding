@@ -994,7 +994,8 @@ def board_career(index: int) -> int:
 def talent_ids(f: Fetcher) -> dict:
     """Every talent board talent's game id, from the ids tlidb's board pages give each node ("data-talent-id"):
     "<career><col+1:2><row+1:2>00" for a grid node, "<career>00<tier><option>00" for a core talent (tier by required
-    points, option in tlidb's order). Each id is checked against that layout and talent_boards.json; one that does
+    points, option in tlidb's order). A Legendary Medium node's Prophecy of Revelation version (talent_boards.json
+    "prophecy_mods", tlidb: "Source: Hero Trait - Prophecy of Revelation") has its own id, ending 01. Each id is checked against that layout and talent_boards.json; one that does
     not fit is an error, not a guess."""
     boards = json.loads((JSON_DIR / "talent_boards.json").read_text(encoding="utf-8"))
     out: dict = {}
@@ -1020,8 +1021,13 @@ def talent_ids(f: Fetcher) -> dict:
                 node = next((n for n in board["nodes"] if n["col"] == col and n["row"] == row), None)
                 if node is None:
                     raise ValueError(f"{board['slug']}: talent id {tid} has no node at column {col}, row {row}")
+                prophecy = tid % 100 == 1
+                if prophecy and "prophecy_mods" not in node:
+                    raise ValueError(f"{board['slug']}: talent id {tid} ends 01 but its node has no Prophecy version")
                 entry.update({"kind": {1: "micro", 3: "medium", 4: "legendary"}.get(node["type"], "other"),
-                              "col": col, "row": row, "mods": node["mods"]})
+                              "col": col, "row": row, "mods": node["prophecy_mods" if prophecy else "mods"]})
+                if prophecy:
+                    entry["prophecy"] = True
             out[str(tid)] = entry
     return out
 

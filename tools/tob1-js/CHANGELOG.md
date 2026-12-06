@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+- Types: `ReportedLoadout.ids` (`ReportedIds`): the game's ids of what each loadout holds (hero, traits, skills and
+  supports, Pactspirits and Fates, talents, slate talents, worn items' bases and legendaries), which codes made by
+  the TorchOfBuilding release after 0.12.0 carry (docs/share-code-format.md). Decoding is unchanged.
+
 ## 0.2.3
 
 - Types: `Build.notes` (`Notes`): the Notes tab's notes, one small HTML string per editing tab, which codes made by

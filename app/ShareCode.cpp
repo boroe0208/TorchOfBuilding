@@ -1,5 +1,7 @@
 #include "ShareCode.h"
 
+#include "ShareIds.h"
+
 #include "tob/Build.h"
 #include "tob/GameData.h"
 #include "tob/Loadouts.h"
@@ -97,7 +99,8 @@ std::optional<nlohmann::json> decode(const QString& code, bool keepReport) {
     }
 }
 
-nlohmann::json withReport(const tob::GameData& data, const nlohmann::json& build, const std::string& appVersion) {
+nlohmann::json withReport(const tob::GameData& data, const nlohmann::json& build, const std::string& appVersion,
+                          const shareids::IdIndex* ids) {
     nlohmann::json shared = build;
     shared.erase("reported");
     nlohmann::json loadouts = nlohmann::json::array();
@@ -119,6 +122,12 @@ nlohmann::json withReport(const tob::GameData& data, const nlohmann::json& build
                 }
             }
         } catch (const std::exception&) {   // no numbers for this loadout
+        }
+        if (ids) {
+            try {
+                entry["ids"] = ids->loadoutIds(one);
+            } catch (const std::exception&) {   // no ids for this loadout
+            }
         }
         loadouts.push_back(std::move(entry));
     }

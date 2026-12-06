@@ -31925,8 +31925,9 @@
    "col": 3,
    "row": 4,
    "mods": [
-    "+40% Defense gained from Chest Armor"
-   ]
+    "100% of Attack Block Chance bonuses also applies to Spell Block Chance while having at least 10 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "11050100": {
    "board": "The Brave",
@@ -32047,8 +32048,9 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "+5% Block Ratio when holding a Shield"
-   ]
+    "+5% Max Block Ratio while having at least 10 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "11070300": {
    "board": "The Brave",
@@ -32067,8 +32069,10 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "+4 to the minimum number of enemies affected by Warcry"
-   ]
+    "+4 to the minimum number of enemies affected by Warcry",
+    "When casting a Warcry Skill, gains 1 stack of Tenacity Blessing for each enemy affected"
+   ],
+   "prophecy": true
   },
   "11070400": {
    "board": "The Brave",
@@ -32098,9 +32102,9 @@
    "col": 6,
    "row": 4,
    "mods": [
-    "0.5% Elemental Resistance per 3000 Armor. Stacks up to 6%",
-    "0.5% Erosion Resistance per 3000 Armor. Stacks up to 6%"
-   ]
+    "1.5% Elemental Resistance and Erosion Resistance for each stack of Tenacity Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "12001100": {
    "board": "Onslaughter",
@@ -32357,8 +32361,9 @@
    "col": 4,
    "row": 3,
    "mods": [
-    "Gains 1 stack(s) of Tenacity Blessing per second when at Full Life"
-   ]
+    "+1 Max Tenacity Blessing stacks at Full Life"
+   ],
+   "prophecy": true
   },
   "12050500": {
    "board": "Onslaughter",
@@ -32427,8 +32432,9 @@
    "col": 5,
    "row": 4,
    "mods": [
-    "+40% Skill Area if Main Skill is not used in the last 2 s"
-   ]
+    "+6% Skill Area for each stack of Tenacity Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "12070100": {
    "board": "Onslaughter",
@@ -32447,8 +32453,9 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+10% additional Base Damage for Two-Handed Weapons"
-   ]
+    "1.5% Strength per stack of Tenacity Blessing while wielding a Two-Handed Weapon. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "12070200": {
    "board": "Onslaughter",
@@ -32467,8 +32474,10 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "+80% inflicted Paralysis Effect when holding a Two-Handed Weapon"
-   ]
+    "-10% additional Attack and Cast Speed while wielding a Two-Handed Weapon",
+    "+3% chance for Attack Skills to deal Double Damage per stack of Tenacity Blessing while wielding a Two-Handed Weapon. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "12070400": {
    "board": "Onslaughter",
@@ -32487,8 +32496,10 @@
    "col": 6,
    "row": 3,
    "mods": [
-    "+12% Strength"
-   ]
+    "+12% Strength",
+    "+12% Strength when the Main Skill has the Strength tag, but lacks both Dexterity and Intelligence tags"
+   ],
+   "prophecy": true
   },
   "13001100": {
    "board": "Warlord",
@@ -32758,9 +32769,9 @@
    "col": 4,
    "row": 1,
    "mods": [
-    "+4% additional Fire Damage",
-    "+8% chance to Ignite targets"
-   ]
+    "+3% Ignite Chance per stack of Tenacity Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "13050300": {
    "board": "Warlord",
@@ -32858,9 +32869,10 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "+1% Fire Damage per 12 Strength",
-    "+1% Minion Fire Damage per 12 Strength"
-   ]
+    "Gains 1 stack of Tenacity Blessing when dealing damage to Ignited enemies. Interval: 0.1s",
+    "+10 Affliction per second for each stack of Tenacity Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "13070400": {
    "board": "Warlord",
@@ -32879,8 +32891,9 @@
    "col": 6,
    "row": 3,
    "mods": [
-    "+40% Ignite Chance against enemies that haven't been Ignited"
-   ]
+    "The inflicted Ignite is replaced with Scorch while having at least 10 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "13070500": {
    "board": "Warlord",
@@ -32899,8 +32912,9 @@
    "col": 6,
    "row": 4,
    "mods": [
-    "Inflicts 1 additional stack(s) of Ignite"
-   ]
+    "+1 to Max Ignite Stacks while having at least 10 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "14001100": {
    "board": "Warrior",
@@ -33167,8 +33181,9 @@
    "col": 4,
    "row": 3,
    "mods": [
-    "Restores 3% of Life on defeat"
-   ]
+    "-30% additional Life Regain Interval while having at least 3 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "14050500": {
    "board": "Warrior",
@@ -33247,8 +33262,9 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+25% additional damage against Low Life enemies"
-   ]
+    "+60% additional damage against enemies at Low Life or Full Life while having at least 10 stack(s) of Tenacity Blessing"
+   ],
+   "prophecy": true
   },
   "14070200": {
    "board": "Warrior",
@@ -33277,8 +33293,10 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "Gains a stack of Fortitude when using a Melee Skill"
-   ]
+    "Gains a stack of Fortitude when using a Melee Skill",
+    "Gains 1 stack(s) of Tenacity Blessing when casting a Melee Skill"
+   ],
+   "prophecy": true
   },
   "14070400": {
    "board": "Warrior",
@@ -33542,9 +33560,10 @@
    "col": 4,
    "row": 0,
    "mods": [
-    "+8% Projectile Speed",
-    "Projectile Damage increases with the distance traveled, dealing up to +48% damage to Distant enemies"
-   ]
+    "Projectile Damage increases with the distance traveled, dealing up to +60% damage to Distant enemies",
+    "Gains 1 stack of Agility Blessing when a Projectile Skill hits a distant enemy"
+   ],
+   "prophecy": true
   },
   "21050200": {
    "board": "Marksman",
@@ -33563,8 +33582,10 @@
    "col": 4,
    "row": 1,
    "mods": [
-    "+60% Projectile Damage against enemies in proximity"
-   ]
+    "There is a 50% chance to consume 1 stack of Agility Blessing when casting a Projectile Skill",
+    "+140% Critical Strike Rating when a Projectile Skill consumes Agility Blessing"
+   ],
+   "prophecy": true
   },
   "21050300": {
    "board": "Marksman",
@@ -33593,8 +33614,9 @@
    "col": 4,
    "row": 3,
    "mods": [
-    "+50% Evasion gained from Helmet"
-   ]
+    "When hit while having at least 10 stack(s) of Agility Blessing, consumes 10 stack(s) of Agility Blessing instead of losing Deflection. Interval: 3 s"
+   ],
+   "prophecy": true
   },
   "21060200": {
    "board": "Marksman",
@@ -33654,8 +33676,9 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+1 to Parabolic Projectile Splits quantity"
-   ]
+    "+70% Skill Area for Projectile Skills if Agility Blessing was consumed recently"
+   ],
+   "prophecy": true
   },
   "21070200": {
    "board": "Marksman",
@@ -33674,8 +33697,9 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "+1 Jumps"
-   ]
+    "If Agility Blessing was consumed recently, +32% Projectile Speed for every +1 Jump(s). Stacks up to 4 time(s)"
+   ],
+   "prophecy": true
   },
   "21070300": {
    "board": "Marksman",
@@ -33694,8 +33718,9 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "+2 Horizontal Projectile Penetration(s)"
-   ]
+    "+12% Armor DMG Mitigation Penetration for Projectile Skills if Agility Blessing was consumed recently"
+   ],
+   "prophecy": true
   },
   "21070400": {
    "board": "Marksman",
@@ -33922,8 +33947,10 @@
    "col": 3,
    "row": 1,
    "mods": [
-    "25% chance to gain Attack Aggression on defeat"
-   ]
+    "Gains Attack Aggression on hit",
+    "+100% Attack Aggression Effect if Agility Blessing was consumed recently"
+   ],
+   "prophecy": true
   },
   "22040300": {
    "board": "Bladerunner",
@@ -34045,8 +34072,10 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+6% additional Attack Speed while Dual Wielding"
-   ]
+    "Consumes 1 stack of Agility Blessing when casting an Attack Skill",
+    "90% of Multistrike Chance also applies to Attack Damage bonuses when an Attack Skill consumes Agility Blessing"
+   ],
+   "prophecy": true
   },
   "22070200": {
    "board": "Bladerunner",
@@ -34075,8 +34104,10 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "Gains a stack Agility Blessing when using Mobility Skills"
-   ]
+    "Gains a stack Agility Blessing when using Mobility Skills",
+    "Gains max stacks of Agility Blessing and +6% additional Attack Speed for 4s upon reaching Max Multistrike Count"
+   ],
+   "prophecy": true
   },
   "22070400": {
    "board": "Bladerunner",
@@ -34095,8 +34126,10 @@
    "col": 6,
    "row": 3,
    "mods": [
+    "Multistrike will not be interrupted if Agility Blessing was consumed recently",
     "Multistrikes deal 16% increasing damage"
-   ]
+   ],
+   "prophecy": true
   },
   "22070500": {
    "board": "Bladerunner",
@@ -34342,8 +34375,10 @@
    "col": 4,
    "row": 1,
    "mods": [
-    "-16% additional Regain Interval"
-   ]
+    "-16% additional Regain Interval",
+    "Gains 1 stack of Agility Blessing upon Regaining"
+   ],
+   "prophecy": true
   },
   "23050300": {
    "board": "Druid",
@@ -34424,8 +34459,10 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+2% additional Attack Speed for each time you have Regained in the last 8s. Stacks up to 4 time(s)"
-   ]
+    "+2% additional Attack Speed for each time you have Regained in the last 8s. Stacks up to 4 time(s)",
+    "+3% Attack Speed for each time Agility Blessing was consumed recently. Stacks up to 12 time(s)"
+   ],
+   "prophecy": true
   },
   "23070200": {
    "board": "Druid",
@@ -34444,8 +34481,10 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "+2% additional Cast Speed for each time you have Regained in the last 8s. Stacks up to 4 time(s)"
-   ]
+    "+2% additional Cast Speed for each time you have Regained in the last 8s. Stacks up to 4 time(s)",
+    "+3% Cast Speed for each time Agility Blessing was consumed recently. Stacks up to 12 time(s)"
+   ],
+   "prophecy": true
   },
   "23070300": {
    "board": "Druid",
@@ -34464,8 +34503,9 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "When Regaining, inflicts Paralysis on enemies within 10m"
-   ]
+    "Upon Regaining, consumes 1 stack of Agility Blessing to inflict Paralysis, Weaken, Slow, and Taunt on enemies within 10m"
+   ],
+   "prophecy": true
   },
   "24001100": {
    "board": "Assassin",
@@ -34685,9 +34725,9 @@
    "col": 3,
    "row": 2,
    "mods": [
-    "Immune to Numbed",
-    "Minions are immune to Lightning Damage"
-   ]
+    "While having Lucky Damage, consumes 1 stack of Agility Blessing every 4s, making Hit Damage Very Lucky for the next 4s"
+   ],
+   "prophecy": true
   },
   "24040400": {
    "board": "Assassin",
@@ -34799,8 +34839,9 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+20% Numbed Effect"
-   ]
+    "+50% Numbed Effect if Agility Blessing was consumed recently"
+   ],
+   "prophecy": true
   },
   "24070200": {
    "board": "Assassin",
@@ -34820,9 +34861,10 @@
    "col": 6,
    "row": 1,
    "mods": [
-    "-4% to the Max Life and Energy Shield thresholds for inflicting Numbed",
+    "Consumes 3 stack(s) of Agility Blessing when dealing Lightning Damage to inflict 2 stack(s) of Numbed on enemies within 10m around the target. Interval: 1 s",
     "Inflicts 1 additional stack(s) of Numbed"
-   ]
+   ],
+   "prophecy": true
   },
   "24070300": {
    "board": "Assassin",
@@ -34841,8 +34883,10 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "Inflicts Numbed when dealing Hit Lightning Damage"
-   ]
+    "Inflicts Numbed when dealing Hit Lightning Damage",
+    "Gains 1 stack(s) of Agility Blessing when dealing damage to a Numbed enemy"
+   ],
+   "prophecy": true
   },
   "24070400": {
    "board": "Assassin",
@@ -35082,8 +35126,10 @@
    "row": 2,
    "mods": [
     "When consuming Spell Burst, immediately starts Charging Energy Shield. Interval: 2 s",
-    "Immediately starts Charging Energy Shield when Tangle casts a skill. Interval: 2 s"
-   ]
+    "Immediately starts Charging Energy Shield when Tangle casts a skill. Interval: 2 s",
+    "+2% Energy Shield Charge Speed for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "31040400": {
    "board": "Magister",
@@ -35196,8 +35242,9 @@
    "col": 5,
    "row": 2,
    "mods": [
-    "+12% Intelligence"
-   ]
+    "+1 to Max Focus Blessing Stacks while having at least 500 Intelligence"
+   ],
+   "prophecy": true
   },
   "31060400": {
    "board": "Magister",
@@ -35256,8 +35303,10 @@
    "col": 6,
    "row": 3,
    "mods": [
-    "Inflicts Frail when dealing Spell Damage"
-   ]
+    "Inflicts Frail when dealing Spell Damage",
+    "+8% Frail Effect for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "31070500": {
    "board": "Magister",
@@ -35511,9 +35560,9 @@
    "col": 4,
    "row": 0,
    "mods": [
-    "+10% Attack and Cast Speed when at Full Mana",
-    "+15% Max Mana"
-   ]
+    "+3% Attack and Cast Speed for each stack of Max Focus Blessing while at Full Mana. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "32050200": {
    "board": "Arcanist",
@@ -35615,8 +35664,10 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "8% of damage is taken from Mana before life"
-   ]
+    "8% of damage is taken from Mana before life",
+    "Gains 1 stack(s) of Focus Blessing for every 10% Mana consumed. Interval: 0.3s"
+   ],
+   "prophecy": true
   },
   "32070200": {
    "board": "Arcanist",
@@ -35876,8 +35927,10 @@
    "col": 3,
    "row": 4,
    "mods": [
+    "Gains 1 stack of Focus Blessing when hitting an enemy with Elemental Ailments",
     "Upon inflicting damage, penetrates 3% of Elemental Resistance for each type of Elemental Ailment the enemy has"
-   ]
+   ],
+   "prophecy": true
   },
   "33050100": {
    "board": "Elementalist",
@@ -35978,8 +36031,9 @@
    "col": 5,
    "row": 4,
    "mods": [
-    "-5% additional Elemental Damage taken for every type of Elemental Damage recently received"
-   ]
+    "Converts 1% of Physical Damage taken and 2% of Erosion Damage taken to random Elemental Damage for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "33070100": {
    "board": "Elementalist",
@@ -36018,8 +36072,10 @@
    "col": 6,
    "row": 2,
    "mods": [
-    "+1 Fire Skill Level"
-   ]
+    "+1 Fire Skill Level",
+    "If you have dealt Fire Damage recently, 0.6% additional Lightning and Cold Damage for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "33070400": {
    "board": "Elementalist",
@@ -36038,8 +36094,10 @@
    "col": 6,
    "row": 3,
    "mods": [
-    "+1 Lightning Skill Level"
-   ]
+    "+1 Lightning Skill Level",
+    "If you have dealt Lightning Damage recently, 0.6% additional Cold and Fire Damage for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "33070500": {
    "board": "Elementalist",
@@ -36058,8 +36116,10 @@
    "col": 6,
    "row": 4,
    "mods": [
-    "+1 Cold Skill Level"
-   ]
+    "+1 Cold Skill Level",
+    "If you have dealt Cold Damage recently, 0.6% additional Fire and Lightning Damage for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "34001100": {
    "board": "Prophet",
@@ -36263,8 +36323,10 @@
    "col": 3,
    "row": 1,
    "mods": [
-    "Inflicts Frostbite when dealing Hit Cold Damage"
-   ]
+    "Inflicts Frostbite when dealing Hit Cold Damage",
+    "+5% Frost-Seal Duration for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "34040300": {
    "board": "Prophet",
@@ -36285,10 +36347,9 @@
    "col": 3,
    "row": 2,
    "mods": [
-    "+18% Cold Resistance",
-    "Minions are immune to Cold Damage",
-    "Minions are immune to Frostbite and Freeze"
-   ]
+    "Immune to Frostbite while having at least 10 stack(s) of Max Focus Blessing"
+   ],
+   "prophecy": true
   },
   "34040400": {
    "board": "Prophet",
@@ -36370,8 +36431,10 @@
    "col": 4,
    "row": 4,
    "mods": [
-    "Inflicts Cold Infiltration when dealing damage to Frostbitten enemies"
-   ]
+    "Inflicts Cold Infiltration when dealing damage to Frostbitten enemies",
+    "+5 Critical Strike Rating against Frostbitten enemies for each stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "34060100": {
    "board": "Prophet",
@@ -36442,8 +36505,9 @@
    "col": 6,
    "row": 0,
    "mods": [
-    "+10% additional damage against Frozen enemies"
-   ]
+    "+4 Max Frostbite Rating per stack of Max Focus Blessing. Stacks up to 18 time(s)"
+   ],
+   "prophecy": true
   },
   "34070200": {
    "board": "Prophet",

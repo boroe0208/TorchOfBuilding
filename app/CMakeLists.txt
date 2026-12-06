@@ -70,6 +70,8 @@ add_library(tob_app_ui STATIC
     UpgradesPage.cpp
     ShareCode.h
     ShareCode.cpp
+    ShareIds.h
+    ShareIds.cpp
 )
 target_link_libraries(tob_app_ui PUBLIC tob_engine Qt6::Widgets)
 

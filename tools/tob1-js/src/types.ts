@@ -355,6 +355,26 @@ export interface ReportedLoadout extends Open {
   main_skill_dps?: number;
   /** A stat summary (docs/share-code-format.md); absent with the numbers above. */
   summary?: ReportedSummary;
+  /** The game's ids of what the loadout holds (app after 0.12.0); null where a name gives none or several. */
+  ids?: ReportedIds;
+}
+
+/** docs/share-code-format.md "ids". Every id is a number, or null when the name or text gives none or several. */
+export interface ReportedIds extends Open {
+  hero?: number | null;
+  /** One per entry of `traits.nodes`, in its order. */
+  traits?: (number | null)[];
+  skills?: {
+    active?: ({ id: number | null; supports: (number | null)[] } | null)[];
+    passive?: ({ id: number | null; supports: (number | null)[] } | null)[];
+  };
+  /** Fates by point ("0"-"9"). */
+  pactspirits?: ({ id: number | null; fates: Record<string, number | null> } | null)[];
+  /** `board`: the game's career id; `nodes`: [column, row, id]. */
+  talents?: ({ board: number | null; core: (number | null)[]; nodes: [number, number, number | null][] } | null)[];
+  /** A god slate's fixed then branded talents; a legendary slate's mods then core talents. */
+  slates?: ({ talents: (number | null)[] } | null)[];
+  items?: { slot: string; base: number | null; legendary: number | null }[];
 }
 
 /** Percentages are 0-100. */

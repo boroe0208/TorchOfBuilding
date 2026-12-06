@@ -10,6 +10,9 @@
 namespace tob {
 struct GameData;
 }
+namespace shareids {
+class IdIndex;
+}
 
 // Build share codes, like Path of Building's: the build file, compressed and base64url-encoded behind a
 // "TOB1:" tag, so a whole build fits in one chat message.
@@ -26,6 +29,8 @@ std::optional<nlohmann::json> decode(const QString& code, bool keepReport = fals
 // site can show a shared build's DPS without an engine (TLI Companion's request, 2026-12-04): the app's version and,
 // for each loadout in order, its name, main skill, Full DPS and main skill DPS (docs/share-code-format.md). A loadout
 // whose calculation fails gets no numbers. decode drops "reported": it goes stale once the build is edited.
-nlohmann::json withReport(const tob::GameData& data, const nlohmann::json& build, const std::string& appVersion);
+// `ids`: each loadout also gets the game's ids of what it holds ("ids", app/ShareIds.h).
+nlohmann::json withReport(const tob::GameData& data, const nlohmann::json& build, const std::string& appVersion,
+                          const shareids::IdIndex* ids = nullptr);
 
 } // namespace sharecode

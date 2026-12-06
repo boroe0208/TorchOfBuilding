@@ -14,6 +14,7 @@
 #include "HoverStyle.h"
 #include "SkillBoard.h"
 #include "ShareCode.h"
+#include "ShareIds.h"
 #include "DummyPage.h"
 #include "UpgradesPage.h"
 #include "LoadoutBar.h"
@@ -151,6 +152,18 @@ nlohmann::json readJsonFile(const QString& path) {
     std::ifstream in(std::filesystem::path(path.toStdWString()));
     if (!in) throw std::runtime_error("cannot open " + path.toStdString());
     return nlohmann::json::parse(in);
+}
+
+// The build as Copy share code and Share as link send it: with the app's DPS and the game's ids for each loadout
+// (sharecode::withReport). The Pactspirit ids are read here, as the game-log import reads them.
+nlohmann::json sharedBuild(const tob::GameData& data, const CraftData& craft, const QString& dataDir, const nlohmann::json& build) {
+    nlohmann::json servants = nlohmann::json::object();
+    if (const QString owner = QDir(dataDir).filePath("json/pactspirit_ids_owner.json"); QFileInfo::exists(owner)) try {
+            servants = readJsonFile(owner).value("servants", nlohmann::json::object());
+        } catch (const std::exception&) {
+        }
+    const shareids::IdIndex ids(data, craft.itemIds, servants, craft.fates);
+    return sharecode::withReport(data, build, TOB_VERSION, &ids);
 }
 
 // A row of the Sheet or Calcs tree: text, value and the rows under it.
@@ -638,10 +651,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     shareLink->setObjectName("shareLink");
     shareLink->setToolTip("Upload this build to TLI Companion and get a short link to post (asks first)");
     shareLink->setVisible(buildlinks::enabled());
-    connect(shareLink, &QAction::triggered, this, [this] { if (loaded_) buildlinks::shareDialog(this, sharecode::withReport(data_, build_, TOB_VERSION)); });
+    connect(shareLink, &QAction::triggered, this, [this] { if (loaded_) buildlinks::shareDialog(this, sharedBuild(data_, craftData_, dataDir_, build_)); });
     connect(copyCode, &QAction::triggered, this, [this] {
         if (!loaded_) return;
-        const QString code = sharecode::encode(sharecode::withReport(data_, build_, TOB_VERSION));   // with its DPS now
+        const QString code = sharecode::encode(sharedBuild(data_, craftData_, dataDir_, build_));   // with its DPS and ids now
         QGuiApplication::clipboard()->setText(code);
         statusBar()->showMessage(QString("Share code copied (%1 characters)").arg(code.size()), 5000);
     });

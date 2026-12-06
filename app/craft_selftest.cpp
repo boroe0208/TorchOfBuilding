@@ -19,6 +19,7 @@
 #include "SkillCard.h"
 #include "SkillPicker.h"
 #include "ShareCode.h"
+#include "ShareIds.h"
 #include "UpgradesPage.h"
 #include "GameLog.h"
 #include "LoadoutBar.h"
@@ -212,7 +213,10 @@ bool shareCodeNeedsBuildFields() {
 // characters. TLI Companion's reader refuses these too (2026-12-03).
 // A shared code carries the app's DPS and a stat summary for each loadout ("reported", for sites that show it);
 // opening it drops them.
-bool shareCodeReports(const tob::GameData& game, const nlohmann::json& build) {
+bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json);
+
+bool shareCodeReports(const tob::GameData& game, const nlohmann::json& build, const std::filesystem::path& json) {
+    if (!shareCodeIds(game, json)) return false;
     const QString code = sharecode::encode(sharecode::withReport(game, build, "check"));
     const auto kept = sharecode::decode(code, true);
     const auto opened = sharecode::decode(code);
@@ -226,6 +230,54 @@ bool shareCodeReports(const tob::GameData& game, const nlohmann::json& build) {
            std::abs(list[static_cast<std::size_t>(r.value("active", 0))].value("dps", 0.0) - dps) <= 1.0 && dps > 0.0 &&
            list[0]["summary"]["defence"].value("life", 0.0) > 0.0 && !list[0]["summary"]["skills"].empty() &&
            list[0]["summary"]["character"].value("intelligence", 0.0) > 0.0;
+}
+
+// A shared code's "ids" (TLI Companion's request, 2026-12-06): the ids a name or text gives exactly, null where it
+// gives none or several. Every talent the id table lists comes back as its own id from its board and cell.
+bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json) {
+    const shareids::IdIndex index(game, json);
+    const nlohmann::json build = {
+        {"traits", {{"tree", "Licorice_Note"}, {"nodes", {{{"name", "Licorice Note"}, {"level", 1}}, {{"name", "No Such Trait"}}}}}},
+        {"skills", {{"active", {{{"name", "Frost Spike"}, {"supports", {{{"name", "Hyper Metabolism"}}, nullptr}}}, nullptr}},
+                    {"passive", nlohmann::json::array()}}},
+        {"pactspirits", {{{"name", "Elixir Fairies"}, {"fates", {{"2", {{"name", "Micro Fate: Intelligence"}}}}}}, nullptr}},
+        {"talents", {{{"board", "Ronin"}, {"core", {"Tradeoff"}}, {"nodes", {{6, 2, 1}, {0, 0, 0}}}}}},
+        {"slates", {{{"kind", "legendary"}, {"mods", {{{"god", "Ronin"}, {"text", "Shadow Quantity +1(Max Active Divinity: 1)"}},
+                                                    {{"god", "Ronin"}, {"text", "No such talent"}}}}},
+                    {{"kind", "sparks"}}}},
+        {"items", {{{"slot", "Amulet"}, {"name", "x"}, {"craft", {{"kind", "legendary"}, {"legendary", {{"name", "Immolating World"}}}}}}}}};
+    const nlohmann::json ids = index.loadoutIds(build);
+    std::printf("    share code ids: %s\n", ids.dump().c_str());
+    const nlohmann::json want = {
+        {"hero", 18001},
+        {"traits", {nullptr, nullptr}},
+        {"skills", {{"active", {{{"id", 7054}, {"supports", {7614, nullptr}}}, nullptr}}, {"passive", nlohmann::json::array()}}},
+        {"pactspirits", {{{"id", 19230}, {"fates", {{"2", 100350009}}}}, nullptr}},
+        {"talents", {{{"board", 42}, {"core", {42001200}}, {"nodes", {{6, 2, 42070300}}}}}},
+        {"slates", {{{"talents", {42070300, nullptr}}}, nullptr}},
+        {"items", {{{"slot", "Amulet"}, {"base", 4537}, {"legendary", 113287}}}}};
+    nlohmann::json got = ids;
+    got["traits"][0] = nullptr;   // checked below against the tree itself
+    const nlohmann::json* tree = game.traitTree("Licorice_Note");
+    bool trait = false;
+    for (const auto& n : tree ? (*tree)["nodes"] : nlohmann::json::array())
+        trait = trait || (n.value("name", "") == "Licorice Note" && ids["traits"][0] == n["id"]);
+    // Every talent: a page with it allocated gives its id back (a Prophecy of Revelation version on the fourth page).
+    const nlohmann::json table = readJson(json / "item_ids.json").value("talents", nlohmann::json::object());
+    int wrong = 0;
+    for (const auto& [id, t] : table.items()) {
+        if (t.value("kind", "") == "core") continue;
+        const bool prophecy = t.value("prophecy", false);
+        nlohmann::json page = {{"talents", nlohmann::json::array()}};
+        if (prophecy) page["traits"] = {{"nodes", {{{"name", "Prophecy of Revelation"}}}}};
+        for (int i = prophecy ? 0 : 3; i < 4; ++i)
+            page["talents"].push_back({{"board", t["slug"]}, {"nodes", {{t["col"], t["row"], 1}}}});
+        if (page["talents"].back()["nodes"].size() != 1 ||
+            index.loadoutIds(page)["talents"].back()["nodes"][0][2] != std::stoll(id))
+            ++wrong;
+    }
+    std::printf("    talent ids: %zu in the table, %d not given back\n", table.size(), wrong);
+    return got == want && trait && !table.empty() && wrong == 0;
 }
 
 bool shareCodeChecksLength() {
@@ -3137,7 +3189,7 @@ int main(int argc, char* argv[]) {
         const auto back = sharecode::decode("  " + wrapped + "\n");
         std::printf("    share code: %lld characters (build file %zu)\n", static_cast<long long>(code.size()), myth.dump(1).size());
         check(code.startsWith("TOB1:") && back && *back == myth && !sharecode::decode("TOB1:not-a-build") &&
-                  !sharecode::decode("hello") && shareCodeNeedsBuildFields() && shareCodeReports(game, myth),
+                  !sharecode::decode("hello") && shareCodeNeedsBuildFields() && shareCodeReports(game, myth, json),
               "share codes round-trip a build and refuse anything else (no build field, a wrong declared length, too long)");
     }
     {

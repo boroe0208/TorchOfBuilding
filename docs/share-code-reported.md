@@ -1,6 +1,7 @@
-# TOB1 share codes now carry the app's DPS, a stat summary and build notes
+# TOB1 share codes now carry the app's DPS, a stat summary, game ids and build notes
 
-Two additions: the app's DPS and stats (`reported`, below) and the Notes tab's notes ([`notes`](#build-notes-notes)).
+Three additions: the app's DPS and stats (`reported`, below), the game's ids of what each loadout holds
+([`ids`](#game-ids-ids)) and the Notes tab's notes ([`notes`](#build-notes-notes)).
 
 From **TorchOfBuilding 0.11.2-alpha** on, every share code the app makes (Copy share code, Share as link) carries
 what the app showed for the build at that moment, in a new top-level field, `reported`. A site or tool can show a
@@ -126,8 +127,35 @@ if loadouts:
     print(shown.get("main_skill"), shown.get("dps"))
 ```
 
-The TypeScript types are `Reported`, `ReportedLoadout` and `ReportedSummary` in
-[`@gdefiled/tob1`](https://www.npmjs.com/package/@gdefiled/tob1) (0.2.2 on).
+The TypeScript types are `Reported`, `ReportedLoadout`, `ReportedSummary` and `ReportedIds` in
+[`@gdefiled/tob1`](https://www.npmjs.com/package/@gdefiled/tob1) (0.2.2 on; `ReportedIds` from 0.2.4).
+
+## Game ids: `ids`
+
+From the release after **0.12.0-alpha**, each loadout's entry in `reported` also has `ids`: the game's ids of its hero,
+hero traits, skills and supports, Pactspirits and Fates, talent boards and talents, slate talents, and worn items'
+bases and legendaries. Use them to link a shared build to your own data, or to find the ids your data still has from
+older patches.
+
+```json
+"ids": {
+  "hero": 18001,
+  "traits": [1800001, 1800021],
+  "skills": {"active": [{"id": 7054, "supports": [7614, null, null, null, null]}, null], "passive": [...]},
+  "pactspirits": [{"id": 19230, "fates": {"2": 100350009}}, null, null],
+  "talents": [{"board": 42, "core": [42001200], "nodes": [[6, 2, 42070300]]}, ...],
+  "slates": [{"talents": [42070300, null]}, null],
+  "items": [{"slot": "Amulet", "base": 4537, "legendary": 113287}]
+}
+```
+
+- **Only exact ids.** An id is filled in only when the name or text gives exactly one. Anything else is `null`,
+  never a guess.
+- **Not yet:** gear affix lines, Hero Memory affixes and Prism lines. One text there has several ids (by slot,
+  tier or legendary), so the text alone cannot pick one.
+- **Where they come from:** tlidb (skills, traits, talents, slate talents, Fates, gear bases and legendaries) and
+  a public id table (heroes, Pactspirits). They match what the game log writes.
+- **Layout:** every field and the talent id rule are in [share-code-format.md](share-code-format.md#ids).
 
 ## Build notes: `notes`
 
