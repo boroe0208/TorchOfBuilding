@@ -100,6 +100,11 @@ public:
     std::vector<std::pair<int, QString>> summaryCores(int page) const;   // every core slot (two on the god's page), empty when unchosen
     void showSummaryCard(int page, int col, int row, QWidget* hovered);   // col -1: the core talent of tier `row`
     void hideSummaryCard();   // Prophecy of Revelation changes the 4th page's talents
+    // The Summary's mini tree of a page, each talent `node` px wide: its talents, links, prism areas and points ruler.
+    QPixmap miniTree(int page, int node, qreal dpr) const;
+    static QSize miniSize(int node);
+    static QPointF miniCentre(int col, int row, int node);
+    std::pair<int, int> miniCell(int page, QPointF at, int node) const;   // the talent there, else {-1, -1}
 
 signals:
     void changed();

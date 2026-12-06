@@ -4,6 +4,7 @@
 #include <QRect>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <nlohmann/json_fwd.hpp>
@@ -21,6 +22,7 @@ class HeroEditor;
 class ItemCardPopup;
 class PactEditor;
 class QGridLayout;
+class QHBoxLayout;
 class QScrollArea;
 class QTimer;
 class QVBoxLayout;
@@ -58,6 +60,13 @@ public:
     void setDpsFunction(std::function<double(const nlohmann::json&)> dps);
     void waitForDps();   // for a hover's DPS job, if one runs (the window calls it on closing)
     void refreshNow();   // draws it now, shown or not (the window check)
+    // The player's layout, kept in the app's settings: sections folded to their title bar, sections left out. A click on
+    // a title bar folds it; a right-click offers the rest.
+    bool sectionCollapsed(const QString& tab) const;
+    bool sectionHidden(const QString& tab) const;
+    void setSectionCollapsed(const QString& tab, bool on);
+    void setSectionHidden(const QString& tab, bool on);
+    void showAllSections();
 
 signals:
     void jump(const QString& tab);   // a section's title was clicked: the editing tab of that name
@@ -66,9 +75,11 @@ protected:
     void showEvent(QShowEvent* e) override;
     void hideEvent(QHideEvent* e) override;
     void resizeEvent(QResizeEvent* e) override;   // 1-4 columns by the page's width
+    void contextMenuEvent(QContextMenuEvent* e) override;
 
 private:
     void rebuild();
+    void saveLayout();   // keeps collapsed_ and hidden_ and draws the page again
     QWidget* buildContent();   // the sections at scale_, in columns_ columns
     int px(double v) const { return static_cast<int>(v * scale_ + 0.5); }   // a size at scale_
     void hideCards();
@@ -80,6 +91,7 @@ private:
     void addConfig(QVBoxLayout* column);
     void addGear(QVBoxLayout* column);
     void growGear(QVBoxLayout* gearColumn, const std::vector<QVBoxLayout*>& others);
+    void evenTalents(QHBoxLayout* columns, const std::vector<QVBoxLayout*>& cols, QVBoxLayout* talents, QVBoxLayout* gear);
     void addTalents(QVBoxLayout* column);
     void addTalentPage(QVBoxLayout* box, int page, const nlohmann::json& panel);
     void addSlates(QVBoxLayout* column);
@@ -99,6 +111,11 @@ private:
     double scale_ = 1.0;   // the page's pictures and text, scaled up to fill a big window
     QTimer* resizeTimer_ = nullptr;
     std::vector<ItemTile*> gearTiles_;   // the Gear section's tiles in the content being built (growGear)
+    QStringList collapsed_, hidden_;   // the sections folded and left out, by tab name
+    QSize room_;                 // the page's room when last drawn
+    double talentExtra_ = 0;     // the mini trees' talents this much bigger than 28 (at scale 1), to even the columns
+    double talentGrow_ = 0;      // what evenTalents found they could grow by
+    int talentRows_ = 0, talentAcross_ = 0;   // the talent pages' rows and columns in the content being built
     int columns_ = 0;   // the columns shown (1-4, by the page's width)
     ItemCardPopup* itemCard_ = nullptr;
     DpsAsker* dpsAsker_ = nullptr;

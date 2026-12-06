@@ -533,6 +533,13 @@ protected:
             g.setBrush(QColor(255, 255, 255, 235));
             g.drawPolygon(QPolygonF{tip, tip + QPointF(-t * 1.3, -t * 0.8), tip + QPointF(-t * 1.3, t * 0.8)});
         }
+        paintDisc(g, c, r, true);
+    }
+
+public:
+    // The talent's disc of radius r at c, as the page draws it (the Summary's mini tree too); `zeroBadge`: the points
+    // badge also when it has none.
+    void paintDisc(QPainter& g, QPointF c, double r, bool zeroBadge) const {
         // An installed prism or Inverse Image shows its own framed orb, as in game, in place of a disc.
         if ((look == Look::Prism || look == Look::Inverse) && !icon.isNull()) {
             g.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -589,8 +596,8 @@ protected:
             }
         }
         g.restore();
-        if (look == Look::Locked || look == Look::Open || look == Look::Allocated) {
-            const double br = std::max(7.0, r * 0.27);
+        if ((look == Look::Locked || look == Look::Open || look == Look::Allocated) && (zeroBadge || points > 0)) {
+            const double br = std::max(zeroBadge ? 7.0 : 4.0, r * (zeroBadge ? 0.27 : 0.36));
             const QPointF at = c + QPointF(r * 0.74, r * 0.74);
             g.setBrush(QColor(10, 11, 14));
             g.setPen(QPen(QColor(150, 152, 158), 1));
@@ -2743,6 +2750,95 @@ void TalentEditor::slotMenu(int page, bool inverse) {
 }
 
 int TalentEditor::availablePoints(int level) { return pointsAtLevel(level); }
+
+// The Summary's mini tree (owner, 2026-12-06: players glance at it on a second screen to see where to path): the page's
+// talents as the page draws them, with its links, its prism and Inverse Image areas and its points ruler, still.
+QSize TalentEditor::miniSize(int node) {
+    const double step = node * 1.22;
+    return QSize(int(std::ceil(kCols * step)), int(std::ceil(node * 0.7 + kRows * step)));
+}
+
+QPointF TalentEditor::miniCentre(int col, int row, int node) {
+    const double step = node * 1.22;
+    return QPointF(step / 2 + col * step, node * 0.7 + step / 2 + row * step);
+}
+
+std::pair<int, int> TalentEditor::miniCell(int page, QPointF at, int node) const {
+    if (page < 0 || page >= 4) return {-1, -1};
+    for (int c = 0; c < kCols; ++c)
+        for (int r = 0; r < kRows; ++r)
+            if (!rows_[page].nodes[c][r]->isHidden() && QLineF(at, miniCentre(c, r, node)).length() <= node * 0.5) return {c, r};
+    return {-1, -1};
+}
+
+QPixmap TalentEditor::miniTree(int page, int node, qreal dpr) const {
+    const QSize size = miniSize(node);
+    QPixmap out(size * dpr);
+    out.setDevicePixelRatio(dpr);
+    out.fill(Qt::transparent);
+    if (page < 0 || page >= 4) return out;
+    const Row& row = rows_[page];
+    const LinkCanvas* canvas = row.canvas;
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    const double step = node * 1.22;
+    const QColor lit = mix(canvas->accent, Qt::white, 0.55);
+    // The points ruler: column c opens at 3c points, lit to the furthest column the page reaches.
+    const double y = node * 0.33, side = node * 0.5;
+    const int furthest = std::max(0, canvas->reached - 1);
+    const double x0 = miniCentre(0, 0, node).x(), x6 = miniCentre(kCols - 1, 0, node).x();
+    p.setPen(QPen(QColor(10, 11, 14, 220), std::max(1.0, node * 0.05)));
+    p.drawLine(QPointF(x0, y), QPointF(x6, y));
+    if (furthest > 0) {
+        p.setPen(QPen(lit, std::max(1.0, node * 0.06)));
+        p.drawLine(QPointF(x0, y), QPointF(miniCentre(furthest, 0, node).x(), y));
+    }
+    QFont f = font();
+    f.setPixelSize(std::max(7, int(node * 0.3)));
+    f.setBold(true);
+    p.setFont(f);
+    for (int c = 0; c < kCols; ++c) {
+        const QRectF box(miniCentre(c, 0, node).x() - side / 2, y - side / 2, side, side);
+        const bool reached = c < canvas->reached;
+        p.setPen(QPen(reached ? QColor(250, 250, 252, 200) : QColor(96, 98, 104), 1));
+        p.setBrush(c == furthest && reached ? QColor(255, 255, 255) : reached ? QColor(180, 182, 188) : QColor(34, 36, 40));
+        p.drawRoundedRect(box, 2, 2);
+        p.setPen(reached ? QColor(20, 22, 28) : QColor(226, 228, 232));
+        p.drawText(box, Qt::AlignCenter, QString::number(3 * c));
+    }
+    auto cellRect = [&](int c, int r) {
+        const QPointF m = miniCentre(c, r, node);
+        return QRectF(m.x() - step / 2, m.y() - step / 2, step, step);
+    };
+    for (const LinkCanvas::Frame& fr : canvas->frames) {
+        if (fr.cells.empty()) continue;
+        QRectF box;
+        for (const auto& [c, r] : fr.cells) box = box.united(cellRect(c, r));
+        QColor fill = fr.colour;
+        fill.setAlpha(35);
+        p.setBrush(fill);
+        p.setPen(QPen(fr.colour.lighter(130), std::max(1.0, node * 0.06)));
+        p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 4, 4);
+    }
+    auto cellOf = [&row](const QWidget* w) -> std::pair<int, int> {
+        for (int c = 0; c < kCols; ++c)
+            for (int r = 0; r < kRows; ++r)
+                if (row.nodes[c][r] == w) return {c, r};
+        return {-1, -1};
+    };
+    for (const LinkCanvas::Link& l : canvas->links) {
+        const auto [fc, fr] = cellOf(l.from);
+        const auto [tc, tr] = cellOf(l.to);
+        if (fc < 0 || tc < 0 || l.from->isHidden() || l.to->isHidden()) continue;
+        p.setPen(QPen(l.met ? lit : QColor(8, 9, 11), std::max(1.2, node * 0.07)));
+        p.drawLine(miniCentre(fc, fr, node), miniCentre(tc, tr, node));
+    }
+    for (int c = 0; c < kCols; ++c)
+        for (int r = 0; r < kRows; ++r)
+            if (const TalentNode* b = row.nodes[c][r]; !b->isHidden()) b->paintDisc(p, miniCentre(c, r, node), node * 0.46, false);
+    return out;
+}
 
 std::vector<TalentEditor::SummaryTalent> TalentEditor::summaryTalents(int page) const {
     std::vector<SummaryTalent> out;

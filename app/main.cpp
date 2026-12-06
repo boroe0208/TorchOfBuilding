@@ -703,6 +703,59 @@ static void checkSummaryHovers(QWidget& w, SummaryPage* page, const std::functio
 // The Summary tab (owner, 2026-12-06): the first editing tab, left of Hero, the one a build opens on; it shows every tab
 // in short and edits nothing (no boxes or buttons; clicking, double-clicking and right-clicking its pictures leave the
 // build as it was); its pictures show their tabs' cards; a section's title opens its tab.
+// The Summary's layout (owner, 2026-12-06): a click on a section's title bar folds it to that bar and back, a hidden
+// section is left out until shown again, and both are kept in the app's settings, not the build.
+static void checkSummaryLayout(QWidget& w, QAction* undo, const std::function<void(bool, const QString&)>& check) {
+    auto* page = w.findChild<SummaryPage*>("summaryPage");
+    if (!page) return;
+    auto box = [page](const QString& tab) -> QFrame* {
+        for (QFrame* f : page->findChildren<QFrame*>())
+            if ((f->objectName() == "summarySection" || f->objectName() == "summaryConfig") && f->property("tab") == tab) return f;
+        return nullptr;
+    };
+    auto bodyShown = [&box, page](const QString& tab) {
+        QFrame* f = box(tab);
+        QWidget* body = f ? f->findChild<QWidget*>("summaryBody") : nullptr;
+        return body && body->isVisibleTo(page);
+    };
+    const bool undoBefore = undo->isEnabled();
+    QFrame* skills = box("Skills");
+    QWidget* head = skills ? skills->findChild<QWidget*>("summaryHeader") : nullptr;
+    bool folded = false, unfolded = false;
+    if (head) {
+        auto click = [&head] {   // the title bar of the page as drawn now (each click draws it anew)
+            for (QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                const QPointF at(4, head->height() / 2.0);
+                QMouseEvent e(type, at, head->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(head, &e);
+            }
+            QApplication::processEvents();
+        };
+        click();
+        folded = page->sectionCollapsed("Skills") && box("Skills") && !bodyShown("Skills") &&
+                 QSettings().value("summaryCollapsed").toStringList().contains("Skills");
+        head = box("Skills") ? box("Skills")->findChild<QWidget*>("summaryHeader") : nullptr;
+        if (head) click();
+        unfolded = !page->sectionCollapsed("Skills") && bodyShown("Skills");
+    }
+    check(folded && unfolded, "a click on a Summary section's title bar folds it to the bar, and again unfolds it (kept in the settings)");
+    // The x box at the title bar's right hides it.
+    if (QWidget* close = box("Pactspirits") ? box("Pactspirits")->findChild<QWidget*>("summaryClose") : nullptr) {
+        for (QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            const QPointF at(close->width() / 2.0, close->height() / 2.0);
+            QMouseEvent e(type, at, close->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(close, &e);
+        }
+        QApplication::processEvents();
+    }
+    const QStringList hiddenNow = QSettings().value("summaryHidden").toStringList();
+    const bool gone = !box("Pactspirits") && hiddenNow.contains("Pactspirits") && hiddenNow.contains("Config");
+    page->showAllSections();
+    check(box("Config") != nullptr, "the Summary's hidden-at-first Config shows again with the hidden sections");
+    check(gone && box("Pactspirits") && bodyShown("Pactspirits") && undo->isEnabled() == undoBefore,
+          "a Summary section's x box hides it, left out until shown again, and neither changes the build");
+}
+
 static void checkSummary(QWidget& w, QAction* undo, const std::function<void(bool, const QString&)>& check, QStringList& lines) {
     auto* tabs = w.findChild<QTabWidget*>("editTabs");
     auto* page = w.findChild<SummaryPage*>("summaryPage");
@@ -722,9 +775,9 @@ static void checkSummary(QWidget& w, QAction* undo, const std::function<void(boo
     lines << QString("     Summary: %1; %2 pictures, %3 of 10 gear slots worn").arg(sections.join(", ")).arg(hovers.size()).arg(worn);
     QStringList sorted = sections;   // their order follows the columns the page's width takes
     sorted.sort();
-    check(sorted == QStringList({"Config", "Follower", "Gear", "Hero", "Pactspirits", "Skills", "Slates", "Talents"}) &&
+    check(sorted == QStringList({"Follower", "Gear", "Hero", "Pactspirits", "Skills", "Slates", "Talents"}) && page->sectionHidden("Config") &&
               hovers.size() > 20 && tiles.size() == 10 && worn == 9,
-          "the Summary shows every tab in short (Mia_Sage_2: her 9 worn items among them)");
+          "the Summary shows every tab in short, Config hidden at first (Mia_Sage_2: her 9 worn items among them)");
     int editors = 0;
     for (QWidget* c : page->findChildren<QWidget*>())
         editors += qobject_cast<QAbstractButton*>(c) || qobject_cast<QLineEdit*>(c) || qobject_cast<QTextEdit*>(c) ||
@@ -748,6 +801,7 @@ static void checkSummary(QWidget& w, QAction* undo, const std::function<void(boo
               w.windowTitle() == title && tabs->currentWidget() == page,
           "nothing on the Summary edits the build: no boxes or buttons, and clicking its pictures changes nothing");
     checkSummaryHovers(w, page, check, lines);
+    checkSummaryLayout(w, undo, check);
     QLabel* gear = nullptr;
     for (QLabel* head : page->findChildren<QLabel*>("summaryJump"))
         if (head->property("tab") == "Gear") gear = head;

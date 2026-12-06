@@ -15,6 +15,8 @@
 
 #include <QFrame>
 #include <QGridLayout>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -22,12 +24,14 @@
 #include <QLabel>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 
 namespace {
@@ -35,6 +39,61 @@ namespace {
 QString qs(const std::string& s) { return QString::fromStdString(s); }
 
 QRect globalRect(const QWidget* w) { return {w->mapToGlobal(QPoint(0, 0)), w->size()}; }
+
+// A section's title bar: a click folds the section away or back (its tab's link, the arrow after the title, opens the
+// tab instead).
+class SectionHeader : public QWidget {
+public:
+    std::function<void()> clicked;
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton && clicked) clicked();
+        e->accept();
+    }
+};
+
+// A small gold-edged box on a title bar (open the tab, hide the section); a click runs `clicked`, not the bar's fold.
+// Its mark is drawn, centred in the box (owner, 2026-12-06: the font's arrow sat off centre).
+class BarBox : public QLabel {
+public:
+    enum class Mark { Arrow, Close };
+    BarBox(Mark mark, int size) : mark_(mark) {
+        setAlignment(Qt::AlignCenter);
+        setFixedSize(size, size);
+        setCursor(Qt::PointingHandCursor);
+        setStyleSheet(QString("QLabel { color: #f1d27a; background: rgba(214, 162, 30, 28); border: 1px solid rgba(214, 162, 30, 200);"
+                              " border-radius: %1px; font-weight: bold; }"
+                              " QLabel:hover { background: rgba(214, 162, 30, 90); color: #fff3c4; }")
+                          .arg(std::max(2, size / 6)));
+    }
+    std::function<void()> clicked;
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override {
+        e->accept();
+        if (e->button() == Qt::LeftButton && clicked) clicked();
+    }
+    void paintEvent(QPaintEvent* e) override {
+        QLabel::paintEvent(e);   // the box
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QPointF c = QRectF(rect()).center();
+        const double arm = width() * 0.2;
+        p.setPen(QPen(underMouse() ? QColor("#fff3c4") : QColor("#f1d27a"), std::max(1.5, width() / 11.0), Qt::SolidLine, Qt::RoundCap,
+                      Qt::RoundJoin));
+        if (mark_ == Mark::Arrow) {   // a chevron, its weight centred: the tip a little right of the middle
+            const double dx = arm * 0.55;
+            p.drawPolyline(QPolygonF({c + QPointF(-dx, -arm), c + QPointF(dx, 0), c + QPointF(-dx, arm)}));
+        } else {
+            p.drawLine(c + QPointF(-arm, -arm), c + QPointF(arm, arm));
+            p.drawLine(c + QPointF(-arm, arm), c + QPointF(arm, -arm));
+        }
+    }
+
+private:
+    Mark mark_;
+};
 
 // A picture (a box with the caption's initials when there is none), its caption beside it, and a small badge on its
 // corner (a talent's points). Hovering it shows its source tab's card; a click does nothing.
@@ -91,6 +150,8 @@ protected:
         if (hide && underMouse()) hide();
     }
 };
+
+const char* const kSummarySections[] = {"Hero", "Skills", "Follower", "Config", "Gear", "Slates", "Talents", "Pactspirits"};
 
 QLabel* note(const QString& text) {
     auto* l = new QLabel(text);
@@ -232,6 +293,41 @@ private:
     std::pair<int, int> cell_{-1, -1};
 };
 
+// A talent page's mini tree: hovering a talent shows its card (`show` with its column and row), `hide` when the
+// pointer leaves it.
+class MiniTreeView : public QLabel {
+public:
+    MiniTreeView(const QPixmap& tree, std::function<std::pair<int, int>(QPointF)> cellAt) : cellAt_(std::move(cellAt)) {
+        setObjectName("summaryHover");
+        setPixmap(tree);
+        setFixedSize(tree.deviceIndependentSize().toSize());
+        setMouseTracking(true);
+    }
+    std::function<void(int, int)> show;
+    std::function<void()> hide;
+
+protected:
+    void mouseMoveEvent(QMouseEvent* e) override { hover(e->position()); }
+    void enterEvent(QEnterEvent* e) override { hover(e->position()); }
+    void leaveEvent(QEvent*) override { off(); }
+    void hideEvent(QHideEvent*) override { off(); }
+
+private:
+    void hover(QPointF at) {
+        const std::pair<int, int> cell = cellAt_(at);
+        if (cell.first < 0) return off();
+        if (cell == shown_) return;
+        shown_ = cell;
+        if (show) show(cell.first, cell.second);
+    }
+    void off() {
+        if (shown_.first >= 0 && hide) hide();
+        shown_ = {-1, -1};
+    }
+    std::function<std::pair<int, int>(QPointF)> cellAt_;
+    std::pair<int, int> shown_{-1, -1};
+};
+
 QLabel* small(const QString& text) {
     auto* l = new QLabel(text);
     l->setStyleSheet("color: #8a93a0;");
@@ -255,6 +351,9 @@ SummaryPage::SummaryPage(const Sources& sources, QWidget* parent) : QWidget(pare
     itemCard_->setWindowFlag(Qt::WindowDoesNotAcceptFocus);
     itemCard_->hide();
     dpsAsker_ = new DpsAsker(this);
+    collapsed_ = QSettings().value("summaryCollapsed").toStringList();
+    // Config starts hidden (owner, 2026-12-06: not what a player looks for); a right-click shows it.
+    hidden_ = QSettings().contains("summaryHidden") ? QSettings().value("summaryHidden").toStringList() : QStringList{"Config"};
     resizeTimer_ = new QTimer(this);
     resizeTimer_->setSingleShot(true);
     resizeTimer_->setInterval(120);
@@ -314,13 +413,15 @@ QWidget* SummaryPage::buildContent() {
     QFont f = QWidget::font();
     f.setPointSizeF(f.pointSizeF() * scale_);
     content->setFont(f);
-    // Three columns: Hero, Skills, Follower and Config; Talents and Pactspirits; Gear and Slates; four: Config in its
+    // Three columns: Hero, Skills, Follower and Config; Gear and Slates; Talents and Pactspirits; four: Config in its
     // own column after them. Two: the Gear's column takes the second's too. One: all of them in that order. Each column
     // is as wide as its widest section; the space left goes to the right.
     auto* columns = new QHBoxLayout(content);
     columns->setContentsMargins(px(8), px(8), px(8), px(8));
     columns->setSpacing(px(10));
     gearTiles_.clear();
+    talentRows_ = 0;
+    talentGrow_ = 0;
     std::vector<QVBoxLayout*> cols;
     for (int c = 0; c < columns_; ++c) {
         cols.push_back(new QVBoxLayout);
@@ -330,20 +431,28 @@ QWidget* SummaryPage::buildContent() {
     else columns->addStretch(1);
     const bool wide = columns_ >= 3;
     QVBoxLayout* first = cols[0];
-    QVBoxLayout* third = cols[wide ? 2 : columns_ - 1];
-    QVBoxLayout* second = wide ? cols[1] : third;
+    // Wide: Gear and Slates second, Talents and Pactspirits third (owner, 2026-12-06).
+    QVBoxLayout* third = cols[wide ? 1 : columns_ - 1];
+    QVBoxLayout* second = wide ? cols[2] : third;
     if (build_) {
-        addHero(first);
-        addSkills(first);
-        addFollower(first);
-        if (columns_ != 4) addConfig(first);
-        addGear(third);
-        if (wide) addSlates(third);
-        addTalents(second);
-        addPacts(second);
-        if (!wide) addSlates(third);
-        if (columns_ == 4) addConfig(cols[3]);
+        // Hidden sections are left out (a right-click shows them again).
+        auto add = [this](const char* tab, void (SummaryPage::*addSection)(QVBoxLayout*), QVBoxLayout* column) {
+            if (!sectionHidden(tab)) (this->*addSection)(column);
+        };
+        add("Hero", &SummaryPage::addHero, first);
+        add("Skills", &SummaryPage::addSkills, first);
+        add("Follower", &SummaryPage::addFollower, first);
+        if (columns_ != 4) add("Config", &SummaryPage::addConfig, first);
+        add("Gear", &SummaryPage::addGear, third);
+        if (wide) add("Slates", &SummaryPage::addSlates, third);
+        add("Talents", &SummaryPage::addTalents, second);
+        add("Pactspirits", &SummaryPage::addPacts, second);
+        if (!wide) add("Slates", &SummaryPage::addSlates, third);
+        if (columns_ == 4) add("Config", &SummaryPage::addConfig, cols[3]);
+        if (hidden_.size() == static_cast<int>(std::size(kSummarySections)))
+            first->addWidget(note("Every section is hidden: right-click here to show them again."));
         if (wide) {
+            evenTalents(columns, cols, second, third);
             std::vector<QVBoxLayout*> others;
             for (QVBoxLayout* c : cols)
                 if (c != third) others.push_back(c);
@@ -354,6 +463,22 @@ QWidget* SummaryPage::buildContent() {
     return content;
 }
 
+// How much bigger the mini trees could be (talentGrow_, in sizes at scale 1) for the Talents and Pactspirits column to
+// be as tall as the Hero's and Config's (owner, 2026-12-06: all columns the same height), within the page's width.
+void SummaryPage::evenTalents(QHBoxLayout* columns, const std::vector<QVBoxLayout*>& cols, QVBoxLayout* talents, QVBoxLayout* gear) {
+    talentGrow_ = 0;
+    if (talentRows_ <= 0) return;
+    int target = 0;
+    for (QVBoxLayout* c : cols)
+        if (c != talents && c != gear) target = std::max(target, c->sizeHint().height());
+    const int short_ = target - talents->sizeHint().height();
+    const int spare = room_.width() - columns->sizeHint().width();
+    if (short_ <= 0 || spare <= 0) return;
+    // A tree is 6.8 talents tall (its ruler and five rows) and 8.54 wide (seven columns).
+    const double byHeight = short_ / (talentRows_ * 6.8), byWidth = spare / (talentAcross_ * 8.54);
+    talentGrow_ = std::min(byHeight, byWidth) / scale_;
+}
+
 // The page at its natural size first; when it leaves room both ways, again scaled up to fill the page (owner,
 // 2026-12-06: a 4K screen left most of it empty), at most twice the size.
 void SummaryPage::rebuild() {
@@ -362,9 +487,11 @@ void SummaryPage::rebuild() {
     const int at = scroll_->verticalScrollBar()->value();
     columns_ = columnsFor(width());
     scale_ = 1.0;
+    talentExtra_ = 0;
+    room_ = scroll_->maximumViewportSize();
     QWidget* content = buildContent();
     const QSize natural = content->sizeHint();
-    const QSize room = scroll_->maximumViewportSize();
+    const QSize room = room_;
     if (natural.width() > 0 && natural.height() > 0) {
         // A little short of the room: text does not grow exactly with its font size.
         const double fit = std::min(2.0, 0.97 * std::min(double(room.width()) / natural.width(), double(room.height()) / natural.height()));
@@ -382,6 +509,12 @@ void SummaryPage::rebuild() {
             }
         }
     }
+    // Then the mini trees grow into the room left, up to 1.7 times their size, to even the columns.
+    if (talentGrow_ > 0.5) {
+        delete content;
+        talentExtra_ = std::min(talentGrow_, 28 * 0.7);
+        content = buildContent();
+    }
     scroll_->setWidget(content);   // deletes the previous content
     scroll_->verticalScrollBar()->setValue(at);
 }
@@ -389,6 +522,7 @@ void SummaryPage::rebuild() {
 QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, const QString& tab, const QString& linkColour) {
     auto* box = new QFrame;
     box->setObjectName("summarySection");
+    box->setProperty("tab", tab);
     // The game's deep blue with a rounded gold edge, as the Config tab's boxes (owner, 2026-12-06: tried on every section).
     box->setStyleSheet(QString("QFrame#summarySection, QFrame#summaryConfig { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
                                " stop:0 #16263f, stop:1 #0b1424); border: 1px solid rgba(214, 162, 30, 170); border-radius: %1px; }"
@@ -397,20 +531,121 @@ QVBoxLayout* SummaryPage::section(QVBoxLayout* column, const QString& title, con
     auto* v = new QVBoxLayout(box);
     v->setContentsMargins(8, 6, 8, 8);
     v->setSpacing(4);
-    const QString colour = " color: " + (linkColour.isEmpty() ? QString("#f1d27a") : linkColour) + ";";
-    auto* head = new QLabel(QString("<a href=\"%1\" style=\"text-decoration: none;%3\">%2 &rsaquo;</a>").arg(tab, title.toHtmlEscaped(), colour));
-    head->setObjectName("summaryJump");
-    head->setProperty("tab", tab);
-    head->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
-    head->setToolTip("Open the " + tab + " tab");
-    QFont f = head->font();
+    // The title bar (owner, 2026-12-06: sections can be folded away): a fold mark, the title, and the arrow that opens
+    // the tab.
+    const bool folded = sectionCollapsed(tab);
+    const QString colour = linkColour.isEmpty() ? QString("#f1d27a") : linkColour;
+    QFont f = QWidget::font();
     f.setBold(true);
     f.setPointSizeF(QWidget::font().pointSizeF() * 1.15 * scale_);
-    head->setFont(f);
-    connect(head, &QLabel::linkActivated, this, [this](const QString& link) { emit jump(link); });
+    auto* head = new SectionHeader;
+    head->setObjectName("summaryHeader");
+    head->setProperty("tab", tab);
+    head->setCursor(Qt::PointingHandCursor);
+    head->setToolTip(folded ? "Expand " + title : "Collapse " + title);
+    auto* bar = new QHBoxLayout(head);
+    bar->setContentsMargins(0, 0, 0, 0);
+    bar->setSpacing(px(5));
+    auto* mark = new QLabel(folded ? QString::fromUtf8("▸") : QString::fromUtf8("▾"));
+    mark->setObjectName("summaryToggle");
+    auto* name = new QLabel(title.toHtmlEscaped());
+    for (QLabel* l : {mark, name}) {
+        l->setFont(f);
+        l->setStyleSheet("color: " + colour + ";");
+        l->setAttribute(Qt::WA_TransparentForMouseEvents);
+        bar->addWidget(l);
+    }
+    // At the bar's right (owner, 2026-12-06): a boxed arrow that opens the tab and a boxed x that hides the section.
+    bar->addStretch(1);
+    auto* link = new BarBox(BarBox::Mark::Arrow, px(20));
+    link->setObjectName("summaryJump");
+    link->setProperty("tab", tab);
+    link->setToolTip("Open the " + tab + " tab");
+    link->clicked = [this, tab] { QMetaObject::invokeMethod(this, [this, tab] { emit jump(tab); }, Qt::QueuedConnection); };
+    connect(link, &QLabel::linkActivated, this, [this](const QString& to) { emit jump(to); });
+    bar->addWidget(link);
+    auto* close = new BarBox(BarBox::Mark::Close, px(20));
+    close->setObjectName("summaryClose");
+    close->setProperty("tab", tab);
+    close->setToolTip("Hide " + title + " (right-click the page to show it again)");
+    close->clicked = [this, tab] { QMetaObject::invokeMethod(this, [this, tab] { setSectionHidden(tab, true); }, Qt::QueuedConnection); };
+    bar->addWidget(close);
+    // Queued: the click's title bar is deleted by the page being drawn again.
+    head->clicked = [this, tab] {
+        QMetaObject::invokeMethod(this, [this, tab] { setSectionCollapsed(tab, !sectionCollapsed(tab)); }, Qt::QueuedConnection);
+    };
     v->addWidget(head);
+    auto* body = new QWidget;
+    body->setObjectName("summaryBody");
+    auto* inner = new QVBoxLayout(body);
+    inner->setContentsMargins(0, 0, 0, 0);
+    inner->setSpacing(4);
+    v->addWidget(body);
+    if (folded) body->hide();   // only once in the box: shown with no parent it would be a window of its own
     column->addWidget(box);
-    return v;
+    return inner;
+}
+
+bool SummaryPage::sectionCollapsed(const QString& tab) const { return collapsed_.contains(tab); }
+bool SummaryPage::sectionHidden(const QString& tab) const { return hidden_.contains(tab); }
+
+// Folded and hidden sections are the player's own, kept in the app's settings for every build (owner, 2026-12-06).
+void SummaryPage::saveLayout() {
+    QSettings settings;
+    settings.setValue("summaryCollapsed", collapsed_);
+    settings.setValue("summaryHidden", hidden_);
+    stale_ = true;
+    if (isVisible()) rebuild();
+}
+
+void SummaryPage::setSectionCollapsed(const QString& tab, bool on) {
+    collapsed_.removeAll(tab);
+    if (on) collapsed_ << tab;
+    saveLayout();
+}
+
+void SummaryPage::setSectionHidden(const QString& tab, bool on) {
+    hidden_.removeAll(tab);
+    if (on) hidden_ << tab;
+    saveLayout();
+}
+
+void SummaryPage::showAllSections() {
+    hidden_.clear();
+    saveLayout();
+}
+
+// A right-click: fold, unfold or hide the section under the pointer, fold or unfold them all, show hidden ones again.
+void SummaryPage::contextMenuEvent(QContextMenuEvent* e) {
+    QString tab;
+    for (QWidget* at = childAt(mapFromGlobal(e->globalPos())); at && at != this; at = at->parentWidget())
+        if (at->objectName() == "summarySection" || at->objectName() == "summaryConfig") {
+            tab = at->property("tab").toString();
+            break;
+        }
+    QMenu menu(this);
+    menu.setObjectName("summaryMenu");
+    if (!tab.isEmpty()) {
+        const bool folded = sectionCollapsed(tab);
+        menu.addAction((folded ? "Expand " : "Collapse ") + tab, this, [this, tab, folded] { setSectionCollapsed(tab, !folded); });
+        menu.addAction("Hide " + tab, this, [this, tab] { setSectionHidden(tab, true); });
+        menu.addSeparator();
+    }
+    menu.addAction("Collapse all", this, [this] {
+        collapsed_.clear();
+        for (const char* tab : kSummarySections) collapsed_ << tab;
+        saveLayout();
+    });
+    menu.addAction("Expand all", this, [this] {
+        collapsed_.clear();
+        saveLayout();
+    });
+    if (!hidden_.isEmpty()) {
+        menu.addSeparator();
+        for (const QString& h : hidden_) menu.addAction("Show " + h, this, [this, h] { setSectionHidden(h, false); });
+        if (hidden_.size() > 1) menu.addAction("Show all hidden sections", this, [this] { showAllSections(); });
+    }
+    menu.exec(e->globalPos());
 }
 
 QWidget* SummaryPage::placeholder(int size, const QString& text) {
@@ -577,7 +812,7 @@ void SummaryPage::addFollower(QVBoxLayout* column) {
 // them, in its blue and gold.
 void SummaryPage::addConfig(QVBoxLayout* column) {
     QVBoxLayout* v = section(column, "Config", "Config", "#f1d27a");
-    QWidget* box = v->parentWidget();
+    QWidget* box = v->parentWidget()->parentWidget();   // the section's box (v is its body's)
     box->setObjectName("summaryConfig");
     box->setStyleSheet(box->styleSheet() + " QLabel#configName { color: #c9d0da; } QLabel#configSet { color: #f1d27a; font-weight: 600; }");
     box->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
@@ -691,12 +926,26 @@ void SummaryPage::growGear(QVBoxLayout* gearColumn, const std::vector<QVBoxLayou
 void SummaryPage::addTalents(QVBoxLayout* column) {
     QVBoxLayout* v = section(column, "Talents", "Talents");
     const nlohmann::json pages = build_->value("talents", nlohmann::json::array());
-    bool any = false;
+    // The pages two by two (owner, 2026-12-06: mini trees, with the room Config left).
+    auto* grid = new QGridLayout;
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(px(14));
+    grid->setVerticalSpacing(px(8));
+    v->addLayout(grid);
+    int shown = 0;
     for (int page = 0; pages.is_array() && page < static_cast<int>(pages.size()) && page < 4; ++page)
         if (pages[page].is_object() && !pages[page].value("board", "").empty()) {
-            addTalentPage(v, page, pages[page]);
-            any = true;
+            auto* box = new QVBoxLayout;
+            box->setSpacing(2);
+            addTalentPage(box, page, pages[page]);
+            box->addStretch(1);
+            grid->addLayout(box, shown / 2, shown % 2);
+            ++shown;
         }
+    grid->setColumnStretch(2, 1);
+    talentRows_ = (shown + 1) / 2;
+    talentAcross_ = std::min(shown, 2);
+    const bool any = shown > 0;
     if (!any)   // the four pages' places, empty, with their core talent slots (two on the first page)
         for (int page = 0; page < 4; ++page) {
             auto* head = new QHBoxLayout;
@@ -708,7 +957,7 @@ void SummaryPage::addTalents(QVBoxLayout* column) {
         }
 }
 
-// A talent page: its god or profession with the points spent and its core talents, then its talents' pictures.
+// A talent page: its god or profession with the points spent and its core talents, then its mini tree.
 void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json& panel) {
     const std::string slug = panel.value("board", "");
     QString name = qs(slug).replace('_', ' ');
@@ -723,9 +972,9 @@ void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json
     // The core talents on the page's own line, right after its name (owner, 2026-12-06).
     auto* head = new QHBoxLayout;
     head->setSpacing(4);
-    QWidget* title = chip(boardImage(slug), 28, QString("<b>%1</b>  <span style=\"color:#8a93a0;\">%2 points</span>").arg(name.toHtmlEscaped()).arg(points),
+    QWidget* title = chip(boardImage(slug), 28, QString("<b>%1</b><br><span style=\"color:#8a93a0;\">%2 points</span>").arg(name.toHtmlEscaped()).arg(points),
                           nullptr, nullptr);
-    for (QLabel* l : title->findChildren<QLabel*>()) l->setWordWrap(false);   // the name on one line, the cores after it
+    for (QLabel* l : title->findChildren<QLabel*>()) l->setWordWrap(false);   // the name, its points under it, the cores after
     head->addWidget(title);
     for (const auto& [tier, core] : editor->summaryCores(page)) {
         if (core.isEmpty()) {   // no core talent chosen: an empty slot with a +, as the Talents tab shows it
@@ -739,14 +988,17 @@ void SummaryPage::addTalentPage(QVBoxLayout* box, int page, const nlohmann::json
     }
     head->addStretch(1);
     box->addLayout(head);
-    QGridLayout* grid = gridOf(box, 1);
-    int i = 0;
-    for (const TalentEditor::SummaryTalent& t : editor->summaryTalents(page)) {
-        const int col = t.col, row = t.row;
-        place(grid, chip(t.picture, 26, {}, [editor, page, col, row](QWidget* w) { editor->showSummaryCard(page, col, row, w); }, hide,
-                         t.item ? QString() : QString::number(t.points)),
-              i++, 13, false);
+    // The page's mini tree: where its points go, its links and its points ruler, to path by at a glance.
+    const int node = px(28 + talentExtra_);
+    auto* tree = new MiniTreeView(editor->miniTree(page, node, devicePixelRatioF()),
+                                  [editor, page, node](QPointF at) { return editor->miniCell(page, at, node); });
+    tree->show = [editor, page, tree](int col, int row) { editor->showSummaryCard(page, col, row, tree); };
+    tree->hide = hide;
+    for (const TalentEditor::SummaryTalent& t : editor->summaryTalents(page)) {   // the window check's: an allocated talent
+        tree->setProperty("hoverPoint", TalentEditor::miniCentre(t.col, t.row, node).toPoint());
+        break;
     }
+    box->addWidget(tree, 0, Qt::AlignLeft);
 }
 
 // The slate board as the Slates tab draws it, small and still; hovering a slate shows its card and what taking it off
