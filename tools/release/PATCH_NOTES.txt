@@ -1,6 +1,28 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.2-alpha
+------------
+Import price-checked items from the game
+- Price-check an item in game while TorchOfBuilding is open, and the app picks it up from the game log. Then press
+  "Import from Game..." on the Gear tab, a Hero Memory inventory, the Slates tab or the Follower tab: it lists the
+  items you price-checked for that tab. Tick the ones you want (or Tick all) and add them to your inventory in one
+  step (one Undo). Clear list forgets them; the list lasts until you close the app.
+- Gear comes in whole: crafted, Vorax and legendary items with their base affixes, Corrosion Bases, TOWER Sequence,
+  Blending, corrosion outcome, First Aember lines and item level.
+- Hero Memories come with their rarity, level, fixed and random affixes and Revived Affixes; slates (god,
+  legendary, copying and Nether King) and followers with their skills come in too.
+- Thanks to Wizard for the idea, and to Snoopiisz for the data that makes it work.
+
+Sheet
+- The Sheet shows a row for every stat that a line in use reads (Multistrike and others that had none).
+
+Talents
+- Ethereal Prism core talents have their icons.
+
+Summary tab and links
+- Bing is shown under its own name, not tlidb's Pin.
+
 0.12.1-alpha
 ------------
 Themes
