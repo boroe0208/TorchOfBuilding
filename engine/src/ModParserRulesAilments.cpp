@@ -232,6 +232,25 @@ TOB_NOINLINE void addAilmentAndTerraRules(std::vector<Rule>& r) {
     // Terra Charge (tlidb manual): "Max Terra Charge Stacks +1", "+1 Max Terra Charge stacks for the supported skill";
     // "+33% Terra Charge Recovery Speed" (restore time = base / (1 + non-additional bonuses)); Kingly Armor's
     // "Terra Charge's Restoration Speed is set to 300% of the default value".
+    // Icemirror's Mirrored Shade (owner, 2026-12-07: 3 stacks at most by default): a stack every N s while standing on
+    // a Terra Skill; the max-stacks bonus is read by CalcContext::mirroredShade (Terra.cpp).
+    r.push_back(Rule{re(R"(^gains 1 stack of mirrored shade every ([\d.]+) ?s(?: while standing on a terra skill)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MirroredShadeInterval", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?(\d+) to max mirrored shade stacks$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MaxMirroredShadeStacks", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?(\d+) to max terra charge stacks when mirrored shade reaches max stacks$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("TerraChargeMax", ModType::Base, std::stod(m[1].str()));
+                         mod.conditions.push_back({"mirrored shade at max"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     r.push_back(Rule{re(R"(^max terra charge stacks \+?(\d+)$|^\+?(\d+) (?:to )?max terra charge stacks$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
                          out.push_back(make("TerraChargeMax", ModType::Base, std::stod(m[1].matched ? m[1].str() : m[2].str())));

@@ -293,7 +293,8 @@ void CalcContext::spellHit() {
     }
     for (const MainSkill::ExtraHit& e : s.extraHits)
         if (e.minTargets <= 0.0 || cfg.varOr("currents targets", 0.0) >= e.minTargets)
-            r.breakdown.add("Hit", std::format("{} x{:g} lands with each hit", e.name, e.count));
+            r.breakdown.add("Hit", std::format("{} x{:g} lands with each hit", e.name,
+                                               e.name == "Ash explosion" ? ashExplosionsPerHit() : e.count));
     factor(std::format("Skill level {}", s.level), skillLevelDamageMultiplier(s.level));
     mainStat += mainStatPoints(s.mainStats);
     factor(std::format("Main stats ({:.0f})", mainStat), 1.0 + mainStatPerPoint * mainStat / 100.0);
@@ -337,12 +338,34 @@ void CalcContext::factor(std::string name, double v) {
     r.factors.push_back({std::move(name), v});
 }
 
+// Blazing Meteor's Ash (owner, 2026-12-07): every Ash on the dummy goes off on a hit, so a hit sets off, on average, the
+// Ash a hit leaves (1, +1 from Spark at 2+ Jumps) x the times each can be detonated (1 + Aftershock's) x the explosions
+// each detonation makes (1 + Detonation's 1 per +2 Projectile Quantity, up to +2; its fixed quantity of 1 does not
+// stop the bonus reading the Projectile Quantity lines).
+double CalcContext::ashExplosionsPerHit() {
+    double ash = 1.0, explosions = 1.0;
+    for (const Mod& m : db.mods()) {
+        if (m.stat == "AshPerHitAtJumps" && !m.group.empty() && db.applies(m, ctx) && jumps >= std::stod(m.group)) ash += m.value;
+        // "+1 Ash explosion count for every +2 to Projectile Quantity it has, up to +2": its per clause, read here on the
+        // Projectile Quantity lines.
+        if (m.stat == "AshExplosionsPerQuantity") {
+            const double step = m.per && m.per->per > 0.0 ? m.per->per : 1.0;
+            double add = m.value * std::floor(std::max(0.0, base("ProjectileQuantity")) / step + 1e-9);
+            if (m.per && m.per->limit) add = std::min(add, *m.per->limit);
+            if (m.per && m.per->maxSteps) add = std::min(add, m.value * *m.per->maxSteps);
+            explosions += add;
+        }
+    }
+    return ash * (1.0 + std::max(0.0, base("AshExtraDetonations"))) * explosions;
+}
+
 double CalcContext::baseAverage(const EvalContext& c) {
     double avg = rollAverage(s.baseMin * perHitBase + addedMin, s.baseMax * perHitBase + addedMax, c) *
                  waveBurstFor(s.spellParts.empty() ? std::string("hit") : s.spellParts.front().name);
     for (const MainSkill::ExtraHit& e : s.extraHits)
         if (e.minTargets <= 0.0 || cfg.varOr("currents targets", 0.0) >= e.minTargets)
-            avg += (e.count + (e.name == "Fire Bomb" ? std::max(0.0, base("EruptedFireBombs")) : 0.0)) *
+            avg += (e.name == "Ash explosion" ? ashExplosionsPerHit()
+                                              : e.count + (e.name == "Fire Bomb" ? std::max(0.0, base("EruptedFireBombs")) : 0.0)) *
                    rollAverage(e.min + addedMin, e.max + addedMax, c) * waveBurstFor(e.name);
     return avg;
 }

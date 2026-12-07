@@ -397,6 +397,114 @@ TOB_NOINLINE void addNumbedAndBlessingRules(std::vector<Rule>& r) {
 
 // Thea and Blessing-linked gear, God's Boon, the Shotgun Effect, Demolisher, Steep Strike, Channelling, Pactspirit
 // skills, Blur, Warcry and the Divine Realm.
+// Hound's Fangs' canvas supports (owner, 2026-12-07; CalcContext::houndsFangs).
+TOB_NOINLINE void addHoundsFangsRules(std::vector<Rule>& r) {
+    r.push_back(Rule{re(R"(^inflicts (\d+) stacks? of impale when the supported skill hits an enemy$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ImpaleOnHit", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Volley: "No longer fires Massive Fangs when Bite Charge reaches 10 stacks or higher, and instead continuously fires
+    // a total of 10 Small Fangs at nearby enemies" (with "Small Fangs fired this way can hit the same enemy", inert).
+    r.push_back(Rule{re(R"(^no longer fires massive fangs when bite charge reaches \d+ stacks or higher, and instead continuously fires a total of (\d+) small fangs at nearby enemies(?:\.?\s*(?:\n)?\s*small fangs fired this way can hit the same enemy)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("VolleyFangs", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Sharp Teeth: "No longer fires Massive Fangs when Bite Charge reaches 10 stacks or higher" and "For the next 2s,
+    // casting this skill fires a Massive Fang instead. -30% additional Cast Speed and cannot gain Bite Charge during
+    // this period" (alone or joined by a "\n").
+    r.push_back(Rule{re(R"(^(?:no longer fires massive fangs when bite charge reaches \d+ stacks or higher\.?\s*(?:\n)?\s*)?for the next ([\d.]+) ?s, casting this skill fires a massive fang instead\. ([+-]?[\d.]+)% additional cast speed and cannot gain bite charge during this period$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("MassiveFangWindow", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^no longer fires massive fangs when bite charge reaches \d+ stacks or higher$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("NoAutoMassiveFang", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Pounce: "+115% additional Damage for Massive Fangs against Elites" (the dummy is one).
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional damage for massive fangs(?: against elites)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MassiveFangDamage", ModType::Additional, std::stod(m[1].str())));
+                         return true;
+                     }});
+}
+
+// Flame Slash's fire torrents, Blazing Meteor's and Moon's Dawn's canvas supports (owner, 2026-12-07).
+TOB_NOINLINE void addFlameSlashAndMeteorRules(std::vector<Rule>& r) {
+    // Psionic Missile's canvas (owner, 2026-12-07; CalcContext::explosionBonuses, projectileCount): Convergence's
+    // landing together (all missiles on the dummy, as by default) and later explosions' bonus; Emission's dispersed
+    // landing (only the first on the dummy) and its pulse, a projectile hit at 150% of an explosion.
+    r.push_back(Rule{re(R"(^projectiles fired by the supported skill always land (together|dispersed)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make(m[1].str() == "together" ? "LandsTogether" : "LandsDispersed", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional damage for subsequent projectile explosions in the same skill cast(?: for each projectile fired(?: by the supported skill)?)?(?:, up to (\d+) times?(?:\(s\))?)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("SubsequentExplosionDamage", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].matched ? m[2].str() : "1000";
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^generates a pulse after all projectiles fired by the supported skill land, dealing additional damage once(?:\.?\s*(?:\n)?\s*pulse damage is equal to ([\d.]+)% of explosion damage)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("PulseSource", ModType::Flag, 1.0));
+                         if (m[1].matched) out.push_back(make("PulseDamage", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^pulse damage is equal to ([\d.]+)% of explosion damage$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("PulseDamage", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Moon's Dawn: Illumination: the fork count rolls Lucky with Lucky Damage (CalcContext::moonblades).
+    r.push_back(Rule{re(R"(^lucky damage also affects the projectile quantity(?: of the supported skill)?'?s? forks$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ForkCountLucky", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Flame Slash (owner, 2026-12-07): "For every 115% Area bonus for this skill, the number of fire torrents +2"
+    // (CalcContext::fireTorrents); their distance and "the damage from multiple fire torrents can be stacked" are inert
+    // (ModParserLine.cpp: all of them hit the dummy by default).
+    r.push_back(Rule{re(R"(^for every ([\d.]+)% area bonus(?: for this skill)?, the number of fire torrents \+(\d+)\.?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("FireTorrentsPerArea", ModType::Base, std::stod(m[2].str()));
+                         mod.group = m[1].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Blazing Meteor's canvas (owner, 2026-12-07; CalcContext::ashExplosionsPerHit): Spark's Ash at 2+ Jumps, Aftershock's
+    // extra detonations, Detonation's explosions per +2 Projectile Quantity (up to +2). Detonation's "Explosions caused
+    // by Ash also detonate Ash" is inert (ModParserLine.cpp): the Ash goes off in pairs every second hit, the same count.
+    r.push_back(Rule{re(R"(^\+?(\d+) to ash generated when the supported skill's jump count is greater than or equal to (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("AshPerHitAtJumps", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^ash can be detonated (\d+) additional times?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("AshExtraDetonations", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?(\d+) ash explosion count(?: for the supported skill)?(?: for every \+?(\d+) to projectile quantity it has, up to \+?(\d+))?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("AshExplosionsPerQuantity", ModType::Base, std::stod(m[1].str()));
+                         if (m[2].matched) {
+                             mod.per = PerStat{.var = "projectile quantity", .per = std::stod(m[2].str()),
+                                               .maxSteps = std::stod(m[3].str()) / std::stod(m[1].str())};
+                         }
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+}
+
 TOB_NOINLINE void addTheaShotgunAndRealmRules(std::vector<Rule>& r) {
     // Thea (Oracle) and Blessing-linked gear. Stats read in SkillDps (Blessings block, Divine Realm, Desecration).
     // "Gain a Divine Blessing every 2s in the following order: Focus - Agility - Tenacity": each type every 6 s.
@@ -1215,6 +1323,8 @@ TOB_NOINLINE void addSteepStrikeRules(std::vector<Rule>& r) {
 
 void addBlessingLineRules(std::vector<Rule>& r) {
     addNumbedAndBlessingRules(r);
+    addFlameSlashAndMeteorRules(r);
+    addHoundsFangsRules(r);
     addTheaShotgunAndRealmRules(r);
     addSteepStrikeRules(r);
     addDesecrationAndRatingRules(r);

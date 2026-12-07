@@ -454,7 +454,7 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
     // by moving, which the dummy test never does; mobility skill charges only change how often one can be used.
     static const Re kInertWhole = re(
         // Harmonious Field facts the loader reads (Build.cpp: Empower buffs); follower mods for the follower's own skill.
-        R"(^(?:follower's own skill only|[+-]?[\d.]+% additional empower effect(?: for this skill)? for every 1 channeled stack|)"
+        R"(^(?:follower's own skill only|causes \d+ explosion that deals [\d.]+-[\d.]+ spell fire damage\. disappears after taking \d+ hit|for every [\d.]+% area bonus, the distance of fire torrents \+[\d.]+%|the damage from multiple fire torrents can be stacked|explosions caused by ash also detonate ash|forks into \d+-\d+ projectiles?(?:\(s\))? on hit|(?:each )?moonblade forks up to \d+ times?(?:\(s\))?|max bite charge: \d+ stacks|small fangs fired this way can hit the same enemy|when bite charge reaches \d+ stacks or higher, casting this skill consumes \d+ stacks to fire a massive fang at the target, dealing [\d.]+-[\d.]+ spell physical damage to enemies within [\d.]+ ?m|[+-]?[\d.]+% skill area for subsequent projectile explosions in the same skill cast(?: for each projectile fired)?|[+-]?[\d.]+% additional empower effect(?: for this skill)? for every 1 channeled stack|)"
         R"(if the channeling of this skill stops at max channeled stacks, \+[\d.]+ ?s duration for sentries in this area\.?|consumes half of current fervor rating when hit\b.*|)"
                                              R"(triggers lv\. [\d.]+ (?:brisk wind|stoneskin) (?:upon starting to move|when moving)\b.*|)"
                                              R"([\d.]+ damaged absorbed damage\b.*|gains a stack of buff for each evasion\b.*|)"
@@ -872,7 +872,8 @@ TOB_NOINLINE bool readLeadingClauses(std::string& s, ParseResult& result, const 
         result.playerBuff = true;
     }
     // "While having Fervor, ... for the supported skill. This effect is affected by Fervor Effect" (Focused Fervor).
-    static const Re kAffectedByEffect = re(R"(^(.+)\. this effect is affected by (fervor|blur) effect$)");
+    // Focused Shot: "... This skill is affected by Fervor Effect".
+    static const Re kAffectedByEffect = re(R"(^(.+)\. this (?:effect|skill) is affected by (fervor|blur) effect$)");
     if (rxMatch(s, m, kAffectedByEffect)) {
         effectStat = m[2].str() == "fervor" ? "FervorEffect" : "BlurEffect";
         s = m[1].str();
@@ -1461,7 +1462,8 @@ TOB_NOINLINE void readParts(std::string& s, ParseResult& result, const std::stri
         mod.castBuffSeconds = result.castBuffSeconds;
         if (!effectStat.empty()) {
             mod.effectStat = effectStat;
-            mod.conditions.push_back({effectFlag});
+            // "This effect is affected by Fervor Effect" sets no flag: only "Fervor gains ..." asks for Fervor itself.
+            if (!effectFlag.empty()) mod.conditions.push_back({effectFlag});
         }
     }
     result.mods = std::move(all);

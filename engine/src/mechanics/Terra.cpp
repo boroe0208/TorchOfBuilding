@@ -5,6 +5,27 @@
 
 namespace tob::calc {
 
+// Icemirror's Mirrored Shade (owner, 2026-12-07): a stack every N s while standing on a Terra Skill, 3 at most by default
+// plus "+N to Max Mirrored Shade Stacks". The dummy run stands on the main skill's Terra, so a Terra main skill holds the
+// most; Config "mirrored shade stacks" sets the count, and a Cold Start builds them up. Its lines read "while having
+// Mirrored Shade" and "when Mirrored Shade reaches max stacks".
+// ASSUMED: standing on the Terra the whole fight (the Terra is up whenever the skill is recast before it ends).
+void CalcContext::mirroredShade() {
+    // The gain line's "while standing on a Terra Skill" is this step's own condition, so its parsed flag is not asked.
+    double interval = 0.0;
+    for (const Mod& m : db.mods())
+        if (m.stat == "MirroredShadeInterval") interval = interval > 0.0 ? std::min(interval, m.value) : m.value;
+    if (interval <= 0.0) return;
+    const double most = 3.0 + base("MaxMirroredShadeStacks");
+    const bool onTerra = (s.tags & bit(SkillTag::Terra)) != 0;
+    const double held = std::clamp(cfg.varOr("mirrored shade stacks", onTerra ? most : 0.0), 0.0, most);
+    cfg.vars["mirrored shade stacks"] = held;
+    cfg.flags.try_emplace("having mirrored shade", held >= 1.0);
+    cfg.flags.try_emplace("mirrored shade at max", held >= most);
+    if (onTerra) r.coldRamps.push_back({"mirrored shade stacks", "Mirrored Shade", held, most, 1.0 / interval, 1.0});
+    r.breakdown.add("Buffs", std::format("Mirrored Shade: {:g} of {:g} stacks", held, most));
+}
+
 void CalcContext::terra() {
     double maxCharges = s.terra.chargeMax + base("TerraChargeMax");
     if (const Mod* cap = db.findOverride("TerraChargeFromSpellBurst", ctx))

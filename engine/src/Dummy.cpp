@@ -80,6 +80,9 @@ struct HitSource {
     bool extremes = false;    // Extremity: the highest or the lowest
     // Shadow Strike's Shadows (a fraction: a chance for one more): each attacks with the use, its hits rolled on their own.
     double shadowCount = 0.0, shadowScale = 1.0;
+    // Moon's Dawn's Secondary Moonblades: their share of a use's hit damage, rolled count and one crit roll a cast.
+    SkillDpsResult::Forks forks;
+    double returnPasses = 0.0, returnWorth = 0.0;   // Returns and Recalls a use, each its own crit roll
     // Each hand in turn (one for spells): its hits' size over the unit, its range and its crit chance.
     std::vector<SkillDpsResult::HandHit> hands;
     // Acting time still owed before the next use, and the uses so far (whose hand is next). They run on only while the
@@ -195,6 +198,9 @@ HitSource sourceOf(const SkillDpsResult& p, bool windowCap) {
     // One crit roll a use and damage source (owner, 2026-12-04): a cast's projectiles share it, each Tangle rolls its own.
     s.perRoll = p.tangles > 1.0 ? std::clamp(static_cast<int>(std::lround(p.projectiles)), 1, s.hits) : s.hits;
     s.critRatio = p.critHitRatio;
+    s.forks = p.forks;
+    s.returnPasses = std::max(0.0, p.returnPasses);
+    s.returnWorth = s.returnPasses > 0.0 ? std::max(0.0, p.returnWorth) : 0.0;
     s.doubled = std::clamp(p.doubleDamageChance, 0.0, 1.0);
     s.tripled = std::clamp(p.tripleDamageChance, 0.0, 1.0);
     s.quadShare = std::clamp(p.quadrupleShare, 0.0, 1.0);
@@ -381,21 +387,67 @@ void play(Timeline& t, dummy::ChanceRun& chances) {
                 const int shadows = static_cast<int>(std::floor(s.shadowCount)) + (t.rolls(s.shadowCount - std::floor(s.shadowCount)) ? 1 : 0);
                 const int perRoll = stage ? hits : std::min(s.perRoll, hits);
                 bool crit = false;
-                for (int j = 0; j < hits * (1 + shadows); ++j) {
-                    const int by = j / hits;   // 0: the use itself, then its Shadows
-                    const double weight = by == 0 ? 1.0 : (by == 1 ? 1.0 : constants::kShadowLaterHit) * s.shadowScale;
-                    double v = s.unit * size * use.size * hand.share * weight;
-                    if ((j % hits) % perRoll == 0) {
-                        crit = t.rolls(hand.critChance);
-                        crits.push_back(crit);
+                // Moon's Dawn (owner, 2026-12-07): the Moonblade's hits keep their share; its forks land below.
+                const double forkShare = stage ? 0.0 : std::clamp(s.forks.share, 0.0, 1.0);
+                // Returns and Recalls (owner, 2026-12-07): each an instance of its own (a fraction rolls one more at its
+                // chance), its share of the use's hits, keeping the first pass's crit rolls.
+                const int passes = stage ? 1
+                                         : 1 + static_cast<int>(std::floor(s.returnPasses)) +
+                                               (t.rolls(s.returnPasses - std::floor(s.returnPasses)) ? 1 : 0);
+                int forkHits = 0;
+                std::vector<bool> passCrits, forkCrits;   // the first pass's rolls, kept by the Returns and Recalls
+                for (int pass = 0; pass < passes; ++pass) {
+                    const double passWeight = pass == 0 ? 1.0 / (1.0 + s.returnWorth) : s.returnWorth / s.returnPasses / (1.0 + s.returnWorth);
+                    for (int j = 0; j < hits * (1 + shadows); ++j) {
+                        const int by = j / hits;   // 0: the use itself, then its Shadows
+                        const double weight = passWeight *
+                                              (by == 0 ? 1.0 - forkShare : (by == 1 ? 1.0 : constants::kShadowLaterHit) * s.shadowScale);
+                        double v = s.unit * size * use.size * hand.share * weight;
+                        if ((j % hits) % perRoll == 0) {
+                            const std::size_t roll = static_cast<std::size_t>(j / perRoll);
+                            if (pass == 0) {
+                                crit = t.rolls(hand.critChance);
+                                crits.push_back(crit);
+                                passCrits.push_back(crit);
+                            } else {
+                                crit = roll < passCrits.size() && passCrits[roll];
+                            }
+                        }
+                        double rolled = crit ? s.critRatio : 1.0;
+                        if (t.rolls(tripled)) rolled *= 3.0;
+                        else if (t.rolls(doubled)) rolled *= t.rolls(quadShare) ? 4.0 : 2.0;
+                        if (s.waves.fixed >= 1.0) landWaves(t, s, f, v * rolled * k, hand.spread);
+                        else t.frames[f] += v * rollFactor(t, s, hand.spread) * rolled * k;
                     }
-                    double rolled = crit ? s.critRatio : 1.0;
-                    if (t.rolls(tripled)) rolled *= 3.0;
-                    else if (t.rolls(doubled)) rolled *= t.rolls(quadShare) ? 4.0 : 2.0;
-                    if (s.waves.fixed >= 1.0) landWaves(t, s, f, v * rolled * k, hand.spread);
-                    else t.frames[f] += v * rollFactor(t, s, hand.spread) * rolled * k;
+                    // Moon's Dawn: each Moonblade instance (this pass) forks once a Spell Tangle group, a rolled count
+                    // (Lucky: best of 2, Very Lucky: best of 3), all its forks sharing one crit roll of their own.
+                    if (forkShare > 0.0 && s.forks.average > 0.0) {
+                        const int groups = std::max(1, hits / std::max(1, perRoll));
+                        for (int g = 0; g < groups; ++g) {
+                            const double luck = t.uniform();
+                            const int rolls = luck < s.forks.veryLucky ? 3 : luck < s.forks.veryLucky + s.forks.lucky ? 2 : 1;
+                            const int lo = static_cast<int>(s.forks.min), span = static_cast<int>(s.forks.max) - lo + 1;
+                            int n = lo;
+                            for (int k2 = 0; k2 < rolls; ++k2)
+                                n = std::max(n, lo + std::min(span - 1, static_cast<int>(t.uniform() * span)));
+                            forkHits += n;
+                            // One roll for a Moonblade's forks (owner, 2026-12-07; each Spell Tangle group's own),
+                            // kept by its forks on the way back.
+                            if (pass == 0) {
+                                forkCrits.push_back(t.rolls(hand.critChance));
+                                crits.push_back(forkCrits.back());
+                            }
+                            const bool forkCrit = static_cast<std::size_t>(g) < forkCrits.size() && forkCrits[static_cast<std::size_t>(g)];
+                            double rolled = forkCrit ? s.critRatio : 1.0;
+                            if (t.rolls(tripled)) rolled *= 3.0;
+                            else if (t.rolls(doubled)) rolled *= t.rolls(quadShare) ? 4.0 : 2.0;
+                            const double v = s.unit * size * use.size * hand.share * static_cast<double>(hits) / groups * forkShare *
+                                             n / s.forks.average / std::max(1.0, s.forks.instances);
+                            t.frames[f] += v * rollFactor(t, s, hand.spread) * rolled * k;
+                        }
+                    }
                 }
-                if (rolled) chances.onUse(use.skill, nextFrame, hits * (1 + shadows), crits);
+                if (rolled) chances.onUse(use.skill, nextFrame, passes * hits * (1 + shadows) + forkHits, crits);
             }
         }
         for (std::size_t k = 0; k < t.steady.size(); ++k)

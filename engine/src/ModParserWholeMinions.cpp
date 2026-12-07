@@ -742,6 +742,18 @@ TOB_NOINLINE void addMagusAndFocusRules(std::vector<Rule>& r) {
                          out.push_back(std::move(mod));
                          return true;
                      }});
+    // Focused Shot (owner, 2026-12-07): "For every 10 Fervor Rating, the skill's damage is additionall increased based on
+    // the distance between the character and the enemy, up to +4% additional damage to a distant enemy": the full bonus
+    // at 4 m or more, evenly less down to 0 at 0 m, by Config "metres from the dummy" (CalcContext::fervorDistance).
+    r.push_back(Rule{re(R"(^for every (\d+) fervor rating, the skill's damage is additionall?y? increased based on the distance )"
+                        R"(between the character and the enemy, up to \+?([\d.]+)% additional damage to a distant enemy(?:\. this skill is affected by fervor effect)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("FervorDistanceDamage", ModType::Additional, std::stod(m[2].str()));
+                         mod.per = PerStat{"fervor rating", std::stod(m[1].str())};
+                         mod.effectStat = "FervorEffect";
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Shadowdancer: "+2% additional damage of a skill for every 7 points of Fervor Rating when the skill is triggered".
     r.push_back(Rule{re(std::string("^") + kNum +
                         R"(% additional damage of a skill for every (\d+) points? of fervor rating when the skill is triggered$)"),

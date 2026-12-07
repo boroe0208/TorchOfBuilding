@@ -187,6 +187,23 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
         }
         else if (std::regex_search(line, pm, kCloneFalloff)) s.attackComponents.back().extraHitFalloffPct = std::stod(pm[1].str());
     }
+    // Hound's Fangs (its description): "When Bite Charge reaches 10 stacks or higher, casting this skill consumes 10 stacks
+    // to fire a Massive Fang".
+    static const std::regex kBite(R"(when bite charge reaches (\d+) stacks or higher, casting this skill consumes (\d+) stacks to fire a massive fang)");
+    for (const auto& block : arr(card, "description"))
+        for (const auto& l : block)
+            if (l.is_string()) {
+                const std::string line = normalizeText(l.get<std::string>());
+                if (std::smatch bm; std::regex_search(line, bm, kBite)) s.biteThreshold = std::stod(bm[2].str());
+            }
+    // Flame Slash (its description): "When it launches a Steep Strike, it generates 3 flames".
+    static const std::regex kSteepFlames(R"(when it launches a steep strike, it generates (\d+) flames)");
+    for (const auto& block : arr(card, "description"))
+        for (const auto& l : block)
+            if (l.is_string()) {
+                const std::string line = normalizeText(l.get<std::string>());
+                if (std::smatch fm; std::regex_search(line, fm, kSteepFlames)) s.steepFlames = std::stod(fm[1].str());
+            }
     // Double Thrusts (its description: "thrusts forward twice"): each thrust is a hit.
     for (const auto& block : arr(card, "description"))
         for (const auto& l : block)
@@ -256,6 +273,12 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
             if (std::regex_search(text, m, kForkCap)) s.projectiles.forkQuantityCap = std::stod(m[1].str());
         }
     }
+    // Moon's Dawn (owner, 2026-12-07): "Forks into 1-7 Projectile(s) on hit", the Secondary Moonblades of its second part.
+    static const std::regex kForkRoll(R"(forks into (\d+)-(\d+) projectiles?(?:\(s\))? on hit)");
+    if (std::regex_search(text, m, kForkRoll) && s.spellParts.size() >= 2) {
+        s.projectiles.forkRollMin = std::stod(m[1].str());
+        s.projectiles.forkRollMax = std::stod(m[2].str());
+    }
     if (stats.contains("Cooldown")) {
         static const std::regex kNumber(R"((\d+(?:\.\d+)?))");
         const std::string cd = stats["Cooldown"].get<std::string>();
@@ -276,6 +299,10 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
         if (const auto* bomb = part("fire bomb"))
             s.extraHits.push_back({"Fire Bomb", bomb->min, bomb->max, std::stod(m[1].str()), 0.0});
     }
+    // Blazing Meteor (owner, 2026-12-07): each projectile hit leaves an Ash and the next one detonates it, so in a fight
+    // one Ash explosion lands with each hit (an Ash takes one hit; the dummy can be hit by many at full damage).
+    if (const auto* ash = part("ash"))
+        s.extraHits.push_back({"Ash explosion", ash->min, ash->max, 1.0, 0.0});
     if (const auto* strike = part("thunderstrike"); strike && s.spellParts.size() >= 2)
         s.extraHits.push_back({"Thunderstrike", strike->min, strike->max, 1.0, 3.0});
     static const std::regex kGrasp(
@@ -1291,6 +1318,14 @@ void LoadContext::elixirSkills() {
         static const std::regex kSpore(
             R"(^\+?(\d+(?:\.\d+)?)% additional damage taken by enemies within [\d.]+ ?m when casting this skill\. stacks up to (\d+) times?\. lasts for (\d+(?:\.\d+)?) ?s$)");
         static const std::regex kHusk(R"(^this skill gains (\d+(?:\.\d+)?) charging progress on critical strike\. interval: (\d+(?:\.\d+)?) ?s.*$)");
+        static const std::regex kTumbleweed(
+            R"(^for every (\d+(?:\.\d+)?) ?m moved, this skill gains (\d+(?:\.\d+)?) charging progress\. interval: (\d+(?:\.\d+)?) ?s.*$)");
+        // Memory of Origin (owner, 2026-12-07): "+80% additional Ingredient Effect applied to Basic Scent Bottle" scales
+        // every one of its Ingredients, those "not affected by the effects of Elixir Skills" too (it is not an Elixir
+        // effect). ASSUMED: the effect's values only, not its intervals, durations or stack caps.
+        double ingredientScale = 1.0;
+        for (const Mod& m : b.mods.mods())
+            if (m.stat == "IngredientEffect" && m.type == ModType::Additional) ingredientScale *= 1.0 + m.value / 100.0;
         const auto& active = skills.value("active", nlohmann::json::array());
         for (std::size_t i = 0; i < active.size(); ++i) {
             const auto& entry = active[i];
@@ -1340,12 +1375,19 @@ void LoadContext::elixirSkills() {
                     std::string norm = normalizeText(text);
                     const std::string rest = norm.starts_with(kBase) ? norm.substr(kBase.size()) : std::string();
                     std::smatch m;
-                    if (std::regex_match(norm, m, kHusk)) {
-                        e.huskProgress = std::stod(m[1].str());
+                    const double k = e.scentBottle ? ingredientScale : 1.0;
+                    const std::size_t effectsBefore = e.effects.size(), fixedBefore = e.fixedEffects.size();
+                    if (std::regex_match(norm, m, kTumbleweed)) {
+                        e.moveMetres = std::stod(m[1].str());
+                        e.moveProgress = std::stod(m[2].str()) * k;
+                        e.moveInterval = std::stod(m[3].str());
+                        b.lines.push_back({source + " (" + ingName + ")", text, true, false, ""});
+                    } else if (std::regex_match(norm, m, kHusk)) {
+                        e.huskProgress = std::stod(m[1].str()) * k;
                         e.huskInterval = std::stod(m[2].str());
                         b.lines.push_back({source + " (" + ingName + ")", text, true, false, ""});
                     } else if (!rest.empty() && std::regex_match(rest, m, kSpore)) {
-                        e.sporeValue = std::stod(m[1].str());
+                        e.sporeValue = std::stod(m[1].str()) * k;
                         e.sporeStacks = std::stod(m[2].str());
                         e.sporeDuration = std::stod(m[3].str());
                         b.lines.push_back({source + " (" + ingName + ")", text, true, false, ""});
@@ -1357,6 +1399,8 @@ void LoadContext::elixirSkills() {
                     } else {
                         b.lines.push_back({source + " (" + ingName + ")", text, false, false, "this Ingredient is not modelled yet"});
                     }
+                    for (std::size_t j = effectsBefore; j < e.effects.size(); ++j) e.effects[j].value *= k;
+                    for (std::size_t j = fixedBefore; j < e.fixedEffects.size(); ++j) e.fixedEffects[j].value *= k;
                 }
             b.elixirs.push_back(std::move(e));
         }

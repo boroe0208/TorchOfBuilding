@@ -1024,4 +1024,21 @@ void CalcContext::attackResults() {
     fillSheet();
 }
 
+// Flame Slash's fire torrents (owner, 2026-12-07): a Steep Strike's flames, +N for every X% Area bonus; all of them hit
+// the dummy by default ("the damage from multiple fire torrents can be stacked"), the first in full and the rest at the
+// card's Shotgun Effect falloff. Config "fire torrents hitting the dummy" lowers the count.
+// ASSUMED: the Area bonus is the skill's increased Skill Area, counted in whole steps (a torrent is a whole thing).
+void CalcContext::fireTorrents() {
+    double torrents = s.steepFlames;
+    const double area = db.sum(ModType::Increased, {"SkillArea"}, ctx);
+    for (const Mod& m : db.mods())
+        if (m.stat == "FireTorrentsPerArea" && db.applies(m, ctx) && !m.group.empty())
+            torrents += m.value * std::floor(std::max(0.0, area) / std::stod(m.group) + 1e-9);
+    const double hitting = std::clamp(cfg.varOr("fire torrents hitting the dummy", torrents), std::min(1.0, torrents), torrents);
+    const double later = (1.0 - s.projectiles.shotgunFalloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx);
+    steepFlameHits = hitting > 0.0 ? 1.0 + (hitting - 1.0) * later : 0.0;
+    r.breakdown.add("DPS", std::format("Fire torrents: {:g} a Steep Strike (+{:.0f}% Skill Area), {:g} on the dummy, later ones at "
+                                       "{:g}%: x{:.3f} hits", torrents, area, hitting, later * 100.0, steepFlameHits));
+}
+
 } // namespace tob::calc

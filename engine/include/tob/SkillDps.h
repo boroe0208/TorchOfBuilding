@@ -291,6 +291,18 @@ struct SkillDpsResult {
     // Shadow Strike: the Shadows attacking with each cast (a fraction: a chance for one more) and their Shadow Damage scale;
     // the first at full damage, the rest at kShadowLaterHit. The Dummy rolls each Shadow's hits on their own.
     double shadowCount = 0.0, shadowScale = 1.0;
+    // Returning and Recalled projectiles (owner, 2026-12-07): each Return or Recall is an instance of its own that keeps the
+    // first pass's crit roll (a crit going out crits coming back). Their passes a cast (a return chance gives a fraction)
+    // and their damage over the cast's first pass.
+    double returnPasses = 0.0, returnWorth = 0.0;
+    // Moon's Dawn's Secondary Moonblades (owner, 2026-12-07): their share of a cast's hit damage, their count's range and
+    // average, and the shares of the time their count is rolled Lucky (best of 2) or Very Lucky (best of 3). The forks of
+    // a cast share one crit roll, apart from the Moonblade's; a returning or Recalled Moonblade forks again, its forks
+    // keeping the outgoing forks' roll.
+    struct Forks {
+        double share = 0.0, min = 0.0, max = 0.0, average = 0.0, lucky = 0.0, veryLucky = 0.0;
+        double instances = 1.0;   // Moonblade instances a cast that fork: the Moonblade, its Returns and Recalls
+    } forks;
     double actionsPerSecond = 0.0;  // casts or attacks landing a second, Spell Burst casts included (0: castsPerSecond)
     double critChance = 0.0;
     double critChanceUncapped = 0.0;   // the rating's chance before the 100% cap (the sheet's "100% (107%)"; 0 if not read)
@@ -397,7 +409,8 @@ SkillDpsResult calculateMainSkillDps(const BuildState& build);
 // effects count these (Config "crit rolls per second", tob::critRolls), not hits.
 inline double critRollsPerSecond(const SkillDpsResult& r) {
     const double uses = r.actionsPerSecond > 0.0 ? r.actionsPerSecond : r.castsPerSecond;
-    return uses * std::max(1.0, r.tangles) * (1.0 + r.shadowCount);
+    return uses * std::max(1.0, r.tangles) *
+           (1.0 + r.shadowCount + (r.forks.share > 0.0 ? 1.0 : 0.0));
 }
 
 // Full DPS (owner, 2026-10-31): the main skill plus every other active skill marked "full_dps" on the Skills tab, for

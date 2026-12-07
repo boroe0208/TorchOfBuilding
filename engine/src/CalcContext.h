@@ -263,11 +263,13 @@ struct CalcContext {
     double usesPerThrow = 1.0;   // Escapist: uses of the skill a throw (attackRate)
     // Hits a use of each part on the dummy: a projectile component's landing projectiles, and Hammer of Ash's pummel,
     // Ember and explosions (Projectiles.cpp, hammerOfAshHits).
+    double ashExplosionsPerHit();   // Hit.cpp
     double partHits(const std::string& name) const {
         if (s.projectiles.embersOnTarget) {
             if (name == "pummel") return pummelHits;
             if (name == "explosion") return explosionHits;
         }
+        if (name == "steep strike" && s.steepFlames > 0.0) return steepFlameHits;
         return name == s.projectiles.component ? partProjectileHits : 1.0;
     }
     double bombCritChance = 0.0;
@@ -516,6 +518,7 @@ struct CalcContext {
     void warcry();
     void fervor();
     void tranquility();
+    void fervorDistance();
     void blur();
     void blurDefences();
     void followerReaps(double dotDps);
@@ -547,6 +550,8 @@ struct CalcContext {
     double firedProjectiles{};   // fired a cast, landing on the dummy or not (all reach Stasis Vault's edge)
     double partProjectileHits = 1.0;
     double pummelHits = 1.0, explosionHits = 1.0;   // Hammer of Ash
+    double steepFlameHits = 1.0;   // Flame Slash: a Steep Strike's fire torrents on the dummy, later ones at the falloff
+    void fireTorrents();
     double explosionsLanding = 0.0;                 // Hammer of Ash: whole explosions on the dummy a charged use
     double chargedUseShare = 0.0;                   // the share of uses that consume a Demolisher Charge (Attacks.cpp)
     void hammerOfAshHits(double fired, bool shotgun, double falloffPct);
@@ -559,6 +564,10 @@ struct CalcContext {
     void projectileHits();
     double recalledPasses();
     void forkingThunder();
+    void moonblades();
+    void explosionBonuses();
+    void houndsFangs();
+    double returnInstances = 0.0;   // a cast's returning and Recalled passes of its projectiles (projectileHits)
     void castsRecently();
 
     // --- ShadowStrike.cpp -----------------------------------------------------------------------------------
@@ -722,6 +731,7 @@ struct CalcContext {
     void lowestAttributeDirge();
 
     // --- Terra.cpp ------------------------------------------------------------------------------------------
+    void mirroredShade();
     void terra();
     void eruptions();
 

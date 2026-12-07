@@ -2593,3 +2593,37 @@ TEST_CASE("Rosa's Mana cycle: Mana consumed recently counts Mystic Mercury, and 
     CHECK(static_cast<double>(plain.manaCycle.size()) == Approx(cycle * 30.0).margin(2.0));
     CHECK(plain.manaCycleRepeats);
 }
+
+// Repent to the Light (Memory of Progress' revival; tlidb hover, owner 2026-12-07): +1% Block Ratio and Block Ratio Upper
+// Limit for each self-attack blocked in the Holy Domain, up to 15, held at 15 (Config "repent to the light stacks").
+TEST_CASE("Repent to the Light: +15% Block Ratio and its upper limit in the Holy Domain, by stacks") {
+    const char* domain = "When having at least 15 Murderous Intent, you can cast the Trait Skill and consume 15 Murderous Intent to "
+                         "create a Holy Domain centered around you and pull enemies within 8 m inside";
+    const char* regen = "Restores 4 Murderous Intent per second";
+    const char* invuln = "+2% Murderous Intent restoration for every 1% Block Ratio";
+    const char* repent = "Gains Repent to the Light for 8s after casting the Trait Skill";
+    const ParseResult p = parseModLine(repent);
+    REQUIRE(p.ok);
+    CHECK(p.mods.size() == 2);
+    auto load = [](std::initializer_list<const char*> lines, const nlohmann::json& vars = nlohmann::json::object()) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Test Bolt";
+        build["skills"]["active"][0]["name"] = "Test Bolt";
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        build["config"]["vars"] = vars;
+        return loadBuild(attackData(), build);
+    };
+    auto ramp = [](const SkillDpsResult& r) {
+        for (const ColdRamp& c : r.coldRamps)
+            if (c.var == "holy domain up") return c.perSecond;
+        return 0.0;
+    };
+    CHECK(calculateDefences(load({domain, regen})).blockRatio == Approx(30.0));
+    CHECK(calculateDefences(load({domain, regen, repent})).blockRatio == Approx(45.0));
+    CHECK(calculateDefences(load({domain, regen, repent}, {{"repent to the light stacks", 5.0}})).blockRatio == Approx(35.0));
+    CHECK(calculateDefences(load({repent})).blockRatio == Approx(30.0));   // no Holy Domain, no stacks
+    // Invulnerability reads the raised Block Ratio: 45% gives +90% restoration, 7.6 a second.
+    CHECK(ramp(calculateMainSkillDps(load({domain, regen, invuln, repent}))) == Approx(7.6 / 15.0));
+}

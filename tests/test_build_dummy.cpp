@@ -1572,3 +1572,37 @@ TEST_CASE("Dummy: Miraculous Gain picks one of its four effects each Gain, rolle
     // Many runs still average the app's DPS.
     CHECK(simulateDummy(pre, s).span.mean == Approx(r.dps).epsilon(0.03));
 }
+
+TEST_CASE("Dummy: Returns and Recalls keep the first crit roll; Moon's Dawn's forks roll a count and one crit of their own") {
+    // Owner, 2026-12-07: a Return or Recall is an instance of its own but crits when the projectile did going out; the
+    // forks of a Moonblade share one crit roll, kept by the forks of its Return.
+    SkillDpsResult r;
+    r.dps = r.uncappedDps = r.hitDps = 2000.0;
+    r.castsPerSecond = 1.0;
+    r.returnPasses = 1.0;
+    r.returnWorth = 1.0;
+    DummySettings s;
+    s.seconds = 10.0;
+    // No crit: each cast's two passes land 1000 + 1000 together.
+    CHECK(simulateDummyRun({&r}, s, 0).frames[0] == Approx(2000.0));
+    r.critChance = 0.5;
+    r.critHitRatio = 2.0;
+    s.runs = 200;
+    std::set<long> sizes;
+    for (double f : simulateDummyRun({&r}, s, 3).frames)
+        if (f > 0.0) sizes.insert(std::lround(f));
+    CHECK(sizes.size() == 2);   // both passes crit or neither
+    CHECK(simulateDummy({&r}, s).span.mean == Approx(2000.0).epsilon(0.02));
+    // Forks: half of each cast's damage, 1-7 of them (4 on average), on each of the two Moonblade instances.
+    r.forks = {0.5, 1.0, 7.0, 4.0, 0.0, 0.0, 2.0};
+    r.critChance = 0.0;
+    std::set<long> forkSizes;
+    for (double f : simulateDummyRun({&r}, s, 5).frames)
+        if (f > 0.0) forkSizes.insert(std::lround(f));
+    CHECK(forkSizes.size() > 3);   // the count is rolled cast by cast
+    CHECK(simulateDummy({&r}, s).span.mean == Approx(2000.0).epsilon(0.02));
+    r.critChance = 0.5;
+    r.forks.lucky = 1.0;
+    r.forks.average = 36.0 / 7.0;
+    CHECK(simulateDummy({&r}, s).span.mean == Approx(2000.0).epsilon(0.02));
+}

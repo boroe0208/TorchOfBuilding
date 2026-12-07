@@ -25,6 +25,22 @@ std::vector<Mod> elixirEffects(const BuildState& build, Config& cfg, Breakdown& 
     for (const auto& e : build.elixirs) {
         const EvalContext ectx{e.tags, 0, &cfg, e.name, nullptr};
         double progress = db.sum(ModType::Base, {"ElixirChargingProgress"}, ectx);
+        // Tumbleweed Seed (owner, 2026-12-07): progress for every N m moved, at most once an interval; nothing while
+        // standing still. Config "constantly moving" moves the whole fight at the Movement Speed (6.5 m/s base);
+        // "metres moved per second" sets the pace.
+        if (e.moveProgress > 0.0 && e.moveMetres > 0.0) {
+            const double pace = cfg.varOr("metres moved per second",
+                                          cfg.flag("constantly moving")
+                                              ? 6.5 * (1.0 + db.sum(ModType::Increased, {"MovementSpeed"}, character) / 100.0) *
+                                                    db.more({"MovementSpeed"}, character)
+                                              : 0.0);
+            double steps = pace / e.moveMetres;
+            if (e.moveInterval > 0.0) steps = std::min(steps, 1.0 / e.moveInterval);
+            progress += e.moveProgress * steps;
+            if (steps > 0.0)
+                breakdown.add("Buffs", std::format("{}: Tumbleweed Seed, {:.2f} m/s moved, +{:g} Charging Progress per {:g} m",
+                                                   e.name, pace, e.moveProgress, e.moveMetres));
+        }
         if (e.huskProgress > 0.0) {
             const double crits = critRolls(cfg).value_or(0.0) * cfg.varOr("crit chance", 0.0);
             progress += e.huskProgress * std::min(e.huskInterval > 0.0 ? 1.0 / e.huskInterval : crits, crits);

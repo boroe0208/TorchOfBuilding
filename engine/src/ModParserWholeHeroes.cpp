@@ -1247,6 +1247,19 @@ TOB_NOINLINE void addRosaRules(std::vector<Rule>& r) {
             out.push_back(std::move(mod));
         }
     });
+    // Repent to the Light (Memory of Progress' revival, Between the Holy Land and Hell; tlidb hover, owner 2026-12-07):
+    // "When in the Holy Domain, attacks yourself once after every 2 cast(s) of skills, dealing a fixed 10 Physical
+    // Damage. Interval: 0.1s. For every 1 attack(s) blocked when in the Holy Domain, +1% Block Ratio and Block Ratio
+    // Upper Limit. Stacks up to 15 time(s)". At its 15 stacks (Rosa's buffs sit at their max; Config "repent to the
+    // light stacks" sets them). ASSUMED: up all fight (the Trait Skill is recast within its 8 s).
+    rosa(R"(^gains repent to the light for [\d.]+ ?s after casting the trait skill$)", [](const std::smatch&, std::vector<Mod>& out) {
+        for (const char* stat : {"BlockRatio", "MaxBlockRatio"}) {
+            Mod mod = make(stat, ModType::Base, 1.0);
+            mod.per = PerStat{.var = "repent to the light stacks", .per = 1.0, .maxStacks = 15.0, .maxSteps = 15.0};
+            holyDomainCondition(mod);
+            out.push_back(std::move(mod));
+        }
+    });
     // Desperation (owner, 2026-11-10): channelling the Trait Skill to its max stacks (2, plus Max Channeled Stacks lines)
     // recasts the Domain and puts No Guard on all in it, once every 8 s to keep it up. No Guard: +10% additional damage
     // taken, +100% effect for each stack lost (the first 2 together +100%): 10% a stack lost. It is a debuff on the

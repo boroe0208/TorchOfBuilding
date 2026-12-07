@@ -363,6 +363,13 @@ TOB_NOINLINE void addMercuryAndElixirRules(std::vector<Rule>& r) {
                          out.push_back(make("ElixirChargingProgress", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
+    // Memory of Origin: "+80% additional Ingredient Effect applied to Basic Scent Bottle" (read by the Elixir loader,
+    // load/Skills.cpp elixirSkills: every Ingredient of the bottle, owner 2026-12-07).
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional ingredient effect applied to basic scent bottle$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("IngredientEffect", ModType::Additional, std::stod(m[1].str())));
+                         return true;
+                     }});
     // Medicinal Buildup: "When casting the supported skill, gains 20% of the skill's Charging Progress": each cast gives
     // back that share of a full charge (owner, 2026-11-11). Elixirs.cpp.
     r.push_back(Rule{re(R"(^when casting the supported skill, gains ([\d.]+)% of the skill's charging progress$)"),
@@ -781,6 +788,14 @@ TOB_NOINLINE void addSet4SupportRules(std::vector<Rule>& r) {
                          out.push_back(make("InflictWeaken", ModType::Flag, 1.0));
                          Mod mod = make("DamageTaken", ModType::Additional, std::stod(m[1].str()));
                          mod.damageTypes = bit(DamageType::Erosion);
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Swaying Bonnie (owner, 2026-12-07): Weaken is on the dummy while the skill holds at least that many channeled stacks.
+    r.push_back(Rule{re(R"(^for every (\d+) channeled stacks?, inflicts? weaken on enemies within [\d.]+ ?m$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("InflictWeaken", ModType::Flag, 1.0);
+                         mod.conditions.push_back({"", false, "channeled stacks", std::stod(m[1].str())});
                          out.push_back(std::move(mod));
                          return true;
                      }});

@@ -41,6 +41,20 @@ void CalcContext::tranquility() {
     }
 }
 
+// Focused Shot's distance bonus (owner, 2026-12-07): full at 4 m from the dummy or more, evenly less to none at 0 m.
+void CalcContext::fervorDistance() {
+    const double share = std::clamp(cfg.varOr("metres from the dummy", 4.0) / 4.0, 0.0, 1.0);
+    std::vector<Mod> add;
+    for (const Mod& m : db.mods())
+        if (m.stat == "FervorDistanceDamage") {
+            Mod d = m;
+            d.stat = "Damage";
+            d.value = m.value * share;
+            add.push_back(std::move(d));
+        }
+    for (Mod& d : add) db.add(std::move(d));
+}
+
 // Fervor (owner, confirmed): +2% Critical Strike Rating per point of Fervor Rating, max 100 and no decay
 // by default, so a dummy sits at max. Fervor Effect scales this and every "Fervor gains an additional
 // base effect" line, but not lines that only count Fervor Rating.
@@ -69,6 +83,7 @@ void CalcContext::fervor() {
             r.coldRamps.push_back({"fervor rating", "Fervor Rating", rating, 100.0, perHit * hits, 10.0});
         }
         tranquility();
+        fervorDistance();
         Mod m = builtin("CritRating", ModType::Increased, 2.0, "Fervor");
         m.per = perVar("fervor rating");
         m.effectStat = "FervorBaseEffect";

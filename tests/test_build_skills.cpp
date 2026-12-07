@@ -3,6 +3,7 @@
 #include "tob/Defence.h"
 #include <cmath>
 #include <optional>
+#include <regex>
 
 using namespace tob;
 using namespace buildtest;
@@ -1950,4 +1951,279 @@ TEST_CASE("Sheet: the other values a line in use reads, in \"Not on the in-game 
     const SkillDpsResult noFervor = skillWith("Test Spark", {"+1% additional damage per 2 Fervor Rating"});
     const SheetStat* none = sheetRow(noFervor, "Fervor Rating");
     CHECK((none && none->value == "0"));
+}
+
+TEST_CASE("Flame Slash: a Steep Strike's fire torrents, +2 for every 115% Skill Area, all on the dummy at the 50% falloff") {
+    // Owner, 2026-12-07: all of them hit the dummy unless Config "fire torrents hitting the dummy" lowers it.
+    auto steep = [](std::initializer_list<const char*> lines, std::optional<double> hitting = std::nullopt) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Flame Slash";
+        build["skills"]["active"] = {{{"name", "Flame Slash"}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        if (hitting) build["config"]["vars"]["fire torrents hitting the dummy"] = *hitting;
+        const BuildState b = loadBuild(gameData(), build);
+        CHECK(b.main.steepFlames == Approx(3.0));
+        for (const LineReport& l : b.lines)
+            if (l.line.find("fire torrents") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        const SkillDpsResult r = calculateMainSkillDps(b);
+        for (const auto& c : r.components)
+            if (c.name == "steep strike") return c.dps;
+        return 0.0;
+    };
+    const double one = steep({}, 1.0);
+    REQUIRE(one > 0.0);
+    CHECK(steep({}) == Approx(one * 2.0));                       // 3 torrents: 1 + 2 x 50%
+    CHECK(steep({}, 2.0) == Approx(one * 1.5));
+    // +115% Skill Area: 5 torrents, 1 + 4 x 50%; 229% is still one step.
+    const double area = steep({"+115% Skill Area"}, 1.0);
+    CHECK(steep({"+115% Skill Area"}) == Approx(area * 3.0));
+    CHECK(steep({"+229% Skill Area"}) == Approx(steep({"+229% Skill Area"}, 1.0) * 3.0));
+    CHECK(steep({"+230% Skill Area"}) == Approx(steep({"+230% Skill Area"}, 1.0) * 4.0));
+}
+
+TEST_CASE("Blazing Meteor: each projectile hit detonates an Ash, one explosion a hit") {
+    // Owner, 2026-12-07: an Ash takes one hit and the next projectile detonates it; the dummy takes them at full damage.
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = "Blazing Meteor";
+    build["skills"]["active"] = {{{"name", "Blazing Meteor"}}};
+    const BuildState b = loadBuild(gameData(), build);
+    const auto ash = std::ranges::find_if(b.main.extraHits, [](const auto& e) { return e.name == "Ash explosion"; });
+    REQUIRE(ash != b.main.extraHits.end());
+    CHECK(ash->min == Approx(431.0));
+    CHECK(ash->max == Approx(646.0));
+    CHECK(ash->count == Approx(1.0));
+    for (const LineReport& l : b.lines)
+        if (l.line.find("explosion") != std::string::npos) {
+            INFO(l.line << " -> " << l.error);
+            CHECK(l.ok);
+        }
+    // The hit's base: the projectile's 322-483 and the explosion's 431-646.
+    const SkillDpsResult r = calculateMainSkillDps(b);
+    CHECK(std::ranges::any_of(r.breakdown.sections.at("Hit"), [](const std::string& l) { return l.find("Ash explosion") != std::string::npos; }));
+}
+
+TEST_CASE("Focused Shot: up to +4% additional damage for every 10 Fervor Rating, by the distance to the dummy") {
+    // Owner, 2026-12-07: full at 4 m (the default), evenly less to none at 0 m; scaled by Fervor Effect.
+    auto dps = [](std::optional<double> metres, std::initializer_list<const char*> lines = {}) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Focused Shot";
+        build["skills"]["active"] = {{{"name", "Focused Shot"}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        if (metres) build["config"]["vars"]["metres from the dummy"] = *metres;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.line.find("distant enemy") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b).hitDps;
+    };
+    const double near = dps(0.0);
+    REQUIRE(near > 0.0);
+    CHECK(dps(std::nullopt) == Approx(near * 1.4));   // 100 Fervor Rating: 10 steps of +4%
+    CHECK(dps(4.0) == Approx(near * 1.4));
+    CHECK(dps(9.0) == Approx(near * 1.4));
+    CHECK(dps(2.0) == Approx(near * 1.2));
+    // +50% Fervor Effect: +60%.
+    CHECK(dps(4.0, {"+50% Fervor Effect"}) / dps(0.0, {"+50% Fervor Effect"}) == Approx(1.6));
+}
+
+TEST_CASE("Icemirror: Mirrored Shade, a stack a second on the Terra up to 3 + bonuses, and its lines") {
+    // Owner, 2026-12-07: 3 stacks at most by default; a Terra main skill stands on its Terra and holds them all.
+    const char* gain = "Gains 1 stack of Mirrored Shade every 1 s while standing on a Terra Skill";
+    const char* more = "+2 to Max Mirrored Shade Stacks";
+    const char* damage = "+4% additional Terra Skill Damage while having Mirrored Shade";
+    const char* charge = "+1 to Max Terra Charge Stacks when Mirrored Shade reaches max stacks";
+    const SkillDpsResult plain = skillWith("Test Terra", {});
+    REQUIRE(plain.dps > 0.0);
+    const double perCharge = plain.dps / 1.26;
+    CHECK(skillWith("Test Terra", {damage}).dps == Approx(plain.dps));   // no Mirrored Shade without the gain line
+    CHECK(skillWith("Test Terra", {gain, damage}).dps == Approx(plain.dps * 1.04));
+    CHECK(skillWith("Test Terra", {gain, damage, charge}).dps == Approx(perCharge * 1.52 * 1.04));
+    CHECK(skillWith("Test Terra", {gain, more, damage, charge}, {{"mirrored shade stacks", 3.0}}).dps == Approx(plain.dps * 1.04));
+    CHECK(skillWith("Test Terra", {gain, more, damage, charge}, {{"mirrored shade stacks", 0.0}}).dps == Approx(plain.dps));
+    const SkillDpsResult held = skillWith("Test Terra", {gain, more});
+    const auto ramp = std::ranges::find_if(held.coldRamps, [](const ColdRamp& c) { return c.var == "mirrored shade stacks"; });
+    REQUIRE(ramp != held.coldRamps.end());
+    CHECK(ramp->held == Approx(5.0));
+    CHECK(ramp->perSecond == Approx(1.0));
+}
+
+TEST_CASE("Blazing Meteor's canvas: Spark's Ash at 2 Jumps, Aftershock's extra detonation, Detonation's explosions") {
+    // Owner, 2026-12-07: a hit sets off every Ash on the dummy. Spark: 2 Ash a hit at 2+ Jumps. Aftershock: each Ash goes
+    // off twice. Detonation: +1 explosion per +2 Projectile Quantity, up to +2; its chain sets the Ash off in pairs every
+    // second hit, the same count on average.
+    auto ash = [](const char* third, const char* fifth, std::initializer_list<const char*> lines) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (third) supports[2] = {{"name", third}};
+        if (fifth) supports[4] = {{"name", fifth}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Blazing Meteor";
+        build["skills"]["active"] = {{{"name", "Blazing Meteor"}, {"supports", supports}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.line.find("Ash") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        const SkillDpsResult r = calculateMainSkillDps(b);
+        static const std::regex kCount(R"(Ash explosion x([\d.]+) lands)");
+        for (const std::string& l : r.breakdown.sections.at("Hit"))
+            if (std::smatch m; std::regex_search(l, m, kCount)) return std::stod(m[1].str());
+        return 0.0;
+    };
+    const char* spark = "Blazing Meteor: Spark (Magnificent)";
+    const char* aftershock = "Blazing Meteor: Aftershock (Noble)";
+    const char* detonation = "Blazing Meteor: Detonation (Noble)";
+    CHECK(ash(nullptr, nullptr, {}) == Approx(1.0));
+    CHECK(ash(spark, nullptr, {}) == Approx(1.0));
+    CHECK(ash(spark, nullptr, {"+2 Jumps"}) == Approx(2.0));
+    CHECK(ash(nullptr, aftershock, {}) == Approx(2.0));
+    CHECK(ash(spark, aftershock, {"+2 Jumps"}) == Approx(4.0));
+    CHECK(ash(nullptr, detonation, {}) == Approx(1.0));
+    CHECK(ash(nullptr, detonation, {"+2 Projectile Quantity"}) == Approx(2.0));
+    CHECK(ash(nullptr, detonation, {"+5 Projectile Quantity"}) == Approx(3.0));
+    CHECK(ash(spark, detonation, {"+2 Jumps", "+6 Projectile Quantity"}) == Approx(6.0));
+}
+
+TEST_CASE("Moon's Dawn: 1-7 Secondary Moonblades on every Moonblade instance, Lucky with Illumination, their own crit roll") {
+    // Owner, 2026-12-07: all forks hit the dummy, 4 on average (Projectile Quantity only makes them bigger); with
+    // Illumination the count is Lucky (best of 2) under Lucky Damage, best of 3 under Very Lucky; the Moonblade's forks
+    // share one crit roll apart from it; a returning or Recalled Moonblade is an instance of its own and forks again, it
+    // and its forks keeping the outgoing rolls.
+    const char* illumination = "Lucky Damage also affects the Projectile Quantity of the supported skill's forks";
+    const char* returning = "Normal Projectiles will return after reaching their max range and will hit enemies on their path again";
+    auto run = [&](bool lit, std::initializer_list<const char*> lines) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (lit) supports[4] = {{"name", "Moon's Dawn: Illumination (Noble)"}, {"stars", 1}, {"lines", {illumination}}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Moon's Dawn";
+        build["skills"]["active"] = {{{"name", "Moon's Dawn"}, {"supports", supports}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        const BuildState b = loadBuild(gameData(), build);
+        CHECK(b.main.projectiles.forkRollMin == Approx(1.0));
+        CHECK(b.main.projectiles.forkRollMax == Approx(7.0));
+        CHECK_FALSE(b.main.projectiles.cannotReturn);   // only the Secondary Moonblades cannot
+        for (const LineReport& l : b.lines)
+            if (l.line.find("ork") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    const SkillDpsResult plain = run(false, {});
+    CHECK(plain.forks.average == Approx(4.0));
+    CHECK(plain.forks.instances == Approx(1.0));
+    const double each = 390.0 / 779.0;   // a fork's 146-244 over the Moonblade's 292-487
+    CHECK(plain.hitsPerCast == Approx(1.0 + 4.0 * each));
+    CHECK(plain.forks.share == Approx(4.0 * each / (1.0 + 4.0 * each)));
+    CHECK(critRollsPerSecond(plain) == Approx(plain.castsPerSecond * 2.0));
+    CHECK(run(true, {}).forks.average == Approx(4.0));                        // Illumination needs Lucky Damage
+    CHECK(run(false, {"Lucky Damage"}).forks.average == Approx(4.0));         // and Lucky Damage needs Illumination
+    CHECK(run(true, {"Lucky Damage"}).forks.average == Approx(36.0 / 7.0));
+    CHECK(run(true, {"Very Lucky Damage"}).forks.average == Approx(40.0 / 7.0));
+    // A returning Moonblade hits again and forks again: two instances, each with its forks.
+    const SkillDpsResult back = run(false, {returning});
+    CHECK(back.forks.instances == Approx(2.0));
+    CHECK(back.hitsPerCast == Approx(2.0 * (1.0 + 4.0 * each)));
+    CHECK(back.returnPasses == Approx(1.0));
+    CHECK(critRollsPerSecond(back) == Approx(back.castsPerSecond * 2.0));    // the Return keeps both rolls
+    CHECK(back.dps == Approx(plain.dps * 2.0).epsilon(0.001));
+}
+
+TEST_CASE("Psionic Missile: all missiles land unless set; Convergence's later explosions, Emission's pulse") {
+    // Owner, 2026-12-07: the random spread has no geometry here, so all land (later ones at 20%, its 80% falloff) and
+    // Config "psionic missiles hitting the dummy" lowers it. Convergence: the k-th later explosion +15% x min(k, 5).
+    // Emission: only the first lands (dispersed), then a pulse, a projectile hit at 150% of an explosion.
+    const char* together = "Projectiles fired by the supported skill always land together";
+    const char* subsequent = "+15% additional damage for subsequent projectile explosions in the same skill cast for each projectile "
+                             "fired by the supported skill, up to 5 time(s)";
+    const char* dispersed = "Projectiles fired by the supported skill always land dispersed";
+    const char* pulse = "Generates a pulse after all projectiles fired by the supported skill land, dealing additional damage once";
+    const char* pulseSize = "Pulse Damage is equal to 150% of Explosion Damage";
+    const char* shockwave = "+15% Skill Area for subsequent projectile explosions in the same skill cast for each projectile fired by "
+                            "the supported skill";
+    auto run = [](const char* third, std::vector<const char*> thirdLines, const char* fifth, std::vector<const char*> fifthLines,
+                  std::initializer_list<const char*> lines, std::optional<double> hitting = std::nullopt) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (third) supports[2] = {{"name", third}, {"stars", 1}, {"lines", thirdLines}};
+        if (fifth) supports[4] = {{"name", fifth}, {"stars", 1}, {"lines", fifthLines}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Psionic Missile";
+        build["skills"]["active"] = {{{"name", "Psionic Missile"}, {"supports", supports}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        if (hitting) build["config"]["vars"]["psionic missiles hitting the dummy"] = *hitting;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Psionic") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b).hitsPerCast;
+    };
+    CHECK(run(nullptr, {}, nullptr, {}, {"+3 Projectile Quantity"}) == Approx(1.6));
+    CHECK(run(nullptr, {}, nullptr, {}, {"+3 Projectile Quantity"}, 2.0) == Approx(1.2));
+    CHECK(run("Psionic Missile: Shockwave (Magnificent)", {shockwave}, nullptr, {}, {"+3 Projectile Quantity"}) == Approx(1.6));
+    const char* convergence = "Psionic Missile: Convergence (Noble)";
+    CHECK(run(nullptr, {}, convergence, {together, subsequent}, {"+3 Projectile Quantity"}) == Approx(1.0 + 0.2 * (1.15 + 1.30 + 1.45)));
+    // 8 missiles: the bonus stops at +75% from the 5th later explosion.
+    CHECK(run(nullptr, {}, convergence, {together, subsequent}, {"+7 Projectile Quantity"}) ==
+          Approx(1.0 + 0.2 * (7.0 + 0.15 * (1 + 2 + 3 + 4 + 5 + 5 + 5))));
+    const char* emission = "Psionic Missile: Emission (Noble)";
+    CHECK(run(nullptr, {}, emission, {dispersed, pulse, pulseSize}, {"+3 Projectile Quantity"}) == Approx(2.5));
+    CHECK(run(nullptr, {}, emission, {dispersed, pulse, pulseSize}, {"+3 Projectile Quantity"}, 4.0) == Approx(1.0 + 0.6 + 1.5));
+}
+
+TEST_CASE("Hound's Fangs: a Massive Fang with every 10th cast's Small Fang; Volley, Sharp Teeth, Bone Piercer, Pounce") {
+    // Owner, 2026-12-07. Casts 1-9 fire a Small Fang; the 10th fires a Small Fang and a Massive Fang, back to 0 stacks.
+    // Volley: the 10th fires 10 more Small Fangs instead, all at full damage. Sharp Teeth (without Volley): the 10th fires
+    // only a Massive Fang and every cast does for 2 s at -30% Cast Speed. Impale: Small Fangs see 0, 1, 2, 3, 4, 5, 5...
+    // stacks at +8% each (multiplied), the Massive Fang +10% each of its 5; with Volley they stay at 5.
+    auto run = [](const char* third, const char* fifth, nlohmann::json fifthLines = nlohmann::json::array()) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (third) supports[2] = {{"name", third}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+        if (fifth) supports[4] = {{"name", fifth}, {"stars", 1}, {"lines", fifthLines}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Hound's Fangs";
+        build["skills"]["active"] = {{{"name", "Hound's Fangs"}, {"supports", supports}}};
+        const BuildState b = loadBuild(gameData(), build);
+        CHECK(b.main.biteThreshold == Approx(10.0));
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Hound") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    const double massive = (2083.0 + 3124.0) / (613.0 + 920.0);   // a Massive Fang over a Small Fang, no added damage
+    const SkillDpsResult plain = run(nullptr, nullptr);
+    CHECK(plain.hitsPerCast == Approx((10.0 + massive) / 10.0));
+    const char* volley = "Hound's Fangs: Volley (Noble)";
+    const char* teeth = "Hound's Fangs: Sharp Teeth (Magnificent)";
+    const char* piercer = "Hound's Fangs: Bone Piercer (Magnificent)";
+    const char* pounce = "Hound's Fangs: Pounce (Noble)";
+    CHECK(run(nullptr, volley).hitsPerCast == Approx(2.0));
+    // Bone Piercer: 1 + 1.08 + ... + 1.08^4 + 5 x 1.08^5, and the Massive Fang at +50%.
+    double smalls = 0.0;
+    for (int i = 0; i < 10; ++i) smalls += std::pow(1.08, std::min(i, 5));
+    CHECK(run(piercer, nullptr).hitsPerCast == Approx((smalls + massive * 1.5) / 10.0));
+    CHECK(run(piercer, volley).hitsPerCast == Approx(2.0 * std::pow(1.08, 5)));
+    // Sharp Teeth: 9 Small Fang casts, then Massive Fangs for 2 s at 0.7 x the cast rate (at least one).
+    const SkillDpsResult sharp = run(teeth, nullptr);
+    const double rate = plain.castsPerSecond, massives = std::max(1.0, 2.0 * 0.7 * rate);
+    CHECK(sharp.castsPerSecond == Approx((9.0 + massives) / (9.0 / rate + std::max(2.0, massives / (0.7 * rate)))));
+    CHECK(sharp.hitsPerCast == Approx((9.0 + massive * massives) / (9.0 + massives)));
+    CHECK(run(teeth, volley).hitsPerCast == Approx(2.0));   // with Volley, Sharp Teeth does nothing
+    // Pounce: +115% additional on Massive Fangs (the dummy is an Elite).
+    CHECK(run(nullptr, pounce, {"+115% additional Damage for Massive Fangs against Elites"}).hitsPerCast ==
+          Approx((10.0 + massive * 2.15) / 10.0));
 }

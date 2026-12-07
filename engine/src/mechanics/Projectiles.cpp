@@ -72,6 +72,12 @@ void CalcContext::projectileCount() {
     } else if (const auto cap = cfg.var("projectiles hitting the dummy")) {
         projectiles = std::clamp(*cap, 1.0, projectiles);
     }
+    // Psionic Missile (owner, 2026-12-07): its missiles scatter at random around the target, so all of them land by
+    // default and Config "psionic missiles hitting the dummy" lowers it; Emission's "always land dispersed" leaves the
+    // first (at the target) alone on the dummy unless the Config says more. (No geometry: Skill Area is not read.)
+    if (flagSet("LandsDispersed")) projectiles = std::min(projectiles, 1.0);
+    if (s.name == "Psionic Missile")
+        if (const auto cap = cfg.var("psionic missiles hitting the dummy")) projectiles = std::clamp(*cap, 1.0, fired);
     // Frost Spike (owner, 2026-10-28): its projectiles are the Icy Blades fired on each thrust hit, 2 plus the card's
     // own +1 at 60 Frostbite Rating (bonuses add none). They do not hit the thrust's target, so on the dummy none land
     // (owner, 2026-12-04, Rehan Frost Spike clip: one number a thrust; this replaces counting them all, as for packs);
@@ -145,6 +151,7 @@ void CalcContext::sweepingFury() {
 
 void CalcContext::projectileHits() {
     r.hitsPerCast = 1.0 + (projectiles - 1.0) * laterHit;
+    explosionBonuses();
     sweepingFury();
     // Thunder Core (owner, 2026-10-30): with the player by its Sentry each Jump hits the dummy again, at the card's
     // Shotgun falloff; Lightning Lasso fires its bolts instead (2, +1 at the dummy while it is Numbed, up to its cap),
@@ -166,14 +173,18 @@ void CalcContext::projectileHits() {
     // A return chance (owner: any return means they hit again): that share of the projectiles comes back.
     const double returning = flagSet("ReturningProjectiles") ? 1.0 : std::clamp(base("ReturnChance") / 100.0, 0.0, 1.0);
     double back = 0.0;
+    returnInstances = 0.0;
     if ((s.tags & bit(SkillTag::Projectile)) && !s.projectiles.cannotReturn && returning > 0.0) {
         back = returning * db.more({"ReturningProjectileDamage"}, ctx);
+        returnInstances = returning;
         r.breakdown.add("Speed", std::format("Returning Projectiles hit again ({:.0f}% return): x{:.2f} hits' worth per cast",
                                              returning * 100.0, 1.0 + back));
     }
     // ASSUMED: a Return and a Recall are passes of their own, so their hits add.
     back += recalledPasses();
     r.hitsPerCast *= 1.0 + back;
+    r.returnPasses = returnInstances;
+    r.returnWorth = back;
 }
 
 // Stasis Vault (Spacetime Dictator; owner, 2026-11-10): while it is up (Config "stasis vault active", as Selves of All
@@ -189,6 +200,7 @@ double CalcContext::recalledPasses() {
         return 0.0;
     const double recalls = 1.0 + std::max(0.0, std::floor(base("MaxRecallCount")));
     const double more = db.more({"RecalledProjectileDamage"}, ctx);
+    returnInstances += recalls;
     if (const double perRecall = base("CentralizationPerRecall"); perRecall > 0.0 && !cfg.var("centralization stacks")) {
         const double recallsPerSecond = r.castsPerSecond * r.tangles * firedProjectiles * recalls;
         cfg.vars["centralization stacks"] = std::min(base("MaxCentralization"), std::floor(perRecall * recallsPerSecond * kRecentlySeconds));
@@ -256,6 +268,135 @@ TOB_NOINLINE void CalcContext::hammerOfAshHits(double fired, bool shotgun, doubl
     r.breakdown.add("Speed", std::format("{:g} Embers a use; uncharged: {}; charged: {}{:g} explosions, {:.3g} hits' worth", fired,
                                          inRange ? "the pummel" : "1 Ember", inRange ? "the pummel and " : "", landing,
                                          explosionHits));
+}
+
+namespace {
+// The average of the best of `rolls` whole rolls from lo to hi.
+double bestOfAverage(double lo, double hi, int rolls) {
+    const int a = static_cast<int>(lo), b = static_cast<int>(hi);
+    if (b <= a) return lo;
+    const double n = b - a + 1;
+    double mean = 0.0;
+    for (int k = a; k <= b; ++k)
+        mean += k * (std::pow((k - a + 1) / n, rolls) - std::pow((k - a) / n, rolls));
+    return mean;
+}
+} // namespace
+
+// Moon's Dawn (owner, 2026-12-07): the Moonblade forks on hit into 1-7 Secondary Moonblades that all hit the dummy, each
+// at the card's second part (146-244); Projectile Quantity only makes them bigger. Its forks cannot Return or be
+// Recalled, but a returning or Recalled Moonblade is an instance of its own and forks again (owner, 2026-12-07): forks
+// come once for each Moonblade instance. ASSUMED: those forks take no Returning or Recalled Projectile Damage. Illumination: "Lucky Damage also affects the
+// Projectile Quantity of the supported skill's forks": with Lucky Damage the count is the best of 2 rolls, Very Lucky
+// the best of 3. They share one crit roll apart from the Moonblade's (the Dummy; on-crit effects count two rolls).
+// ASSUMED: Unlucky Damage does not touch the count.
+void CalcContext::moonblades() {
+    const double lo = s.projectiles.forkRollMin, hi = s.projectiles.forkRollMax;
+    double very = 0.0, lucky = 0.0;
+    if (flagSet("ForkCountLucky")) {
+        const auto [veryOn, veryShare] = timeShared("VeryLuckyDamage", ctx);
+        very = veryOn ? 1.0 : std::clamp(veryShare, 0.0, 1.0);
+        const auto [luckyOn, luckyShare] = timeShared("LuckyDamage", ctx);
+        lucky = luckyOn ? 1.0 - very : std::clamp(luckyShare, 0.0, 1.0 - very);
+    }
+    const double count = (1.0 - very - lucky) * bestOfAverage(lo, hi, 1) + lucky * bestOfAverage(lo, hi, 2) +
+                         very * bestOfAverage(lo, hi, 3);
+    const auto& moon = s.spellParts[0];
+    const auto& fork = s.spellParts[1];
+    const double moonAvg = rollAverage(moon.min + addedMin, moon.max + addedMax, ctx);
+    const double forkAvg = rollAverage(fork.min + addedMin, fork.max + addedMax, ctx);
+    if (moonAvg <= 0.0) return;
+    const double instances = 1.0 + returnInstances;   // the Moonblade and each of its Returns and Recalls
+    const double worth = instances * count * forkAvg / moonAvg;   // the forks of a cast, in Moonblade hits
+    const double moonHits = r.hitsPerCast;
+    r.hitsPerCast += worth;
+    r.forks = {worth / r.hitsPerCast, lo, hi, count, lucky, very, instances};
+    r.breakdown.add("Forks", std::format("Secondary Moonblades: {:.2f} a Moonblade ({:g}-{:g}{}), {:.2f} Moonblades a cast, each fork "
+                                         "x{:.3f} a Moonblade hit: x{:.3f} hits' worth a cast ({:.2f} the Moonblades')",
+                                         count, lo, hi, very > 0.0 ? ", Very Lucky" : lucky > 0.0 ? ", Lucky" : "", instances,
+                                         forkAvg / moonAvg, r.hitsPerCast, moonHits));
+}
+
+// Psionic Missile's supports (owner, 2026-12-07). Convergence: "+15% additional damage for subsequent projectile
+// explosions in the same skill cast for each projectile fired, up to 5 time(s)": the k-th explosion after the first
+// takes +15% x min(k, 5), on top of its Shotgun falloff. Emission: "Generates a pulse after all projectiles ... land,
+// dealing additional damage once. Pulse Damage is equal to 150% of Explosion Damage": one more projectile hit a cast at
+// 150% of a full explosion.
+void CalcContext::explosionBonuses() {
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "SubsequentExplosionDamage" || m.group.empty() || !db.applies(m, ctx)) continue;
+        const double cap = std::stod(m.group);
+        double extra = 0.0;   // the later explosions' bonus, in full hits
+        for (int k = 1; k < static_cast<int>(std::ceil(projectiles - 1e-9)); ++k) {
+            const double share = std::min(1.0, projectiles - k);   // a fraction of a missile lands at its share
+            extra += share * laterHit * m.value / 100.0 * std::min(static_cast<double>(k), cap);
+        }
+        r.hitsPerCast += extra;
+        if (extra > 0.0)
+            r.breakdown.add("Speed", std::format("Subsequent explosions +{:g}% each per missile before (up to {:g}): +{:.3f} hits' worth",
+                                                 m.value, cap, extra));
+    }
+    if (const double pulse = base("PulseDamage"); pulse > 0.0) {
+        r.hitsPerCast += pulse / 100.0;
+        r.breakdown.add("Speed", std::format("A pulse after the missiles land: +{:g}% of an explosion", pulse));
+    }
+}
+
+// Hound's Fangs (owner, 2026-12-07). Each cast fires a Small Fang at the dummy and gains a Bite Charge; the 10th fires a
+// Small Fang and a Massive Fang (2083-3124) together and the stacks go back to 0: a cycle of 10 casts.
+// Volley: the 10th fires 10 more Small Fangs instead of the Massive Fang, all on the dummy at full damage.
+// Sharp Teeth (without Volley; with it, it does nothing): the 10th fires only a Massive Fang, and every cast stays a
+// Massive Fang until its 2 s run out, at -30% additional Cast Speed, gaining no stacks.
+// Bone Piercer's Impale (tlidb hover): each hit adds a stack (up to 5) that later Small Fangs take as +8% additional
+// damage each (multiplied); a Massive Fang removes them for +10% additional each. A cycle's Small Fangs see 0, 1, 2, 3,
+// 4, then 5 stacks, the Massive Fang 5; with Volley they stay at 5. Pounce's "+X% additional Damage for Massive Fangs".
+// The cast's worth is in Small Fang hits; with Sharp Teeth the casts a second are the cycle's.
+// ASSUMED: Sharp Teeth's window starts with the 10th cast and holds max(1, 2 s x 0.7 x the cast rate) Massive Fangs
+// (at least the 10th, however slow); only the first takes Impale's stacks (a Massive Fang leaves none).
+void CalcContext::houndsFangs() {
+    const double t = s.biteThreshold;
+    const auto& small = s.spellParts[0];
+    const auto& massive = s.spellParts[1];
+    const double smallAvg = rollAverage(small.min + addedMin, small.max + addedMax, ctx);
+    if (smallAvg <= 0.0 || t < 1.0) return;
+    const double massiveWorth = rollAverage(massive.min + addedMin, massive.max + addedMax, ctx) / smallAvg *
+                                db.more({"MassiveFangDamage"}, ctx);
+    const bool impale = flagSet("ImpaleOnHit");
+    constexpr double kImpaleMax = 5.0, kImpaleSmall = 0.08, kImpaleMassive = 0.10;
+    auto smallSeeing = [&](double stacks) { return impale ? std::pow(1.0 + kImpaleSmall, std::min(stacks, kImpaleMax)) : 1.0; };
+    auto massiveSeeing = [&](double stacks) { return impale ? 1.0 + kImpaleMassive * std::min(stacks, kImpaleMax) : 1.0; };
+    auto smallRun = [&](int n) {   // n Small Fangs from 0 stacks
+        double sum = 0.0;
+        for (int i = 0; i < n; ++i) sum += smallSeeing(i);
+        return sum;
+    };
+    const double volley = base("VolleyFangs");
+    const double window = base("MassiveFangWindow");
+    const int n = static_cast<int>(t);
+    double worth = 0.0, casts = t, seconds = t / std::max(1e-9, r.castsPerSecond);
+    std::string how;
+    if (volley > 0.0) {
+        worth = (t + volley) * smallSeeing(kImpaleMax);   // the stacks stay at their max
+        how = std::format("Volley: every {:g}th cast fires {:g} more Small Fangs", t, volley);
+    } else if (window > 0.0) {
+        double slow = 0.0;
+        for (const Mod& m : db.mods())
+            if (m.stat == "MassiveFangWindow" && db.applies(m, ctx) && !m.group.empty()) slow = std::stod(m.group);
+        const double rate = std::max(1e-9, r.castsPerSecond), slowRate = rate * std::max(0.05, 1.0 + slow / 100.0);
+        const double massives = std::max(1.0, window * slowRate);
+        casts = (t - 1.0) + massives;
+        seconds = (t - 1.0) / rate + std::max(window, massives / slowRate);
+        worth = smallRun(n - 1) + massiveWorth * (massiveSeeing(t - 1.0) + (massives - 1.0));
+        r.castsPerSecond = casts / seconds;
+        how = std::format("Sharp Teeth: {:g} Small Fang casts, then {:.2f} Massive Fangs in {:g} s at {:+g}% Cast Speed", t - 1.0,
+                          massives, window, slow);
+    } else {
+        worth = smallRun(n) + massiveWorth * massiveSeeing(t);
+        how = std::format("every {:g}th cast also fires a Massive Fang", t);
+    }
+    r.hitsPerCast *= worth / casts;
+    r.breakdown.add("Speed", std::format("Hound's Fangs: {}; a Massive Fang x{:.2f} a Small Fang{}: x{:.3f} hits' worth a cast, "
+                                         "{:.2f} casts/s", how, massiveWorth, impale ? ", Impale" : "", worth / casts, r.castsPerSecond));
 }
 
 } // namespace tob::calc

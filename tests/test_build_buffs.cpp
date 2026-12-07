@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <regex>
 
 using namespace tob;
@@ -2089,4 +2090,81 @@ TEST_CASE("Firepower Coverage's automatic bombs keep throwing through hand casts
     CHECK(std::ranges::any_of(automatic.breakdown.sections.at("Speed"),
                               [](const std::string& l) { return l.find("the main skill keeps 100.0% of the time") != std::string::npos; }));
     CHECK_FALSE(automatic.pausesForCasts);
+}
+
+TEST_CASE("Swaying Bonnie: Weaken on the dummy while holding at least 4 channeled stacks") {
+    // Owner, 2026-12-07.
+    const char* bonnie = "For every 4 channeled stacks, inflicts Weaken on enemies within 20 m";
+    const char* weakened = "+10% additional damage against Weakened enemies";
+    const double plain = skillWith("Test Channel", {weakened}, {{"channeled stacks", 4.0}}).hitDps;
+    REQUIRE(plain > 0.0);
+    CHECK(skillWith("Test Channel", {bonnie, weakened}, {{"channeled stacks", 4.0}}).hitDps == Approx(plain * 1.1));
+    CHECK(skillWith("Test Channel", {bonnie, weakened}, {{"channeled stacks", 3.0}}).hitDps ==
+          Approx(skillWith("Test Channel", {weakened}, {{"channeled stacks", 3.0}}).hitDps));
+}
+
+TEST_CASE("Memory of Origin: +80% additional Ingredient Effect on every Basic Scent Bottle Ingredient") {
+    // Owner, 2026-12-07: not an Elixir effect, so the Ingredients "not affected by the effects of Elixir Skills" too.
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Mia_Sage_2.json");
+    nlohmann::json mia = nlohmann::json::parse(in);
+    // Spectral Stamen in place of Resilient Moss (inert): a base effect that is part of the Elixir Effect.
+    mia["skills"]["active"][1]["ingredients"] = {"Scattered Spore", "Spectral Stamen", "Husk"};
+    auto stinger = [](const BuildState& s) {
+        const auto e = std::ranges::find_if(s.elixirs, [](const auto& x) { return x.name == "Scorpion Stinger Distillate"; });
+        REQUIRE(e != s.elixirs.end());
+        return *e;
+    };
+    const BuildState plain = loadBuild(gameData(), mia);
+    nlohmann::json origin = mia;
+    origin["extra_lines"] = {"+80% additional Ingredient Effect applied to Basic Scent Bottle"};
+    const BuildState scaled = loadBuild(gameData(), origin);
+    const auto a = stinger(plain), b = stinger(scaled);
+    REQUIRE(a.scentBottle);
+    CHECK(a.huskProgress > 0.0);
+    CHECK(b.huskProgress == Approx(a.huskProgress * 1.8));
+    CHECK(b.huskInterval == Approx(a.huskInterval));
+    CHECK(b.sporeValue == Approx(a.sporeValue * 1.8));
+    CHECK(b.sporeStacks == Approx(a.sporeStacks));
+    REQUIRE(a.effects.size() == b.effects.size());
+    REQUIRE(a.fixedEffects.size() == b.fixedEffects.size());
+    // The Elixir Effect's own lines stay; Spectral Stamen's 9% of damage taken from Mana scales.
+    std::size_t changed = 0;
+    for (std::size_t i = 0; i < a.effects.size(); ++i)
+        if (b.effects[i].value != a.effects[i].value) {
+            CHECK(b.effects[i].value == Approx(a.effects[i].value * 1.8));
+            ++changed;
+        }
+    for (std::size_t i = 0; i < a.fixedEffects.size(); ++i) CHECK(b.fixedEffects[i].value == Approx(a.fixedEffects[i].value * 1.8));
+    CHECK(changed == 1);
+}
+
+TEST_CASE("Tumbleweed Seed: Charging Progress for every 6 m moved, none standing still") {
+    // Owner, 2026-12-07: off unless Config "Are You Constantly Moving?" (the whole fight at the Movement Speed) or a
+    // "metres moved per second" pace.
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Mia_Sage_2.json");
+    nlohmann::json mia = nlohmann::json::parse(in);
+    mia["skills"]["active"][1]["ingredients"] = {"Scattered Spore", "Resilient Moss", "Tumbleweed Seed"};
+    const BuildState state = loadBuild(gameData(), mia);
+    const auto e = std::ranges::find_if(state.elixirs, [](const auto& x) { return x.name == "Scorpion Stinger Distillate"; });
+    REQUIRE(e != state.elixirs.end());
+    CHECK(e->moveMetres == Approx(6.0));
+    CHECK(e->moveProgress == Approx(4.0));   // Pungent Stimulant Salt Lv. 3
+    CHECK(e->moveInterval == Approx(0.5));
+    for (const LineReport& l : state.lines)
+        if (l.source.find("Tumbleweed Seed") != std::string::npos) CHECK(l.ok);
+    auto tumbleweed = [&](bool moving, std::optional<double> pace = std::nullopt) {
+        nlohmann::json b = mia;
+        if (moving) b["config"]["flags"].push_back("constantly moving");
+        if (pace) b["config"]["vars"]["metres moved per second"] = *pace;
+        const SkillDpsResult r = calculateMainSkillDps(loadBuild(gameData(), b));
+        for (const std::string& l : r.breakdown.sections.at("Buffs"))
+            if (l.find("Tumbleweed Seed") != std::string::npos) return l;
+        return std::string();
+    };
+    CHECK(tumbleweed(false).empty());
+    const std::string moving = tumbleweed(true);
+    INFO(moving);
+    CHECK_FALSE(moving.empty());
+    CHECK(moving.find(" 0.00 m/s") == std::string::npos);
+    CHECK(tumbleweed(false, 3.0).find("3.00 m/s") != std::string::npos);
 }

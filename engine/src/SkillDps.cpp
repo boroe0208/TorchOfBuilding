@@ -83,7 +83,7 @@ bool isModelledStat(std::string_view stat) {
         "InflictIntimidated", "IntimidatingEffect", "LuckyDamage", "VeryLuckyDamage", "OffHandMerge", "ReplaceMainSkill", "SupportMainSkill", "HitDamageTaken", "DotDamageTaken", "AilmentDoubleChance", "AilmentDamageOnCrit", "ElementalPenToErosion", "MainHandToSpells", "MainHandCritToSpells", "AilmentDamagePerChance", "BlessingEffect", "WarcryInstant", "AfflictionExtraTaken", "AfflictionInitial", "AfflictionToFireHit", "TriggeredSkill", "MaxCurses", "MysticSpread", "CastSpeedToBurstCharge", "ElixirEffect", "ElixirDuration", "ElixirChargingProgress", "ElixirEffectFromLife", "ScentBottleSlot", "PreparesSkill", "PreparedEffectShare", "PrepareInterval", "MaxDamage", "MinDamage", "GainAs",
         "ComboFinisherAmplification", "ComboPointsPerStarter", "ComboFinisherCharges", "MaxEnergy", "ClonesPerEnemy", "ClonesPerEnemyMax",
         "SteepStrikeAfterMoving", "SteepTriggerPerExcess", "SteepTriggerDamage", "BladesAtOnce", "MaxBladesPerQuantity", "MaxBladesFromQuantity",
-        "WarcryEffectPerCastBuff", "CastBuffSeconds", "CastBuffMaxStacks",
+        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks",
         "EmpowerEffect", "OriginEffect", "MaxCharges", "InflictEnhancedMark", "InflictNumbedOnLightningHit",
         "FocusBlessingSourceTangle", "FocusBlessingSourceSpellBurst",
         // Defences (Defence.cpp), read by "for every 100 Max Mana" style lines.
@@ -229,6 +229,7 @@ SkillDpsResult calc::CalcContext::runSteps() {
     blessingTriggers();   // Blessings.cpp
     skillBuffStacks();   // Buffs.cpp
     critBuffStates();   // Buffs.cpp
+    mirroredShade();   // Terra.cpp
     if ((s.tags & bit(SkillTag::Terra)) && s.terra.chargeMax > 0.0) terra();   // Terra.cpp
     eruptions();   // Terra.cpp
     waveBursts();   // SpellBurst.cpp
@@ -238,6 +239,8 @@ SkillDpsResult calc::CalcContext::runSteps() {
     skillCosts();   // Context.cpp
     projectileCount();   // Projectiles.cpp
     projectileHits();   // Projectiles.cpp
+    if (s.projectiles.forkRollMax > 0.0) moonblades();   // Projectiles.cpp
+    if (s.biteThreshold > 0.0 && s.spellParts.size() >= 2) houndsFangs();   // Projectiles.cpp
     castWaves();   // Channelling.cpp
     governance();   // Chains.cpp
     if (s.tags & bit(SkillTag::ShadowStrike)) shadowAttacks();   // ShadowStrike.cpp
@@ -246,6 +249,7 @@ SkillDpsResult calc::CalcContext::runSteps() {
     if (base("AfflictionPerSecond") > 0 || cfg.varOr("affliction", 0.0) > 0.0) afflictionEffect();   // Ailments.cpp
     maxAffliction();   // Ailments.cpp
     trueFlame();   // Ailments.cpp
+    if (s.steepFlames > 0.0) fireTorrents();   // Attacks.cpp
     if ((s.tags & bit(SkillTag::Attack)) && !build.weapons.empty()) return attackDps();   // Attacks.cpp
     spellBurst();   // SpellBurst.cpp
     if (bursts) squidnovaSource();   // SpellBurst.cpp

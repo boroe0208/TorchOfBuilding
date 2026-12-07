@@ -92,6 +92,9 @@ struct MainSkill {
         // "... cannot Penetrate, Jump, Return, or Recall" (Psionic Missile): Recall is its own keyword, and some
         // Projectiles that cannot return can still be Recalled (owner, 2026-11-10).
         bool cannotRecall = false;
+        // Moon's Dawn: "Forks into 1-7 Projectile(s) on hit", a random count of Secondary Moonblades, each dealing the
+        // card's second damage part (0: none).
+        double forkRollMin = 0.0, forkRollMax = 0.0;
 
         // Homing Frost Bolt style multi-projectile casts (0 = not used).
         double extraPer = 0.0;    // +1 projectile per this much Projectile Quantity
@@ -154,6 +157,11 @@ struct MainSkill {
         double minTargets = 0.0;
     };
     std::vector<ExtraHit> extraHits;
+    // Flame Slash: the flames (fire torrents) a Steep Strike generates, its description's "generates 3 flames".
+    double steepFlames = 0.0;
+    // Hound's Fangs: the Bite Charge stacks a Massive Fang spends, its description's "When Bite Charge reaches 10 stacks
+    // or higher, casting this skill consumes 10 stacks to fire a Massive Fang" (0: none).
+    double biteThreshold = 0.0;
     bool dotRandomRoll = false;         // Voltaic Ripple: the DoT rolls 50%-150% each time
     // True Flame Immolation: the hit's damage is per Focus and Tenacity Blessing stack consumed; after each cast it
     // grants this share of their max stacks for every 1% Cooldown Recovery Speed.
@@ -288,6 +296,7 @@ struct BuildState {
         std::vector<Mod> fixedEffects;     // Ingredients' effects "not affected by the effects of Elixir Skills"
         double huskProgress = 0.0, huskInterval = 0.0;                 // Husk: progress per Critical Strike
         double sporeValue = 0.0, sporeStacks = 0.0, sporeDuration = 0.0;   // Scattered Spore
+        double moveProgress = 0.0, moveMetres = 0.0, moveInterval = 0.0;   // Tumbleweed Seed: progress per metres moved
     };
     std::vector<ElixirSkill> elixirs;
     std::vector<std::string> installedCurses;   // Curse skills in the Active Skill slots (Pungent Stimulant Salt)
