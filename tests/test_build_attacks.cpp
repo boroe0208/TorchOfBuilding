@@ -1206,3 +1206,75 @@ TEST_CASE("Bladerunner: Movement Speed's share is increased Attack Speed for Mob
     CHECK(groundshaker(true));
     CHECK_FALSE(groundshaker(false));
 }
+
+TEST_CASE("Bombard: every shell lands, each a shell and its explosion, one crit roll a cast (owner, 2026-12-07)") {
+    // The owner's clips: 4 numbers a cast on one dummy, 0.1 s apart, the first (573) matching a 41% shell plus its 41%
+    // explosion for the owner's setup; Dreamweaver's stacking Penetration made them rise. All crits come on one roll.
+    auto run = [](const nlohmann::json& vars) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Bombard";
+        build["skills"]["active"] = {{{"name", "Bombard"}, {"supports", nlohmann::json::array()}}};
+        if (!vars.empty()) build["config"]["vars"] = vars;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source == "Skill: Bombard") {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    const SkillDpsResult all = run(nlohmann::json::object());
+    CHECK(all.projectiles == Approx(4.0));
+    const SkillDpsResult one = run({{"projectiles hitting the dummy", 1}});
+    CHECK(all.hitDps == Approx(one.hitDps * 4.0));
+    CHECK(critRollsPerSecond(all) == Approx(critRollsPerSecond(one)));
+    // Guided: 5 shells a cast (owner's clip, 2026-12-07 19:18), still one crit roll.
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = "Bombard";
+    build["skills"]["active"] = {{{"name", "Bombard"},
+                                  {"supports", {nullptr, nullptr, {{"name", "Bombard: Guided (Magnificent)"}, {"stars", 1}, {"lines", nlohmann::json::array()}}, nullptr, nullptr}}}};
+    const SkillDpsResult guided = calculateMainSkillDps(loadBuild(gameData(), build));
+    CHECK(guided.projectiles == Approx(5.0));
+    CHECK(critRollsPerSecond(guided) == Approx(critRollsPerSecond(all)));
+    // A Parabolic skill's Projectile Quantity is not affected by Quantity bonuses (tlidb's Parabolic manual).
+    nlohmann::json more = attackBuild(false, false);
+    more["skills"]["main"] = "Bombard";
+    more["skills"]["active"] = {{{"name", "Bombard"}, {"supports", nlohmann::json::array()}}};
+    more["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+2 Projectile Quantity"}}});
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), more)).projectiles == Approx(4.0));
+    // +2 Splits (owner's clip, 2026-12-07 19:25): each shell's 2 pieces land, each half a shell: 4 x (1 + 2 x 0.5).
+    nlohmann::json split = attackBuild(false, false);
+    split["skills"]["main"] = "Bombard";
+    split["skills"]["active"] = {{{"name", "Bombard"}, {"supports", nlohmann::json::array()}}};
+    split["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+2 to Parabolic Projectile Splits quantity"}}});
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), split)).projectiles == Approx(8.0));
+    split["config"]["vars"]["split projectiles hitting the dummy"] = 1;
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), split)).projectiles == Approx(6.0));
+    // Cannon (owner's clip, 2026-12-07 19:27): one shell a use, its 2 pieces at half.
+    split["config"]["vars"].erase("split projectiles hitting the dummy");
+    split["skills"]["active"][0]["supports"] = {nullptr, nullptr,
+                                                {{"name", "Bombard: Cannon (Magnificent)"}, {"stars", 1}, {"lines", nlohmann::json::array()}},
+                                                nullptr, nullptr};
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), split)).projectiles == Approx(2.0));
+    // Grenade: Splits capped at 3, +N% additional damage for each.
+    split["skills"]["active"][0]["supports"] = {nullptr, nullptr, nullptr, nullptr,
+                                                {{"name", "Bombard: Grenade (Noble)"}, {"stars", 1}, {"lines", {"For every +1 Split Quantity, +18% additional damage for the supported skill"}}}};
+    split["items"].back()["lines"] = {"+5 to Parabolic Projectile Splits quantity"};
+    const auto grenade = calculateMainSkillDps(loadBuild(gameData(), split));
+    CHECK(grenade.projectiles == Approx(4.0 * (1.0 + 3.0 * 0.5)));
+    split["items"].back()["lines"] = {"+2 to Parabolic Projectile Splits quantity"};
+    const auto grenade2 = calculateMainSkillDps(loadBuild(gameData(), split));
+    CHECK(grenade2.projectiles == Approx(4.0 * (1.0 + 2.0 * 0.5)));
+    CHECK(grenade.dps / grenade2.dps == Approx((1.0 + 3.0 * 0.5) / (1.0 + 2.0 * 0.5) * 1.54 / 1.36));   // and +18% for the third Split
+    // Fission: every 1.5 s one use's Splits double (2 -> 4).
+    split["skills"]["active"][0]["supports"][4] = {{"name", "Bombard: Fission (Noble)"}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+    const auto fission = calculateMainSkillDps(loadBuild(gameData(), split));
+    const double doubled = std::min(1.0, 1.0 / (1.5 * fission.castsPerSecond));
+    CHECK(fission.projectiles == Approx(4.0 * (1.0 + ((1.0 - doubled) * 2.0 + doubled * 4.0) * 0.5)));
+    // Smokescreen: its area Blinds and debuffs the enemy, so "+N% to debuffed enemies" holds.
+    split["skills"]["active"][0]["supports"][4] = {{"name", "Bombard: Smokescreen (Noble)"}, {"stars", 1},
+                                                   {"lines", {"The supported skill deals +35% additional damage to debuffed enemies"}}};
+    const auto smoke = calculateMainSkillDps(loadBuild(gameData(), split));
+    split["skills"]["active"][0]["supports"][4] = nullptr;
+    CHECK(smoke.dps / calculateMainSkillDps(loadBuild(gameData(), split)).dps == Approx(1.35));
+}

@@ -397,6 +397,101 @@ TOB_NOINLINE void addNumbedAndBlessingRules(std::vector<Rule>& r) {
 
 // Thea and Blessing-linked gear, God's Boon, the Shotgun Effect, Demolisher, Steep Strike, Channelling, Pactspirit
 // skills, Blur, Warcry and the Divine Realm.
+// Ice Lances' canvas supports (owner, 2026-12-07; CalcContext::projectileHits, frostTerraOnEnemy).
+TOB_NOINLINE void addIceLancesRules(std::vector<Rule>& r) {
+    // Rebound: "The supported skill's Projectiles can Jump off the ground", then back at enemies hit before: every second
+    // Jump hits the dummy again, at the Shotgun falloff (its other two lines are inert, ModParserLine.cpp).
+    r.push_back(Rule{re(R"(^the supported skill's projectiles can jump off the ground$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("JumpOffGround", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Permafrost: a Frost Terra under the dummy every N s; its +X% Duration; the bonus against enemies on a Frost Terra
+    // stacked by the Frost Terras on it.
+    r.push_back(Rule{re(R"(^every ([\d.]+) ?s, the next supported skill triggers a lv\. \d+ frost terra on hit$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("PermafrostInterval", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?[\d.]+% base radius for the terra triggered by this effect and \+?([\d.]+)% additional duration$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("PermafrostDuration", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^the supported skill's additional damage bonus against enemies on a frost terra can be stacked, with the number of stacks equal to the frost terra quantity$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("FrostTerraStacks", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^(?:the supported skill deals )?\+?([\d.]+)% additional damage to enemies on a frost terra$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("Damage", ModType::Additional, std::stod(m[1].str()));
+                         mod.per = PerStat{.var = "frost terra stacks", .per = 1.0};
+                         mod.conditions.push_back({"enemy on a frost terra"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Ice Corrosion: Slow on the dummy while it is on a Frost Terra.
+    r.push_back(Rule{re(R"(^when the supported skill hits a unit on a frost terra, inflicts \d+ stacks?(?:\(s\))? of slow$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("InflictSlow", ModType::Flag, 1.0);
+                         mod.conditions.push_back({"enemy on a frost terra"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // An older line (owner, 2026-12-07: likely gone from the game; one Frost Terra at most otherwise).
+    r.push_back(Rule{re(R"(^\+?(\d+) (?:to )?(?:max )?terra quantity$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("TerraQuantity", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+}
+
+// Shadow Swamp and its canvas supports (owner, 2026-12-07; CalcContext::shadowSwampMoves / shadowSwampHits). The Swamp
+// moves only on a Shadow Shot hit (a hand-cast one or Splatter's), each move another explosion; Terra Charges are used
+// by the cast, not by moves.
+TOB_NOINLINE void addShadowSwampRules(std::vector<Rule>& r) {
+    r.push_back(Rule{re(R"(^enemies on a swamp terra are weakened$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("InflictWeaken", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // The move bonus, per Terra Charge the cast used, and Gushing Spring's, added to it ("stacks with the Base Movement
+    // Bonus"); both the Swamp's own damage over time only.
+    r.push_back(Rule{re(R"(^for every stack of terra charge consumed, the swamp terra gains an additional effect every time it moves: \+?([\d.]+)% additional damage over time \(does not apply to ailment damage\)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SwampMoveDotPerCharge", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^whenever the swamp terra (?:generated by the supported skill )?moves, \+?([\d.]+)% additional damage over time \(does not apply to ailment damage\)\. this effect stacks with the base movement bonus$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SwampMoveDot", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Splatter: a Shadow Shot volley every N s, one Shadow Shot of it hitting the dummy (owner), at -X% damage.
+    r.push_back(Rule{re(R"(^every ([\d.]+) ?s, the swamp terra (?:generated by the supported skill )?fires a massive amount of shadow shots at the \d+ nearest targets\. shadow shots generated by this effect additionally deal -([\d.]+)% damage and ailment damage$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SplatterInterval", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("SplatterDamage", ModType::Base, -std::stod(m[2].str())));
+                         return true;
+                     }});
+    // Overlapping Waves: per Shadow Shot hit on the dummy recently (4 s).
+    r.push_back(Rule{re(R"(^for every time the enemy has been hit by shadow shot recently, the supported skill deals \+?([\d.]+)% additional damage to it(?:\. stacks up to (\d+) times?)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("Damage", ModType::Additional, std::stod(m[1].str()));
+                         mod.per = PerStat{.var = "shadow shot hits recently", .per = 1.0};
+                         if (m[2].matched) mod.per->maxSteps = std::stod(m[2].str());
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Still Water: the Swamp follows you and never moves; each cast puts the move bonus at its max.
+    r.push_back(Rule{re(R"(^(?:the swamp terra (?:generated by the supported skill )?follows you and is unable to move|when casting the supported skill, instantly increases the swamp terra's movement damage boost to the max)$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("StillWater", ModType::Flag, 1.0));
+                         return true;
+                     }});
+}
+
 // Hound's Fangs' canvas supports (owner, 2026-12-07; CalcContext::houndsFangs).
 TOB_NOINLINE void addHoundsFangsRules(std::vector<Rule>& r) {
     r.push_back(Rule{re(R"(^inflicts (\d+) stacks? of impale when the supported skill hits an enemy$)"),
@@ -1325,6 +1420,8 @@ void addBlessingLineRules(std::vector<Rule>& r) {
     addNumbedAndBlessingRules(r);
     addFlameSlashAndMeteorRules(r);
     addHoundsFangsRules(r);
+    addIceLancesRules(r);
+    addShadowSwampRules(r);
     addTheaShotgunAndRealmRules(r);
     addSteepStrikeRules(r);
     addDesecrationAndRatingRules(r);

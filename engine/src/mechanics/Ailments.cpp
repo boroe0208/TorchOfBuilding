@@ -873,7 +873,8 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         EvalContext dotCtx = ctx;
         dotCtx.damageTypes = bit(s.damageType);
         const double dotIncreased = db.sum(ModType::Increased, {"Damage", "DotDamage"}, dotCtx);
-        const double more = db.more({"Damage", "DotDamage"}, dotCtx);
+        // "SkillDotDamage": the skill's own damage over time only, not its ailments' (Shadow Swamp's move bonus).
+        const double more = db.more({"Damage", "DotDamage", "SkillDotDamage"}, dotCtx);
         double v = s.dotPerSecond * skillFactor * (1.0 + dotIncreased / 100.0) * more * db.more({"DamageTaken", "DotDamageTaken"}, dotCtx) *
                    afflictionFactor;
         // Voltaic Ripple rolls 50%-150%: 100% on average, 116.7% Lucky (the better of two rolls, owner).

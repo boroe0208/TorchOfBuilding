@@ -712,7 +712,7 @@
 {"in":"+2 to Max Summonable Synthetic Troops","mods":[{"stat":"MaxSyntheticTroops","type":"Base","value":2.0}],"ok":true}
 {"in":"+2 to Max Tenacity Blessing Stacks","mods":[{"stat":"MaxTenacityBlessing","type":"Base","value":2.0}],"ok":true}
 {"in":"+2 to Max Tenacity Blessing Stacks(Max Active Divinity: 1)","mods":[{"stat":"MaxTenacityBlessing","type":"Base","value":2.0}],"ok":true}
-{"in":"+2 to Parabolic Projectile Splits quantity","inert":true,"ok":true}
+{"in":"+2 to Parabolic Projectile Splits quantity","mods":[{"stat":"SplitQuantity","type":"Base","value":2.0}],"ok":true}
 {"in":"+2 to the Min Channeled Stacks","mods":[{"stat":"MinChanneledStacks","type":"Base","value":2.0}],"ok":true}
 {"in":"+2 to the Min Channeled Stacks for the supported skill","mods":[{"stat":"MinChanneledStacks","type":"Base","value":2.0}],"ok":true,"supportScoped":true}
 {"in":"+2 to the minimum number of enemies affected by Warcry","mods":[{"stat":"WarcryMinEnemies","type":"Base","value":2.0}],"ok":true}

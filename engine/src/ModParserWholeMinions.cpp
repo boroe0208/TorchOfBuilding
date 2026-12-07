@@ -902,7 +902,115 @@ TOB_NOINLINE void addSkillMechanicRules(std::vector<Rule>& r) {
 
 } // namespace
 
+// Summon Erosion Magus' canvas supports (owner, 2026-12-07; CalcContext::magusTriggers): while the Magus' Empower Skill lasts,
+// Frequent Quake triggers a Base or Enhanced Skill on the dummy every N s, Malignant makes it the Ultimate (+1 s to the
+// interval), Malady divides the interval by the triggered skill's cast speed gain. Read by the skill they name.
+TOB_NOINLINE void addMagusTriggerRules(std::vector<Rule>& r) {
+    constexpr const char* kWhile = R"((?:while the empower skill of minions summoned by the supported skill lasts, )?)";
+    auto value = [&r](const std::string& pattern, const char* stat) {
+        r.push_back(Rule{re(pattern), [stat](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                             out.push_back(make(stat, ModType::Base, std::stod(m[1].str())));
+                             return true;
+                         }});
+    };
+    auto flag = [&r](const std::string& pattern, const char* stat) {
+        r.push_back(Rule{re(pattern), [stat](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                             out.push_back(make(stat, ModType::Flag, 1.0));
+                             return true;
+                         }});
+    };
+    value(R"(^([+-]?[\d.]+)% additional duration for the empower skill of minions summoned by the supported skill$)", "MagusEmpowerDuration");
+    value(std::string("^") + kWhile +
+              R"(triggers a base or enhanced skill on the enemy with the highest rarity within [\d.]+ ?m every ([\d.]+) ?s\. this is determined by the enhanced skill chance$)",
+          "MagusTriggerInterval");
+    flag(std::string("^") + kWhile + R"(triggers the ultimate instead of a base or enhanced skill$)", "MagusTriggersUltimate");
+    value(std::string("^") + kWhile + R"(\+([\d.]+) ?s to the triggered skill's interval$)", "MagusTriggerIntervalAdd");
+    flag(std::string("^") + kWhile + R"(the interval of automatically triggered skills is affected by their cast speed$)", "MagusTriggerCastSpeed");
+    // Wicked (owner, 2026-12-07): its Magus uses only its Base Skill; the skill summons exactly N; +N to the map's cap while
+    // its Magus is out (always, on the dummy); its Origin lines for every Magus (ModParserPreprocess routes them).
+    r.push_back(Rule{re(R"(^minions summoned by the supported skill can only use base skills$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("EnhancedChanceZero", ModType::Base, 1.0);
+                         mod.requiredTags |= bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus);
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    value(R"(^the number of max summonable minions(?: of the supported skill)? is fixed at (\d+)$)", "MaxSummonableFixed");
+    value(R"(^\+(\d+) to max spirit magi in map when a minion summoned by the supported skill exists$)", "MaxSpiritMagiWhileOut");
+    r.push_back(Rule{re(R"(^converts (\d+)% of physical and elemental damage to erosion damage for all spirit magi$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         for (const char* from : {"physical", "fire", "cold", "lightning"}) {
+                             Mod mod = make("ConvertDamage", ModType::Base, std::stod(m[1].str()));
+                             mod.group = std::string(from) + ">erosion";
+                             mod.requiredTags |= bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus);
+                             out.push_back(std::move(mod));
+                         }
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional erosion damage for all spirit magi for each minion you have$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("Damage", ModType::Additional, std::stod(m[1].str()));
+                         mod.requiredTags |= bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus);
+                         mod.damageTypes = bit(DamageType::Erosion);
+                         mod.per = PerStat{.var = "minions you have", .per = 1.0};
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Bombard: Guided (owner's clip, 2026-12-07 19:18: 5 numbers a cast, one more shell, all on one crit roll).
+    value(R"(^(?:the supported skill )?can attack (\d+) additional times? with its tracking radius increased to [\d.]+ ?m and tracking angle to 360\S*$)",
+          "ExtraShells");
+    // Malady: "-20% additional Cast Speed for the Enhanced Skill of Minions summoned by the supported skill".
+    r.push_back(Rule{re(R"(^([+-]?[\d.]+)% additional cast speed for the enhanced skill of minions summoned by the supported skill$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("CastSpeed", ModType::Additional, std::stod(m[1].str()));
+                         mod.requiredTags = bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus) | bit(SkillTag::EnhancedSkill);
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+}
+
+// Parabolic Splits (tlidb's Parabolic manual; owner's Bombard clips, 2026-12-07): a projectile with Splits fires that many
+// identical projectiles on landing, which do not split again (CalcContext::projectileCount).
+TOB_NOINLINE void addSplitRules(std::vector<Rule>& r) {
+    auto value = [&r](const std::string& pattern, const char* stat, double sign = 1.0) {
+        r.push_back(Rule{re(pattern), [stat, sign](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                             out.push_back(make(stat, ModType::Base, sign * std::stod(m[1].str())));
+                             return true;
+                         }});
+    };
+    value(R"(^\+?(\d+) (?:to )?(?:parabolic projectile )?splits? quantity$)", "SplitQuantity");
+    value(R"(^\+?(\d+) split quantity for the supported skill$)", "SplitQuantity");
+    // Grenade: "The max Split Quantity of the supported skill is 3".
+    value(R"(^the max split quantity(?: of the supported skill)? is (\d+)$)", "SplitQuantityMax");
+    // Projectile Split: "+50% chance to +2 Split Quantity for that cast": on average the chance x the Splits (ASSUMED).
+    r.push_back(Rule{re(R"(^when casting the supported skill, \+?([\d.]+)% chance to \+(\d+) split quantity for that cast$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SplitQuantity", ModType::Base,
+                                            std::min(100.0, std::stod(m[1].str())) / 100.0 * std::stod(m[2].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^(?:the )?projectiles(?: from the supported skill)? cannot split$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("CannotSplit", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Bombard: "The skill's Projectiles' effect after splitting -50% additional damage": each piece's damage.
+    value(R"(^the skill's projectiles' effect after splitting ([+-]?[\d.]+)% additional damage$)", "SplitPieceDamage");
+    // Fission: "Enhances the next supported skill, doubling its Split Quantity. Cooldown: 1.5 s".
+    value(R"(^enhances the next supported skill, doubling its split quantity\. cooldown: ([\d.]+) ?s$)", "SplitDoublingInterval");
+    // Smokescreen: its landing area Blinds and debuffs the enemies in it (the area's 0.6 s is inert: Bombard lands
+    // shells far more often, so the enemy is always in one; ASSUMED).
+    r.push_back(Rule{re(R"(^blinds all enemies within the area and inflicts a debuff on them$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("InflictBlind", ModType::Flag, 1.0));
+                         out.push_back(make("InflictDebuff", ModType::Flag, 1.0));
+                         return true;
+                     }});
+}
+
 void addMinionLineRules(std::vector<Rule>& r) {
+    addMagusTriggerRules(r);
+    addSplitRules(r);
     addTriggerAndTroopRules(r);
     addSkillMechanicRules(r);
     addMagusAndFocusRules(r);

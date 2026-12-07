@@ -88,6 +88,9 @@ struct MainSkill {
         // Hammer of Ash's Embers (owner, 2026-12-05): every Ember, Projectile Quantity bonuses too, can hit the dummy; Config
         // "hammer of ash embers hitting the dummy" sets how many (all by default), later ones at the Shotgun falloff.
         bool embersOnTarget = false;
+        // Bombard's "cannon shell(s) that auto-aim random enemies" (owner's clips, 2026-12-07): every shell lands on the one
+        // dummy at full damage, each a shell and its explosion; they share the cast's crit roll.
+        bool autoAim = false;
         bool cannotReturn = false;   // "Projectiles from this skill cannot return" and the like (the card)
         // "... cannot Penetrate, Jump, Return, or Recall" (Psionic Missile): Recall is its own keyword, and some
         // Projectiles that cannot return can still be Recalled (owner, 2026-11-10).
@@ -162,6 +165,10 @@ struct MainSkill {
     // Hound's Fangs: the Bite Charge stacks a Massive Fang spends, its description's "When Bite Charge reaches 10 stacks
     // or higher, casting this skill consumes 10 stacks to fire a Massive Fang" (0: none).
     double biteThreshold = 0.0;
+    // Shadow Swamp: its card's "On hit, Shadow Shot moves the existing Swamp Terra ... and causes another explosion",
+    // and Shadow Shot's damage at the skill's level row (Splatter's Shadow Shots).
+    bool swampMoves = false;
+    double shadowShotMin = 0.0, shadowShotMax = 0.0;
     bool dotRandomRoll = false;         // Voltaic Ripple: the DoT rolls 50%-150% each time
     // True Flame Immolation: the hit's damage is per Focus and Tenacity Blessing stack consumed; after each cast it
     // grants this share of their max stacks for every 1% Cooldown Recovery Speed.
@@ -195,6 +202,7 @@ struct MainSkill {
         bool enhanced = false;           // a Spirit Magus' Enhanced Skill, its Base Skill's use by the Enhanced chance
         bool ultimate = false;           // a Spirit Magus' Ultimate, cast only in Full Bloom or by a Merged Magus (Vigilant)
         bool empower = false;            // a Spirit Magus' Empower Skill
+        bool triggeredOnly = false;      // used only by its Empower Skill's triggers (Malignant's Ultimate)
         double sharedHits = 1.0;         // an Enhanced Skill's hits a use: back-to-back procs share one use (dummy clips, ASSUMED)
         // Frost Release's Euphoria: the next N hits of the Magus' other skills deal +X% additional Hit Damage, Y less each.
         int euphoriaUses = 0;

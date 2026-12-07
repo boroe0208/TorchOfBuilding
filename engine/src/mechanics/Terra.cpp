@@ -26,6 +26,89 @@ void CalcContext::mirroredShade() {
     r.breakdown.add("Buffs", std::format("Mirrored Shade: {:g} of {:g} stacks", held, most));
 }
 
+// Ice Lances: Permafrost (owner, 2026-12-07): a Lv. 20 Frost Terra under the dummy every N s (its Frostbite counts as
+// another skill's, load/Skills.cpp frostTerraSources), lasting 6 s x (1 + its +X% additional Duration). "Can be stacked,
+// with the number of stacks equal to the Frost Terra Quantity": as many Frost Terras as are up at once, its max 1 plus
+// any Terra Quantity lines (owner: likely 1 in the game now; modelled in case). Config "frost terra stacks" sets them.
+// ASSUMED: no other Skill Effect Duration reaches the triggered Terra; its own Persistent damage is not counted (the
+// engine counts no triggered skill's damage yet).
+void CalcContext::frostTerraOnEnemy() {
+    // Read by the skill they name, not by situations: this runs before the situation flags are settled.
+    double interval = 0.0, duration = 0.0, quantity = 0.0;
+    bool stacks = false;
+    for (const Mod& m : db.mods()) {
+        if (!m.skillScope.empty() && m.skillScope != s.name) continue;
+        if (m.stat == "PermafrostInterval") interval = interval > 0.0 ? std::min(interval, m.value) : m.value;
+        if (m.stat == "PermafrostDuration") duration += m.value;
+        if (m.stat == "TerraQuantity") quantity += m.value;
+        if (m.stat == "FrostTerraStacks") stacks = true;
+    }
+    if (interval <= 0.0) return;
+    cfg.flags.try_emplace("enemy on a frost terra", true);
+    constexpr double kFrostTerraSeconds = 6.0;
+    const double lasts = kFrostTerraSeconds * (1.0 + duration / 100.0);
+    const double most = 1.0 + std::max(0.0, quantity);
+    const double up = stacks ? std::min(most, lasts / interval) : 1.0;
+    cfg.vars.try_emplace("frost terra stacks", std::max(1.0, up));
+    r.breakdown.add("Enemy debuffs", std::format("Permafrost: a Frost Terra every {:g} s lasting {:.2f} s, {:.2f} on the dummy",
+                                                 interval, lasts, *cfg.var("frost terra stacks")));
+}
+
+// Shadow Swamp (owner, 2026-12-07): the Swamp moves only when a Shadow Shot hits (hand-cast or Splatter's), at most once
+// every 0.5 s (Shadow Shot's card), also when it is already under the dummy; each move is another explosion, a full hit
+// (CalcContext::shadowSwampHits). Splatter fires a volley every 0.2 s, one Shadow Shot of it hitting the dummy. With
+// Still Water the Swamp follows you and never moves. Overlapping Waves counts the Shadow Shot hits of the last 4 s.
+// ASSUMED: a slotted Shadow Shot lands one hit every 0.5 s (enough to move the Swamp each time). Config "shadow swamp
+// moves per second" and "shadow shot hits recently" set them.
+void CalcContext::shadowSwampMoves() {
+    if (!s.swampMoves) return;
+    constexpr double kMoveInterval = 0.5, kHandShotsPerSecond = 2.0, kRecentlySeconds = 4.0;
+    double splatter = 0.0;
+    for (const Mod& m : db.mods()) {   // read by the skill they name, as frostTerraOnEnemy
+        if (!m.skillScope.empty() && m.skillScope != s.name) continue;
+        if (m.stat == "SplatterInterval" && m.value > 0.0) splatter = 1.0 / m.value;
+        if (m.stat == "StillWater") swampStillWater = true;
+    }
+    const double shots = splatter + (cfg.flag("shadow shot slotted") ? kHandShotsPerSecond : 0.0);
+    cfg.vars.try_emplace("shadow swamp moves per second", swampStillWater ? 0.0 : std::min(shots, 1.0 / kMoveInterval));
+    cfg.vars.try_emplace("shadow shot hits recently", shots * kRecentlySeconds);
+    swampMoveRate = swampStillWater ? 0.0 : std::max(0.0, cfg.varOr("shadow swamp moves per second", 0.0));
+    splatterRate = splatter;
+    r.breakdown.add("Terra", std::format("Swamp Terra: {:.3g} moves per second{}, {:.3g} Shadow Shot hits in the last 4 s",
+                                         swampMoveRate, swampStillWater ? " (Still Water: never moves)" : "",
+                                         cfg.varOr("shadow shot hits recently", 0.0)));
+}
+
+// The move bonus (the card's +26% per Terra Charge the cast used, plus Gushing Spring's, added together) on the Swamp's
+// own damage over time while it moves or with Still Water; the move explosions and Splatter's Shadow Shots (Shadow
+// Shot's card damage at the Swamp's level, scaled by the Swamp's lines, at Splatter's -90%) as hits per second, not
+// repeated by Tangles. ASSUMED: Splatter's shots take no Projectile-only lines, and the Dummy tab leaves both out.
+void CalcContext::shadowSwampHits() {
+    if (!s.swampMoves) return;
+    const double perCharge = base("SwampMoveDotPerCharge"), flat = base("SwampMoveDot");
+    if ((swampMoveRate > 0.0 || swampStillWater) && perCharge + flat > 0.0) {
+        const double bonus = perCharge * cfg.varOr("terra charges consumed", 0.0) + flat;
+        db.add(builtin("SkillDotDamage", ModType::Additional, bonus, "Swamp Terra movement"));
+        r.breakdown.add("Damage over time", std::format("Swamp Terra movement: {:+.4g}% additional", bonus));
+    }
+    const double tangles = std::max(1.0, r.tangles);
+    if (swampMoveRate > 0.0) {
+        extraDamage += swampMoveRate / tangles;
+        extraHits += swampMoveRate / tangles;
+        extraAilmentHits += swampMoveRate / tangles;
+        r.breakdown.add("DPS", std::format("Swamp Terra moves: {:.3g} explosions per second", swampMoveRate));
+    }
+    if (splatterRate > 0.0 && s.shadowShotMax > 0.0 && baseAvg > 0.0) {
+        const double share = std::max(0.0, 1.0 + base("SplatterDamage") / 100.0);
+        const double shot = rollAverage(s.shadowShotMin + addedMin, s.shadowShotMax + addedMax, hitCtx) * share;
+        extraDamage += splatterRate * shot / baseAvg / tangles;
+        extraHits += splatterRate / tangles;
+        extraAilmentHits += splatterRate * share / tangles;
+        r.breakdown.add("DPS", std::format("Splatter: {:.3g} Shadow Shots per second, {:.3g}x the explosion each",
+                                           splatterRate, shot / baseAvg));
+    }
+}
+
 void CalcContext::terra() {
     double maxCharges = s.terra.chargeMax + base("TerraChargeMax");
     if (const Mod* cap = db.findOverride("TerraChargeFromSpellBurst", ctx))
@@ -50,7 +133,8 @@ void CalcContext::terra() {
     recast = std::max(1e-3, cfg.varOr("terra recast interval", recast));
     terraCastRate = 1.0 / recast;
     double consumed = maxCharges;
-    if (restore > 0.0) consumed = std::min(maxCharges, std::floor(recast / restore + 1e-9));
+    // Still Water (owner, 2026-12-07): each cast puts the Swamp's move bonus at its max, every Terra Charge's.
+    if (restore > 0.0 && !flagSet("StillWater")) consumed = std::min(maxCharges, std::floor(recast / restore + 1e-9));
     // Crimson Gash (tlidb hover; owner, 2026-11-05): consuming charges gives Gash for 3 s, each stack -40% Terra Charge Recovery
     // Speed and +12% additional Terra Skill Damage (multiplies), so the charges restored and the stacks settle over the casts.
     // Stacks add and each keeps its own timer; at 8 a new stack replaces the oldest (owner, 2026-11-05).

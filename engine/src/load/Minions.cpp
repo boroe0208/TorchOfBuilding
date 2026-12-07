@@ -223,14 +223,22 @@ constexpr int kMaxSpiritMagiInMap = 2;
 int magusSummonable(const BuildState& b, const std::string& skill) {
     const EvalContext ctx{bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus), 0, &b.config, skill, nullptr};
     double extra = b.mods.sum(ModType::Base, {"MagusSummonable"}, ctx);
-    for (const Mod& m : b.mods.mods())
+    for (const Mod& m : b.mods.mods()) {
         if (m.stat == "MaxSummonableMinions" && m.skillScope == skill) extra += m.value;
+        // Wicked: "The number of Max Summonable Minions of the supported skill is fixed at 1".
+        if (m.stat == "MaxSummonableFixed" && m.skillScope == skill) return std::max(1, static_cast<int>(m.value));
+    }
     return std::max(1, 1 + static_cast<int>(extra));
 }
 // The map's cap on Spirit Magi, across every summon skill (owner, 2026-11-07): 2, +1 per "Max Spirit Magi In Map" line.
 int magiMapCap(const BuildState& b) {
     const EvalContext ctx{bit(SkillTag::Minion) | bit(SkillTag::SpiritMagus), 0, &b.config, "", nullptr};
-    return std::max(1, kMaxSpiritMagiInMap + static_cast<int>(b.mods.sum(ModType::Base, {"MaxSpiritMagi"}, ctx)));
+    // Wicked's "+1 to Max Spirit Magi In Map when a Minion summoned by the supported skill exists": its Magus is out (owner,
+    // 2026-12-07).
+    double whileOut = 0.0;
+    for (const Mod& m : b.mods.mods())
+        if (m.stat == "MaxSpiritMagiWhileOut") whileOut += m.value;
+    return std::max(1, kMaxSpiritMagiInMap + static_cast<int>(b.mods.sum(ModType::Base, {"MaxSpiritMagi"}, ctx) + whileOut));
 }
 void loadMagus(BuildState& b, const GameData& data, const nlohmann::json& card, bool empowerDown) {
     MainSkill& s = b.main;
@@ -326,8 +334,20 @@ void loadMagus(BuildState& b, const GameData& data, const nlohmann::json& card, 
                  !b.config.flag("magus not merged") &&
                  (b.magi.merged.empty() || b.magi.merged == s.name || b.mods.sum(ModType::Base, {"AllMerged"}, magusCtx) > 0.0);
     const bool softStorm = b.magi.vigilant && b.mods.sum(ModType::Base, {"SoftStormEvery"}, magusCtx) > 0.0;
+    // Malignant with Frequent Quake (owner, 2026-12-07): the Empower Skill's triggers are the Ultimate, which then needs no
+    // Full Bloom; the Magus does not use it itself unless something else unlocks it. The Empower Skill's +/-X% additional
+    // duration (Frequent Quake's tier line) lengthens its buff.
+    double triggersUltimate = 0.0, triggerInterval = 0.0, empowerDuration = 1.0;
+    for (const Mod& mod : b.mods.mods()) {
+        if (mod.skillScope != s.name) continue;
+        if (mod.stat == "MagusTriggersUltimate") triggersUltimate = 1.0;
+        if (mod.stat == "MagusTriggerInterval") triggerInterval = mod.value;
+        if (mod.stat == "MagusEmpowerDuration") empowerDuration *= std::max(0.0, 1.0 + mod.value / 100.0);
+    }
     for (const auto& [kind, name] : named) {
-        if (kind == "ultimate" && !fullBloom && !(b.magi.vigilant && (b.config.flag("merged magus uses ultimate") || softStorm))) continue;
+        const bool ultimateUnlocked = fullBloom || (b.magi.vigilant && (b.config.flag("merged magus uses ultimate") || softStorm));
+        const bool triggeredOnly = kind == "ultimate" && !ultimateUnlocked && triggersUltimate > 0.0 && triggerInterval > 0.0;
+        if (kind == "ultimate" && !ultimateUnlocked && !triggeredOnly) continue;
         if (kind == "empower skill" && b.magi.vigilant && !b.config.flag("merged magus uses empower")) continue;
         // The Fire Magus card says "Rising Molten", its own card "Molten Rising".
         const nlohmann::json* skill = data.skill(name == "Rising Molten" ? "Molten Rising" : name);
@@ -337,6 +357,7 @@ void loadMagus(BuildState& b, const GameData& data, const nlohmann::json& card, 
         m.ultimate = kind == "ultimate";
         const bool empower = kind == "empower skill";
         m.empower = empower;
+        m.triggeredOnly = triggeredOnly;
         const nlohmann::json stats = skill->value("stats", nlohmann::json::object());
         if (stats.contains("Cast Speed")) m.castSpeed = std::stod(stats["Cast Speed"].get<std::string>());
         if (stats.contains("Cooldown")) m.cooldown = std::atof(stats["Cooldown"].get<std::string>().c_str());
@@ -372,7 +393,7 @@ void loadMagus(BuildState& b, const GameData& data, const nlohmann::json& card, 
                 continue;
             }
             if (std::regex_match(n, sm, kLasts)) {
-                duration = std::stod(sm[1].str());
+                duration = std::stod(sm[1].str()) * (empower ? empowerDuration : 1.0);
                 continue;
             }
             if (std::regex_search(n, sm, kStrikes)) count = std::stod(sm[1].str());

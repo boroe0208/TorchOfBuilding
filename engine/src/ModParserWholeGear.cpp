@@ -917,10 +917,11 @@ TOB_NOINLINE void addSet4SupportRules(std::vector<Rule>& r) {
                          return true;
                      }});
     // J5: cooldowns (CalcContext::fixedCooldownCasts; Cooldown Recovery Speed applies) and a fixed Attack Speed.
-    // Bombard: Cannon's "only attacks once" (one shell a use) is not modelled: ASSUMED no change to a use's damage.
-    r.push_back(Rule{re(R"(^(?:the supported skill )?(?:now has|only attacks once and has) an? ([\d.]+) ?s cooldown$)"),
+    // Bombard: Cannon's "only attacks once" is one shell a use (owner's clip, 2026-12-07 19:27).
+    r.push_back(Rule{re(R"(^(?:the supported skill )?(now has|only attacks once and has) an? ([\d.]+) ?s cooldown$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
-                         out.push_back(make("SkillCooldownSet", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("SkillCooldownSet", ModType::Base, std::stod(m[2].str())));
+                         if (m[1].str() != "now has") out.push_back(make("SingleShell", ModType::Flag, 1.0));
                          return true;
                      }});
     r.push_back(Rule{re(R"(^\+?([\d.]+) ?s to the cooldown(?: of the supported skill)?$)"),

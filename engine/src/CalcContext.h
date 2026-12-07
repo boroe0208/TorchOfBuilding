@@ -559,6 +559,8 @@ struct CalcContext {
     double laterHit{};
     bool shotgunOn{};   // projectileCount: the skill has a Shotgun Effect (its own, a support's or Blitz Strike's)
     double blitzShare{};   // Blitz Strike: share of the time with its Shotgun Effect (projectileCount)
+    void splitCount();   // a Parabolic skill's Splits, before damage (Grenade reads them)
+    double splitQuantity = 0.0;
     void projectileCount();
     double multipleDamageNow();   // Double / Triple / Quadruple Damage under the current Config (a combo stage's)
     void projectileHits();
@@ -567,6 +569,7 @@ struct CalcContext {
     void moonblades();
     void explosionBonuses();
     void houndsFangs();
+    void frostTerraOnEnemy();
     double returnInstances = 0.0;   // a cast's returning and Recalled passes of its projectiles (projectileHits)
     void castsRecently();
 
@@ -645,6 +648,10 @@ struct CalcContext {
     void magusNourishment();
     void fullBloom();
     void euphoria();
+    void magusTriggers();
+    std::vector<double> magusTriggered;      // each skill's triggered uses a second (Frequent Quake, Malignant)
+    std::vector<double> magusTriggerHits;    // their hits a use
+    std::vector<double> magusTriggerBoost;   // the Empower buffs' full value over their averaged value
     double magusStat(const char* stat);
     double nourishInterval();
 
@@ -732,6 +739,11 @@ struct CalcContext {
 
     // --- Terra.cpp ------------------------------------------------------------------------------------------
     void mirroredShade();
+    void shadowSwampMoves();
+    void shadowSwampHits();
+    double swampMoveRate = 0.0;   // Shadow Swamp: moves (each an explosion) per second
+    double splatterRate = 0.0;    // Splatter's Shadow Shots on the dummy per second
+    bool swampStillWater = false;
     void terra();
     void eruptions();
 

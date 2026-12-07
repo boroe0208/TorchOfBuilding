@@ -41,6 +41,7 @@ SkillDpsResult CalcContext::troopsAndMagi() {
     troopSkillMods();   // Troops.cpp
     fullBloom();   // Magi.cpp
     euphoria();   // Magi.cpp
+    magusTriggers();   // Magi.cpp
     troopHits();   // Troops.cpp
     troopAilments();   // Troops.cpp
     troopSheet();   // Troops.cpp
@@ -50,8 +51,23 @@ SkillDpsResult CalcContext::troopsAndMagi() {
 void CalcContext::troopMods() {
     magus = s.minions.magusStage > 0;
     // "Spirit Magus Skill Damage" lines (Whirlwind Tango's -60%, the Alchemist's) are the Magi's own, Minion words or not.
+    // Wicked's "for each Minion you have" (owner, 2026-12-07): the Spirit Magi in the map, every summon skill's; Config sets it.
+    // ASSUMED: Synthetic Troops of other skills are not counted (only this skill's own troops).
+    {
+        double have = 0.0;
+        for (const auto& [name, count] : build.magi.inMap) have += count;
+        cfg.vars.try_emplace("minions you have", have > 0.0 ? have : static_cast<double>(s.minions.troops));
+    }
     for (const Mod& m : db.mods())
-        if ((m.requiredTags & bit(SkillTag::Minion)) || (magus && (m.requiredTags & bit(SkillTag::SpiritMagus))) ||
+        if (m.effectStat == "OriginEffect" && (m.requiredTags & bit(SkillTag::SpiritMagus))) {
+            // An Origin line for the Magi (Wicked's), scaled by your Origin of Spirit Magus Effect as the Origin is.
+            Mod probe = m;
+            probe.per.reset();
+            Mod own = m;
+            own.value = db.effectiveValue(probe, EvalContext{0, 0, &cfg, "", nullptr});
+            own.effectStat.clear();
+            troopDb.add(std::move(own));
+        } else if ((m.requiredTags & bit(SkillTag::Minion)) || (magus && (m.requiredTags & bit(SkillTag::SpiritMagus))) ||
             m.stat == "DamageTaken" || m.stat == "HitDamageTaken" || m.stat == "DotDamageTaken" ||
             m.stat == "CritDamageTaken" || (m.stat == "Penetration" && m.group == kEnemyDebuffGroup) ||
             m.stat == "EnemyResistanceIncrease" ||
@@ -65,8 +81,10 @@ void CalcContext::troopMods() {
             own.effectStat.clear();
             own.per = {};
             troopDb.add(std::move(own));
-        } else if (const auto support = s.minions.troopSupportTags.find(m.source); support != s.minions.troopSupportTags.end()) {
-            // A support on the troop skill needs no Minion words: it applies to the minions' skills with its tags.
+        } else if (const auto support = s.minions.troopSupportTags.find(m.source);
+                   support != s.minions.troopSupportTags.end() && m.effectStat != "OriginEffect") {
+            // A support on the troop skill needs no Minion words: it applies to the minions' skills with its tags. Not a line
+            // it adds to your Origin of Spirit Magus (Plague Source, owner 2026-12-07: yours only).
             Mod own = m;
             own.requiredTags |= support->second;
             troopDb.add(std::move(own));
@@ -458,6 +476,7 @@ for (std::size_t i = 0; i < n; ++i) {
         perSecond[i] = selfDestructRate(report);
         continue;
     }
+    if (ms.triggeredOnly) continue;   // Malignant's Ultimate: only its Empower Skill's triggers (magusTriggers)
     if (ms.ultimate && (tango || cannotUseUltimate)) continue;   // set below
     if (ms.cooldown <= 0.0) continue;
     const double cooldown = ms.cooldown / ((1.0 + troopDb.sum(ModType::Increased, {"CooldownRecoverySpeed"}, mc) / 100.0) *
@@ -728,6 +747,8 @@ void CalcContext::troopHits() {
                                                   msIncrement * 100.0, chainFactor));
         }
         perTroop += perSecond[i] * hit * useHits(ms) * next * chainFactor * overloadPairing[i];
+        if (i < magusTriggered.size() && magusTriggered[i] > 0.0)
+            perTroop += magusTriggered[i] * hit * magusTriggerHits[i] * magusTriggerBoost[i];
         if (i == 0) {
             r.averageHit = hit;
             r.critChance = chance;

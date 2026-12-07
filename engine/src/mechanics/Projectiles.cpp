@@ -9,6 +9,15 @@ namespace tob::calc {
 // out; Homing Frost Bolt adds a bolt per 2 Quantity (its card). Of those, the dummy takes them all only with a
 // Shotgun Effect (the card's falloff, or a support's), later ones at (100 - falloff)% (confirmed); otherwise one.
 // Config var "projectiles hitting the dummy" caps it (spread, angles).
+// A Parabolic skill's Splits (Grenade caps them), set before any damage is read: Grenade's "for every +1 Split
+// Quantity" reads them.
+void CalcContext::splitCount() {
+    if (!(s.tags & bit(SkillTag::Parabolic))) return;
+    splitQuantity = flagSet("CannotSplit") ? 0.0 : std::max(0.0, base("SplitQuantity"));
+    if (const double cap = base("SplitQuantityMax"); cap > 0.0) splitQuantity = std::min(splitQuantity, cap);
+    cfg.vars.try_emplace("split quantity", splitQuantity);
+}
+
 void CalcContext::projectileCount() {
     double fired = s.projectiles.base;
     // Eruption skills: the hits of one eruption ("Each wave rains down 3 Comet(s)"). Fallen Star's Comets fall anywhere in
@@ -69,8 +78,45 @@ void CalcContext::projectileCount() {
     if (throwsBombs) {
         const double aimed = flagSet("BombsAimed") ? projectiles : std::min(projectiles, 1.0);
         projectiles = std::clamp(cfg.varOr("bomb projectiles hitting the dummy", aimed), 1.0, projectiles);
-    } else if (const auto cap = cfg.var("projectiles hitting the dummy")) {
-        projectiles = std::clamp(*cap, 1.0, projectiles);
+    } else {
+        // Bombard's shells auto-aim (owner's clips, 2026-12-07: 4 numbers a cast on one dummy, each a shell and its explosion).
+        if (s.projectiles.autoAim) {
+            if (flagSet("SingleShell")) fired = 1.0;   // Cannon: "only attacks once"
+            else fired += std::max(0.0, base("ExtraShells"));   // Guided: one more shell a cast
+            projectiles = fired;
+        }
+        if (const auto cap = cfg.var("projectiles hitting the dummy")) projectiles = std::clamp(*cap, 1.0, projectiles);
+        // Parabolic Splits (tlidb's Parabolic manual; owner's Bombard clips, 2026-12-07): on landing a projectile fires one
+        // identical projectile per Split, 4 m away, which does not split again; on the dummy they all land (both clips:
+        // 2 pieces a shell, Cannon's landing together), each at the card's "after splitting" damage (Bombard's -50%).
+        // Config "split projectiles hitting the dummy" (per projectile) lowers it. ASSUMED: a piece rolls no crit of its own
+        // and counts as one hit's worth of its share (its ailments too).
+        if (s.tags & bit(SkillTag::Parabolic)) {
+            const double splits = splitQuantity;
+            if (splits > 0.0) {
+                const auto land = [&](double n) { return std::clamp(cfg.varOr("split projectiles hitting the dummy", n), 0.0, n); };
+                double landing = land(splits);
+                // Fission: one use every cooldown (or every use, if slower) has its Splits doubled. ASSUMED: the
+                // cooldown is not shortened by Cooldown Recovery Speed.
+                // An attack's rate is worked out later (attackDps): read it here from one strike (ASSUMED close enough:
+                // later speed buffs such as Frantic Shadow's are left out).
+                const auto uses = [&] {
+                    if (!(s.tags & bit(SkillTag::Attack)) || build.weapons.empty()) return r.castsPerSecond;
+                    weaponHands();   // set again by attackDps
+                    const double time = strike(false).time;
+                    return time > 0.0 ? 1.0 / time : 0.0;
+                };
+                if (const double every = base("SplitDoublingInterval"), rate = every > 0.0 ? uses() : 0.0; rate > 0.0) {
+                    const double doubled = std::min(1.0, 1.0 / (every * rate));
+                    landing = (1.0 - doubled) * landing + doubled * land(2.0 * splits);
+                    r.breakdown.add("Speed", std::format("Fission: {:.0f}% of uses split twice as much", doubled * 100.0));
+                }
+                const double share = std::max(0.0, 1.0 + base("SplitPieceDamage") / 100.0);
+                r.breakdown.add("Speed", std::format("{:g} Splits: {:g} pieces a projectile land, each {:.0f}% of it", splits,
+                                                     landing, share * 100.0));
+                projectiles *= 1.0 + landing * share;
+            }
+        }
     }
     // Psionic Missile (owner, 2026-12-07): its missiles scatter at random around the target, so all of them land by
     // default and Config "psionic missiles hitting the dummy" lowers it; Emission's "always land dispersed" leaves the
@@ -105,7 +151,7 @@ void CalcContext::projectileCount() {
     if (fired > 1.0)
         r.breakdown.add("Speed", std::format("{:g} projectiles fired, {:g} hit the dummy{}", fired, projectiles,
                                              shotgun ? std::format(" (Shotgun Effect, later ones at {:g}%)", 100.0 - falloffPct)
-                                                     : " (no Shotgun Effect)"));
+                                                     : s.projectiles.autoAim ? " (auto-aimed, all at full)" : " (no Shotgun Effect)"));
     r.doubleDamageChance = std::min(1.0, base("DoubleDamageChance") / 100.0);
     r.tripleDamageChance = std::clamp(base("TripleDamageChance") / 100.0, 0.0, 1.0);
     r.quadrupleShare = flagSet("QuadrupleFromOverflow") ? std::clamp(base("DoubleDamageChance") / 100.0 - 1.0, 0.0, 1.0) : 0.0;
@@ -166,6 +212,12 @@ void CalcContext::projectileHits() {
     } else if (s.projectiles.jumpsRepeat && jumps > 0.0) {
         r.hitsPerCast += jumps * laterHit;
         r.breakdown.add("Speed", std::format("{:g} Jumps back at the dummy, x{:.2f} each", jumps, laterHit));
+    } else if (flagSet("JumpOffGround") && jumps >= 2.0) {
+        // Ice Lances: Rebound (owner, 2026-12-07): off the ground, back at the dummy, off the ground...: every second Jump
+        // hits it again, at the card's Shotgun falloff.
+        const double back = std::floor(jumps / 2.0 + 1e-9);
+        r.hitsPerCast += back * laterHit;
+        r.breakdown.add("Speed", std::format("Rebound: {:g} Jumps, {:g} back at the dummy off the ground, x{:.2f} each", jumps, back, laterHit));
     }
     // Returning Projectiles that "hit the enemies on their path again" (owner, 2026-11-03): the projectiles that landed
     // come back as new projectiles, one at full damage and the rest at the Shotgun falloff, so the cast's hits come twice;

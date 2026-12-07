@@ -149,6 +149,7 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
                 if (*mask == bit(t)) s.damageType = t;
         }
     }
+    s.swampMoves = text.find("shadow shot moves the existing swamp terra") != std::string::npos;
     if (std::regex_search(text, m, kDeals)) {
         s.baseMin = std::stod(m[1].str());
         s.baseMax = std::stod(m[2].str());
@@ -348,6 +349,10 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     // Dawn (forks).
     static const std::regex kBaseProjectiles(R"(fires (\d+) projectile(?:s|\(s\))? (?:in its base state|in a row))");
     if (std::regex_search(text, m, kBaseProjectiles)) s.projectiles.base = std::stod(m[1].str());
+    if (card.contains("description") && !card["description"].empty() && card["description"][0].is_array())
+        for (const auto& l : card["description"][0])
+            if (l.is_string() && normalizeText(l.get<std::string>()).find("that auto-aim random enemies") != std::string::npos)
+                s.projectiles.autoAim = true;
     static const std::regex kCannotReturn(
         R"((?:projectiles|projectiles fired by this skill|projectiles of this skill) cannot (?:penetrate, jump, (?:or )?)?return|)"
         R"(projectiles launched by this skill are not affected by penetrate, jump, or return effects|)"
@@ -382,8 +387,10 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     static const std::set<std::string> kOwnCount = {"Ring of Blades", "Icebound Beam", "Inexhaustible Barrage",
                                                     "Forking Thunder", "Moon's Dawn", "Corrosion Focus",
                                                     "Precise: Corrosion Focus"};
-    s.projectiles.quantityApplies = (s.tags & bit(SkillTag::Projectile)) && !std::regex_search(text, kNoQuantity) &&
-                                  !kOwnCount.contains(s.name);
+    // Parabolic skills (tlidb's Parabolic manual): "The Projectile Quantity of Parabolic Skills isn't affected by Quantity
+    // bonuses, but every +1 Projectile Quantity increases the Skill Area of Parabolic Skills by +20%" (no DPS effect here).
+    s.projectiles.quantityApplies = (s.tags & bit(SkillTag::Projectile)) && !(s.tags & bit(SkillTag::Parabolic)) &&
+                                  !std::regex_search(text, kNoQuantity) && !kOwnCount.contains(s.name);
     static const std::regex kCondense(R"(base condensation time: (\d+(?:\.\d+)?)s)");
     if (std::regex_search(text, m, kCondense)) s.projectiles.condensationTime = std::stod(m[1].str());
     static const std::regex kEfficiency(R"(cast speed affects .*?condensation time at (\d+(?:\.\d+)?)% efficiency)");
@@ -408,7 +415,8 @@ void canvasFixedLines(BuildState& b, const nlohmann::json& card, const nlohmann:
         const std::string text = l.get<std::string>();
         for (std::sregex_token_iterator it(text.begin(), text.end(), kJoin, -1), end; it != end; ++it) held.insert(shape(*it));
     }
-    static const std::regex kStarBonus(R"(^\+\d+% additional damage for the supported skill$)", std::regex::icase);
+    // A minion skill's canvas words it "+20% additional damage for Minions summoned by the supported skill" (2026-12-07).
+    static const std::regex kStarBonus(R"(^\+\d+% additional damage for (?:minions summoned by )?the supported skill$)", std::regex::icase);
     for (const auto& l : description[0]) {
         if (!l.is_string()) continue;
         const std::string line = l.get<std::string>();
@@ -504,10 +512,15 @@ void loadSupports(BuildState& b, const GameData& data, const nlohmann::json& sup
         }
         if (sup.contains("stars")) {
             int stars = std::clamp(sup.value("stars", 1), 1, 5);
+            // The star bonus in the card's words: a minion skill's canvas gives it to "Minions summoned by the supported skill".
+            bool forMinions = false;
+            if (card && card->contains("description") && !(*card)["description"].empty() && (*card)["description"][0].is_array())
+                for (const auto& l : (*card)["description"][0])
+                    forMinions = forMinions || (l.is_string() && l.get<std::string>().find("additional damage for Minions summoned by the supported skill") != std::string::npos);
             if (kCanvasStarDamage[stars] > 0)
                 addLine(b, "+" + std::to_string(static_cast<int>(kCanvasStarDamage[stars])) +
-                               "% additional damage for the supported skill",
-                        source, {.scope = skill});
+                               (forMinions ? "% additional damage for Minions summoned by the supported skill" : "% additional damage for the supported skill"),
+                        source, {.scope = skill, .minions = minions});
             addLines(b, arr(sup, "lines"), source, {.scope = skill, .minions = minions});
             if (card) canvasFixedLines(b, *card, sup, source, skill, minions);
             continue;
@@ -1906,6 +1919,42 @@ void LoadContext::intervalMedium() {
 // Lock On (owner, 2026-12-07): the dummy is Locked On only while a Track with "Always Locks On" (its T1 roll; T2 rolls
 // "Removes Lock On" instead) supports one of the build's skills; then every Track's trigger fires on it. Config flag
 // "enemy locked on" sets it.
+// Frost Terras under the dummy (owner, 2026-12-07): a slotted Frost Terra, or Ice Lances: Permafrost's on the main
+// skill, puts the dummy on one ("enemy on a frost terra", Ice Corrosion's Slow); Permafrost's Terra inflicts its
+// Frostbite as another skill's would.
+void LoadContext::frostTerraSources() {
+    for (const auto& s : skills.value("active", nlohmann::json::array()))
+        if (s.is_object() && s.value("name", "") == "Frost Terra") b.config.flags.try_emplace("enemy on a frost terra", true);
+    const EvalContext mainCtx{b.main.tags, 0, &b.config, b.main.name, nullptr};
+    for (const Mod& m : b.mods.mods())
+        if (m.stat == "PermafrostInterval" && b.mods.applies(m, mainCtx)) {
+            b.config.flags.try_emplace("enemy on a frost terra", true);
+            if (std::ranges::find(b.externalAilments, "Frostbite") == b.externalAilments.end()) b.externalAilments.push_back("Frostbite");
+            break;
+        }
+}
+
+// Shadow Swamp (owner, 2026-12-07): Shadow Shot's damage at the Swamp's level row, for Splatter's Shadow Shots (scaled by
+// the Swamp's lines, CalcContext::shadowSwampHits), and whether Shadow Shot is slotted (it moves the Swamp).
+void LoadContext::shadowSwampSources() {
+    if (!b.main.swampMoves) return;
+    bool slotted = false;
+    for (const auto& s : skills.value("active", nlohmann::json::array()))
+        slotted = slotted || (s.is_object() && s.value("name", "") == "Shadow Shot");
+    b.config.flags.try_emplace("shadow shot slotted", slotted);
+    const nlohmann::json* card = data.skill("Shadow Shot");
+    if (!card) return;
+    static const std::regex kDeals(R"(deals (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?) )");
+    for (const auto& l : levelText(*card, std::clamp(b.main.level, 1, kBaseSkillLevel))) {
+        const std::string line = normalizeText(l.get<std::string>());
+        if (std::smatch m; std::regex_search(line, m, kDeals)) {
+            b.main.shadowShotMin = std::stod(m[1].str());
+            b.main.shadowShotMax = std::stod(m[2].str());
+            break;
+        }
+    }
+}
+
 void LoadContext::lockOn() {
     bool locked = false;
     for (const auto& slot : skills.value("active", nlohmann::json::array())) {

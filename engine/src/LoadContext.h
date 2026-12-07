@@ -150,6 +150,8 @@ struct LoadContext {
     void spellBurstSkillUses();
     void fullDpsNumbed();
     void lockOn();
+    void frostTerraSources();
+    void shadowSwampSources();
     void intervalMedium();
     void handMobilitySkill();
     void otherSentries();

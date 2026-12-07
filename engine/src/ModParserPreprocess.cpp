@@ -835,6 +835,18 @@ TOB_NOINLINE void rewriteWordings(std::string& s, ParseResult& result) {
         result.playerBuff = true;
         result.effectStat = "OriginEffect";
     }
+    // Plague Source: "Origin of Spirit Magus provided by the supported skill gains an additional effect: +4.6% additional
+    // Erosion Damage": one more line of the Origin, on you, scaled as the Origin is (owner, 2026-12-07). Lines for the Magi
+    // (Wicked's "... for all Spirit Magi") stay as they are.
+    static const Re kOriginExtra = re(R"(^origin of spirit magus provided by the supported skill gains an additional effect: (.+)$)");
+    if (std::smatch om; rxMatch(s, om, kOriginExtra)) {
+        // Wicked's "... for all Spirit Magi" lines reach every Magus in the build, not only the supported skill's (owner,
+        // 2026-12-07); its conversion is not scaled by Origin Effect, its damage line is (CalcContext::troopMods).
+        const bool conversion = om[1].str().starts_with("converts ");
+        s = std::string(om[1].str());
+        result.playerBuff = true;
+        if (!conversion) result.effectStat = "OriginEffect";
+    }
     // Modularization: Sever (Noble): "+1.2% additional damage for the summoner when there is at least 1 Minion summoned
     // by the supported skill", a buff on you. The Module's minion is always there (owner, 2026-10-28).
     static const Re kSummonerBuff =

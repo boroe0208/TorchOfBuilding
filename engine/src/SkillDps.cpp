@@ -83,7 +83,7 @@ bool isModelledStat(std::string_view stat) {
         "InflictIntimidated", "IntimidatingEffect", "LuckyDamage", "VeryLuckyDamage", "OffHandMerge", "ReplaceMainSkill", "SupportMainSkill", "HitDamageTaken", "DotDamageTaken", "AilmentDoubleChance", "AilmentDamageOnCrit", "ElementalPenToErosion", "MainHandToSpells", "MainHandCritToSpells", "AilmentDamagePerChance", "BlessingEffect", "WarcryInstant", "AfflictionExtraTaken", "AfflictionInitial", "AfflictionToFireHit", "TriggeredSkill", "MaxCurses", "MysticSpread", "CastSpeedToBurstCharge", "ElixirEffect", "ElixirDuration", "ElixirChargingProgress", "ElixirEffectFromLife", "ScentBottleSlot", "PreparesSkill", "PreparedEffectShare", "PrepareInterval", "MaxDamage", "MinDamage", "GainAs",
         "ComboFinisherAmplification", "ComboPointsPerStarter", "ComboFinisherCharges", "MaxEnergy", "ClonesPerEnemy", "ClonesPerEnemyMax",
         "SteepStrikeAfterMoving", "SteepTriggerPerExcess", "SteepTriggerDamage", "BladesAtOnce", "MaxBladesPerQuantity", "MaxBladesFromQuantity",
-        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks",
+        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "SplitQuantity", "SplitQuantityMax", "SplitDoublingInterval", "InflictDebuff", "CannotSplit", "SplitPieceDamage", "SingleShell", "ExtraShells", "MaxSummonableFixed", "MaxSpiritMagiWhileOut", "MagusEmpowerDuration", "MagusTriggerInterval", "MagusTriggersUltimate", "MagusTriggerIntervalAdd", "MagusTriggerCastSpeed", "SwampMoveDotPerCharge", "SwampMoveDot", "SplatterInterval", "SplatterDamage", "StillWater", "SkillDotDamage", "JumpOffGround", "PermafrostInterval", "PermafrostDuration", "FrostTerraStacks", "TerraQuantity", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks",
         "EmpowerEffect", "OriginEffect", "MaxCharges", "InflictEnhancedMark", "InflictNumbedOnLightningHit",
         "FocusBlessingSourceTangle", "FocusBlessingSourceSpellBurst",
         // Defences (Defence.cpp), read by "for every 100 Max Mana" style lines.
@@ -159,6 +159,8 @@ SkillDpsResult calc::CalcContext::runSteps() {
     miraculousSkills();   // Blessings.cpp
     unsulliedBlade();   // Rosa.cpp
     situationDefaults();   // Context.cpp
+    frostTerraOnEnemy();   // Terra.cpp
+    shadowSwampMoves();   // Terra.cpp
     escapistBombs();   // Escapist.cpp
     // Dance of the Deep: "Non-Main Terra Skill cannot deal damage" (a Terra skill ticked for Full DPS that is not the main one).
     if ((s.tags & bit(SkillTag::Terra)) && !isMain && flagSet("NonMainTerraNoDamage")) {
@@ -177,6 +179,7 @@ SkillDpsResult calc::CalcContext::runSteps() {
     damageRolls();   // Hit.cpp
     collectConversions();   // Hit.cpp
     weaponSituation();   // Context.cpp
+    splitCount();   // Projectiles.cpp
     tangleCount();   // Tangles.cpp
     blessingSources();   // Blessings.cpp
     characterTiming();   // Context.cpp
@@ -267,6 +270,7 @@ SkillDpsResult calc::CalcContext::runSteps() {
     machineHits();   // Escapist.cpp
     channelledParts();   // Channelling.cpp
     if (channelled && (s.tags & bit(SkillTag::Spell))) channelledSpell();   // Channelling.cpp
+    shadowSwampHits();   // Terra.cpp
     spellDps();   // Hit.cpp
     return std::move(r);
 }

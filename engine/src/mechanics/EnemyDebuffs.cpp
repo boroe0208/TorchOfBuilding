@@ -115,6 +115,8 @@ void CalcContext::crowdControl() {
     if (enemyGets("InflictSlow") && !cfg.flags.contains("slowed")) cfg.flags["slowed"] = true;
     if (enemyGets("InflictBlind") && !cfg.flags.contains("blinded")) cfg.flags["blinded"] = true;
     if (enemyGets("InflictTaunt") && !cfg.flags.contains("taunted")) cfg.flags["taunted"] = true;
+    // Smokescreen's debuff (no effect of its own): the enemy is Debuffed for "... to debuffed enemies".
+    if (enemyGets("InflictDebuff") && !cfg.flags.contains("debuffed")) cfg.flags["debuffed"] = true;
     // Crowd Control types on the enemy (tlidb: Frostbite, Freeze, Paralysis, Knockback, Weaken, Slow, Taunt, Blinding):
     // those the build inflicts, and the rest from the Config.
     if (!cfg.var("crowd control types")) {

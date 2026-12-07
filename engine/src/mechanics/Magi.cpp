@@ -162,6 +162,79 @@ void CalcContext::fullBloom() {
 // Euphoria (Frost Release; owner's clip, 2026-11-04): each hit of the Magus' other skills takes a step, x1.81 down to
 // x1.21 at Lv. 20's 81% and 15, so the bonus is the steps' sum over the hits of a cycle. They all land inside its
 // Cold Penetration, which the average buff counts at its uptime: `together` puts that right.
+// Summon Erosion Magus' canvas supports (owner, 2026-12-07). While the Empower Skill's buff is up (its uses x its duration),
+// Frequent Quake triggers a skill on the dummy every N s, on top of the Magus' own uses and taking none of its time: the
+// Base or Enhanced Skill by the Enhanced chance (a triggered Enhanced lands its card's hits once, not a proc's), or with
+// Malignant the Ultimate (+1 s to the interval; no Full Bloom needed, no cooldown of its own, its Stage 4 +50% from the
+// Empower). Malady: the interval over the triggered skill's cast speed gain on its card, averaged by the Enhanced chance.
+// The Empower's own "triggers ... when taking damage" never fires on the dummy (owner's clip, 2026-11-04). Triggered uses
+// get the Empower's damage buffs in full, not their averaged share. ASSUMED: they add no ailment rolls.
+void CalcContext::magusTriggers() {
+    magusTriggered.assign(n, 0.0);
+    magusTriggerHits.assign(n, 0.0);
+    magusTriggerBoost.assign(n, 1.0);
+    if (!magus) return;
+    double interval = 0.0, added = 0.0;
+    bool ultimate = false, bySpeed = false;
+    for (const Mod& m : db.mods()) {
+        if (m.skillScope != s.name) continue;
+        if (m.stat == "MagusTriggerInterval") interval = m.value;
+        if (m.stat == "MagusTriggerIntervalAdd") added += m.value;
+        if (m.stat == "MagusTriggersUltimate") ultimate = true;
+        if (m.stat == "MagusTriggerCastSpeed") bySpeed = true;
+    }
+    std::size_t empower = n;
+    for (std::size_t i = 0; i < n; ++i)
+        if (s.minions.skills[i].empower) empower = i;
+    if (interval <= 0.0 || empower == n) return;
+    const MainSkill::MinionSkill& e = s.minions.skills[empower];
+    const double uptime = std::min(1.0, perSecond[empower] * e.euphoriaSeconds);
+    if (uptime <= 0.0) return;
+    // Which skills a trigger can be, and each one's share.
+    std::vector<double> share(n, 0.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        const MainSkill::MinionSkill& ms = s.minions.skills[i];
+        if (ultimate) share[i] = ms.ultimate ? 1.0 : 0.0;
+        else if (!ms.empower && !ms.ultimate && !ms.withSummon && !ms.selfDestruct && ms.cooldown <= 0.0)
+            share[i] = ms.enhanced ? enhancedChance : 1.0 - enhancedChance;
+    }
+    double average = 0.0, total = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (share[i] <= 0.0) continue;
+        const MainSkill::MinionSkill& ms = s.minions.skills[i];
+        const double gain = bySpeed && ms.castSpeed > 0.0 ? std::max(1e-9, speeds[i] / ms.castSpeed) : 1.0;
+        average += share[i] * (interval + added) / gain;
+        total += share[i];
+    }
+    if (average <= 0.0 || total <= 0.0) return;
+    const double rate = total / average * uptime;   // triggers a second, over the fight
+    // The Empower's damage buffs, in full while it is up: their full value over the averaged one already in troopDb.
+    double effect = 1.0;
+    {
+        const EvalContext ec = skillCtx(e);
+        effect = (1.0 + troopDb.sum(ModType::Increased, {"EmpowerEffect"}, ec) / 100.0) * troopDb.more({"EmpowerEffect"}, ec);
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        if (share[i] <= 0.0) continue;
+        const MainSkill::MinionSkill& ms = s.minions.skills[i];
+        magusTriggered[i] = rate * share[i] / total;
+        magusTriggerHits[i] = ms.enhanced ? ms.sharedHits : ms.hits;
+        EvalContext tc = skillCtx(ms);
+        tc.damageTypes = bit(ms.damageType);
+        for (Mod m : e.buffs) {
+            if (m.type != ModType::Additional || (m.stat != "Damage" && m.stat != "HitDamage")) continue;
+            m.requiredTags |= troopTags;
+            m.castBuffSeconds = 0.0;
+            if (!troopDb.applies(m, tc)) continue;
+            const double full = m.value * effect / 100.0;
+            magusTriggerBoost[i] *= (1.0 + full) / (1.0 + full * uptime);
+        }
+        r.breakdown.add("Troops", std::format("{} triggered while {} lasts ({:.0f}% of the time): {:.3g} a second, {:.3g} hits each{}",
+                                              ms.name, e.name, uptime * 100.0, magusTriggered[i], magusTriggerHits[i],
+                                              magusTriggerBoost[i] > 1.0 ? std::format(", its buffs in full x{:.3f}", magusTriggerBoost[i]) : ""));
+    }
+}
+
 void CalcContext::euphoria() {
     for (std::size_t i = 0; i < n; ++i) {
         const MainSkill::MinionSkill& ms = s.minions.skills[i];

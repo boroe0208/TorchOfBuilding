@@ -269,6 +269,8 @@ void load::LoadContext::run() {
     activeSkillCards();   // Skills.cpp
     mainSkillTags();   // Skills.cpp
     lockOn();   // Skills.cpp
+    frostTerraSources();   // Skills.cpp
+    shadowSwampSources();   // Skills.cpp
     intervalMedium();   // Skills.cpp
     handMobilitySkill();   // Skills.cpp
     alternateSpacetime();   // Hero.cpp

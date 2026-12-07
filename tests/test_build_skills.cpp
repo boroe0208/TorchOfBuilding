@@ -2227,3 +2227,121 @@ TEST_CASE("Hound's Fangs: a Massive Fang with every 10th cast's Small Fang; Voll
     CHECK(run(nullptr, pounce, {"+115% additional Damage for Massive Fangs against Elites"}).hitsPerCast ==
           Approx((10.0 + massive * 2.15) / 10.0));
 }
+
+TEST_CASE("Ice Lances: Rebound, Bounce, Permafrost and Ice Corrosion") {
+    // Owner, 2026-12-07. Rebound: every second Jump comes back at the dummy off the ground, at 20% (its 80% falloff).
+    // Bounce: x1.06 for every Jump the build has, Rebound or not. Permafrost: a Frost Terra under the dummy (its
+    // Frostbite too); the bonus against enemies on one stacks by the Frost Terras up at once (1, +1 a Terra Quantity).
+    // Ice Corrosion: Slow on the dummy on a Frost Terra.
+    auto run = [](const char* third, const char* fifth, nlohmann::json fifthLines, std::initializer_list<const char*> lines,
+                  const nlohmann::json& flagsOff = nlohmann::json::array()) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (third) supports[2] = {{"name", third}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+        if (fifth) supports[4] = {{"name", fifth}, {"stars", 1}, {"lines", fifthLines}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Ice Lances";
+        build["skills"]["active"] = {{{"name", "Ice Lances"}, {"supports", supports}}};
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        if (!flagsOff.empty()) build["config"]["flags_off"] = flagsOff;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Ice Lances") != std::string::npos || l.source.find("Extra") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    const char* rebound = "Ice Lances: Rebound (Magnificent)";
+    const char* corrosion = "Ice Lances: Ice Corrosion (Magnificent)";
+    const char* bounce = "Ice Lances: Bounce (Noble)";
+    const char* permafrost = "Ice Lances: Permafrost (Noble)";
+    const nlohmann::json none = nlohmann::json::array();
+    CHECK(run(nullptr, nullptr, none, {}).hitsPerCast == Approx(1.0));
+    CHECK(run(nullptr, nullptr, none, {"+1 Jumps"}).hitsPerCast == Approx(1.0));          // cannot hit the same enemy
+    CHECK(run(rebound, nullptr, none, {}).hitsPerCast == Approx(1.0));                   // its 1 Jump goes to the ground
+    CHECK(run(rebound, nullptr, none, {"+1 Jumps"}).hitsPerCast == Approx(1.2));
+    CHECK(run(rebound, nullptr, none, {"+3 Jumps"}).hitsPerCast == Approx(1.4));
+    CHECK(run(nullptr, bounce, none, {"+2 Jumps"}).hitDps / run(nullptr, bounce, none, {}).hitDps == Approx(1.06 * 1.06));
+    const char* onTerra = "The supported skill deals +56% additional damage to enemies on a Frost Terra";
+    const SkillDpsResult frost = run(nullptr, permafrost, {onTerra}, {});
+    CHECK(frost.frostbiteRating > 0.0);
+    const SkillDpsResult off = run(nullptr, permafrost, {onTerra}, {}, {"enemy on a frost terra"});
+    CHECK(frost.hitDps / off.hitDps == Approx(1.56));
+    // +1 Terra Quantity: 2 Frost Terras fit in ~10 s at one each 1.5 s.
+    CHECK(run(nullptr, permafrost, {onTerra}, {"+1 Terra Quantity"}).hitDps / off.hitDps == Approx(2.12).epsilon(0.002));
+    const char* slowed = "+10% additional damage against Slowed enemies";
+    CHECK(run(corrosion, permafrost, {onTerra}, {slowed}).hitDps / run(corrosion, permafrost, {onTerra}, {}).hitDps == Approx(1.1));
+    CHECK(run(corrosion, nullptr, none, {slowed}).hitDps == Approx(run(corrosion, nullptr, none, {}).hitDps));   // no Frost Terra
+}
+
+TEST_CASE("Shadow Swamp: moves, Splatter, Overlapping Waves, Gushing Spring and Still Water") {
+    // Owner, 2026-12-07. The Swamp moves only on a Shadow Shot hit (a slotted Shadow Shot's or Splatter's), at most every
+    // 0.5 s, each move another explosion; the move bonus is +26% additional Damage Over Time per Terra Charge the cast
+    // used (1), Gushing Spring's +17% added to it; Still Water never moves but holds the bonus at its max. Splatter: one
+    // Shadow Shot of each 0.2 s volley hits, at -90%. Overlapping Waves: +2.2% per Shadow Shot hit in the last 4 s.
+    auto run = [](const char* third, const char* fifth, nlohmann::json fifthLines, bool shadowShot,
+                  std::initializer_list<const char*> lines, const nlohmann::json& vars = nlohmann::json::object()) {
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (third) supports[2] = {{"name", third}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+        if (fifth) supports[4] = {{"name", fifth}, {"stars", 1}, {"lines", fifthLines}};
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Shadow Swamp";
+        build["skills"]["active"] = {{{"name", "Shadow Swamp"}, {"supports", supports}}};
+        if (shadowShot) build["skills"]["active"].push_back({{"name", "Shadow Shot"}, {"supports", nlohmann::json::array()}});
+        build["extra_lines"] = nlohmann::json::array();
+        for (const char* l : lines) build["extra_lines"].push_back(l);
+        if (!vars.empty()) build["config"]["vars"] = vars;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Shadow Swamp") != std::string::npos || l.source.find("Extra") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    auto swampDot = [](const SkillDpsResult& r) {
+        for (const AilmentDps& a : r.ailments)
+            if (a.name == "Shadow Swamp") return a.dps;
+        return 0.0;
+    };
+    const char* splatter = "Shadow Swamp: Splatter (Magnificent)";
+    const char* gushing = "Shadow Swamp: Gushing Spring (Magnificent)";
+    const char* waves = "Shadow Swamp: Overlapping Waves (Noble)";
+    const char* still = "Shadow Swamp: Still Water (Noble)";
+    const nlohmann::json none = nlohmann::json::array();
+    const SkillDpsResult plain = run(nullptr, nullptr, none, false, {});
+    const double casts = plain.castsPerSecond;
+    REQUIRE(swampDot(plain) > 0.0);
+    // Weakened under the Swamp.
+    CHECK(run(nullptr, nullptr, none, false, {"+10% additional damage against Weakened enemies"}).hitDps / plain.hitDps == Approx(1.1));
+    // A slotted Shadow Shot moves it twice a second: two more explosions a second, the move bonus on.
+    const SkillDpsResult shot = run(nullptr, nullptr, none, true, {});
+    CHECK(shot.hitDps / plain.hitDps == Approx((casts + 2.0) / casts));
+    CHECK(swampDot(shot) / swampDot(plain) == Approx(1.26));
+    CHECK(run(nullptr, nullptr, none, true, {}, {{"shadow swamp moves per second", 1}}).hitDps / plain.hitDps ==
+          Approx((casts + 1.0) / casts));
+    // Splatter: its 5 Shadow Shots a second (564-846 at -90%, against the 401 explosion) also move it.
+    const SkillDpsResult splat = run(splatter, nullptr, none, false, {});
+    CHECK(splat.hitDps / plain.hitDps == Approx((casts + 2.0 + 5.0 * 70.5 / 401.0) / casts));
+    CHECK(swampDot(splat) / swampDot(plain) == Approx(1.26));
+    // Overlapping Waves: 20 Shadow Shot hits in 4 s from Splatter, 28 with a slotted Shadow Shot too.
+    const char* wave = "For every time the enemy has been hit by Shadow Shot recently, the supported skill deals +2.2% additional "
+                       "damage to it. Stacks up to 66 times";
+    CHECK(run(splatter, waves, {wave}, false, {}).hitDps / splat.hitDps == Approx(1.44));
+    CHECK(run(splatter, waves, {wave}, true, {}).hitDps / splat.hitDps == Approx(1.616));
+    CHECK(run(nullptr, waves, {wave}, false, {}).hitDps == Approx(plain.hitDps));
+    // Gushing Spring: +17% added to the move bonus while it moves.
+    const char* gush = "Whenever the Swamp Terra generated by the supported skill moves, +17% additional Damage Over Time (does not "
+                       "apply to Ailment Damage). This effect stacks with the Base Movement Bonus";
+    CHECK(swampDot(run(gushing, nullptr, none, true, {})) / swampDot(plain) == Approx(1.26));   // no tier line
+    CHECK(swampDot(run(nullptr, still, none, false, {})) / swampDot(plain) == Approx(1.26));   // Still Water alone
+    // Still Water: no moves even with Shadow Shot slotted, the bonus at its max (Gushing Spring's too once it has its line).
+    const SkillDpsResult held = run(gushing, still, none, true, {});
+    CHECK(held.hitDps / plain.hitDps == Approx(1.0));
+    CHECK(swampDot(held) / swampDot(plain) == Approx(1.26));
+    nlohmann::json gushLines = {gush};
+    CHECK(swampDot(run(nullptr, gushing, gushLines, true, {})) / swampDot(plain) == Approx(1.43));
+    CHECK(swampDot(run(still, gushing, gushLines, true, {})) / swampDot(plain) == Approx(1.43));
+    CHECK(run(still, gushing, gushLines, true, {}).hitDps == Approx(plain.hitDps));
+}

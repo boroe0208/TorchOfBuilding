@@ -1023,3 +1023,108 @@ TEST_CASE("Friend of Spirit Magi raises its Magus' Origin with 2 kinds of Spirit
     fewer["config"]["vars"]["spirit magus types"] = 1;
     CHECK(crit(fewer) == Approx(plain));
 }
+
+TEST_CASE("Summon Erosion Magus canvas supports: Frequent Quake, Malignant, Malady, Plague Source (owner, 2026-12-07)") {
+    // Stage 4 (30% Enhanced chance): Withering Payback every 11 s (13 Scattered Muds of 0.8 s, then its 0.6 s cast), up 6 s
+    // of it (54.5%). Its own "triggers ... when taking damage" never fires on the dummy.
+    auto run = [](nlohmann::json supports, const char* main = "Summon Erosion Magus") {
+        nlohmann::json build = attackBuild(false, false);
+        const nlohmann::json magus = {{"name", "Summon Erosion Magus"}, {"level", 20}, {"supports", supports}};
+        build["skills"]["main"] = main;
+        if (std::string(main) == "Summon Erosion Magus") build["skills"]["active"][0] = magus;
+        else build["skills"]["active"] = {{{"name", main}, {"supports", nlohmann::json::array()}}, magus};
+        build["config"]["vars"]["spirit magus growth"] = 400;
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Erosion Magus") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    auto said = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("Troops"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    auto sup = [](const char* name, int stars, nlohmann::json lines) {
+        return nlohmann::json{{"name", std::string("Summon Erosion Magus: ") + name}, {"stars", stars}, {"lines", lines}};
+    };
+    const nlohmann::json none = nlohmann::json::array();
+    auto slots = [](const nlohmann::json& third, const nlohmann::json& fifth) {
+        return nlohmann::json{nullptr, nullptr, third, nullptr, fifth};
+    };
+    const SkillDpsResult plain = run(nlohmann::json::array());
+    CHECK_FALSE(said(plain, "triggered while"));
+    // The card's "+20% additional damage for Minions summoned by the supported skill" is the 5-star bonus, not a fixed line;
+    // Plague Source's Origin line is yours, not the Magi's.
+    const char* sealed = "-50% Sealed Mana Compensation for the supported skill";
+    const char* origin = "Origin of Spirit Magus provided by the supported skill gains an additional effect: +4.6% additional Erosion Damage";
+    CHECK(run(slots(sup("Plague Source (Magnificent)", 1, {origin, sealed}), nullptr)).dps == Approx(plain.dps));
+    CHECK(run(slots(sup("Plague Source (Magnificent)", 5, {origin, sealed}), nullptr)).dps == Approx(plain.dps * 1.2));
+    CHECK(run(slots(sup("Plague Source (Magnificent)", 1, {origin, sealed}), nullptr), "Shadow Swamp").hitDps ==
+          Approx(run(slots(nullptr, nullptr), "Shadow Swamp").hitDps * 1.046));
+    // Frequent Quake: every 0.4 s while it is up, 70% Scattered Mud, 30% Bleak Grass (its card's 2 hits); -20% duration: 4.8 s.
+    const SkillDpsResult quake = run(slots(sup("Frequent Quake (Magnificent)", 1, none), nullptr));
+    CHECK(said(quake, "Scattered Mud triggered while Withering Payback lasts (55% of the time): 0.955 a second, 1 hits each"));
+    CHECK(said(quake, "Bleak Grass triggered while Withering Payback lasts (55% of the time): 0.409 a second, 2 hits each"));
+    const char* shorter = "-20% additional duration for the Empower Skill of Minions summoned by the supported skill";
+    CHECK(said(run(slots(sup("Frequent Quake (Magnificent)", 1, {shorter}), nullptr)), "Scattered Mud triggered while Withering Payback lasts (44% of the time): 0.764"));
+    CHECK(quake.dps > plain.dps);
+    // Malignant: World of Thorns every 1.4 s instead, with the Empower's +20% Erosion and Stage 4 +50% Ultimate in full.
+    const SkillDpsResult malignant = run(slots(sup("Frequent Quake (Magnificent)", 1, none), sup("Malignant (Noble)", 1, none)));
+    CHECK(said(malignant, "World of Thorns triggered while Withering Payback lasts (55% of the time): 0.39 a second, 1 hits each, its buffs in full x1.275"));
+    CHECK_FALSE(said(malignant, "Scattered Mud triggered"));
+    CHECK(said(run(slots(nullptr, sup("Malignant (Noble)", 1, none))), "triggered while") == false);   // nothing to make an Ultimate
+    // Malady: the interval over each skill's cast speed gain; Bleak Grass's -20% makes its triggers 0.5 s: 0.43 s on average.
+    const SkillDpsResult malady = run(slots(sup("Frequent Quake (Magnificent)", 1, none), sup("Malady (Noble)", 1, none)));
+    CHECK(said(malady, "Scattered Mud triggered while Withering Payback lasts (55% of the time): 0.888 a second"));
+    CHECK(said(malady, "Bleak Grass triggered while Withering Payback lasts (55% of the time): 0.381 a second"));
+}
+
+TEST_CASE("Summon Erosion Magus: Wicked (owner, 2026-12-07)") {
+    // Its Magus uses only Scattered Mud; the skill summons exactly 1; +1 to the map's cap; its Origin converts every Magus'
+    // Physical and Elemental Damage to Erosion and gives every Magus +X% additional Erosion Damage per Spirit Magus in the map.
+    const char* perMinion = "Origin of Spirit Magus provided by the supported skill gains an additional effect: +2.5% additional "
+                            "Erosion Damage for all Spirit Magi for each Minion you have";
+    auto wicked = [](nlohmann::json lines) {
+        return nlohmann::json{{"name", "Summon Erosion Magus: Wicked (Magnificent)"}, {"stars", 1}, {"lines", lines}};
+    };
+    auto run = [](const char* main, nlohmann::json erosionSupports, std::initializer_list<const char*> ring = {}) {
+        nlohmann::json build = attackBuild(false, false);
+        const nlohmann::json erosion = {{"name", "Summon Erosion Magus"}, {"level", 20}, {"supports", erosionSupports}};
+        build["skills"]["main"] = main;
+        if (std::string(main) == "Summon Erosion Magus") build["skills"]["active"][0] = erosion;
+        else build["skills"]["active"] = {{{"name", main}, {"level", 20}, {"supports", nlohmann::json::array()}}, erosion};
+        build["config"]["vars"]["spirit magus growth"] = 400;
+        nlohmann::json item = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : ring) item["lines"].push_back(l);
+        build["items"].push_back(item);
+        const BuildState b = loadBuild(gameData(), build);
+        for (const LineReport& l : b.lines)
+            if (l.source.find("Wicked") != std::string::npos) {
+                INFO(l.line << " -> " << l.error);
+                CHECK(l.ok);
+            }
+        return calculateMainSkillDps(b);
+    };
+    auto said = [](const SkillDpsResult& r, const std::string& text) {
+        return std::ranges::any_of(r.breakdown.sections.at("Troops"), [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    auto slot = [](const nlohmann::json& s) { return nlohmann::json{nullptr, nullptr, s, nullptr, nullptr}; };
+    const nlohmann::json none = nlohmann::json::array();
+    const SkillDpsResult bare = run("Summon Erosion Magus", slot(wicked(none)));
+    CHECK(said(bare, "Enhanced Skill chance 0%"));
+    CHECK(said(bare, "Spirit Magi in the map (at most 3): Summon Erosion Magus 1"));
+    CHECK(said(run("Summon Erosion Magus", slot(nullptr)), "Enhanced Skill chance 30%"));
+    // Fixed at 1, past Elemental Duo's second Magus.
+    const nlohmann::json duo = {{{"name", "Elemental Duo"}}};
+    CHECK(said(run("Summon Erosion Magus", duo), "Summon Erosion Magus 2"));
+    CHECK(said(run("Summon Erosion Magus", {{{"name", "Elemental Duo"}}, nullptr, wicked(none)}), "Summon Erosion Magus 1"));
+    // +2.5% a Magus in the map: 1 here, 2 with a Fire Magus out too.
+    CHECK(run("Summon Erosion Magus", slot(wicked({perMinion}))).dps == Approx(bare.dps * 1.025));
+    const SkillDpsResult fire = run("Summon Fire Magus", slot(wicked(none)));
+    CHECK(run("Summon Fire Magus", slot(wicked({perMinion}))).dps == Approx(fire.dps * 1.05));
+    // The Fire Magus' damage is Erosion now: Minion Erosion Damage reaches it, as it does not without Wicked.
+    const char* erosionLine = "+50% Minion Erosion Damage";
+    CHECK(run("Summon Fire Magus", slot(nullptr), {erosionLine}).dps == Approx(run("Summon Fire Magus", slot(nullptr)).dps));
+    CHECK(run("Summon Fire Magus", slot(wicked(none)), {erosionLine}).dps > fire.dps * 1.2);
+}
