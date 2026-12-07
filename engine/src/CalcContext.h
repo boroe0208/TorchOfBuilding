@@ -549,6 +549,7 @@ struct CalcContext {
     double projectiles{};
     double firedProjectiles{};   // fired a cast, landing on the dummy or not (all reach Stasis Vault's edge)
     double partProjectileHits = 1.0;
+    double partProjectilesLanding = 1.0;   // Marked Rain of Arrows: Explosive Arrows on the dummy a cast (whole hits, for crit rolls)
     double pummelHits = 1.0, explosionHits = 1.0;   // Hammer of Ash
     double steepFlameHits = 1.0;   // Flame Slash: a Steep Strike's fire torrents on the dummy, later ones at the falloff
     void fireTorrents();
@@ -686,6 +687,9 @@ struct CalcContext {
     void attackParts();
     void attackResults();
     void mercuryBaptism();   // a share of the Elemental hit DPS while Realm of Mercury is up
+    void markTrigger();      // Hyper Blast: True Damage on each Mark trigger
+    void eradicateDebuff();  // EnemyDebuffs.cpp: Shadow Shot: Eradicate's debuff on the dummy
+    double landingHitsPerUse = 0.0;   // attackParts: whole hits on the dummy a use (crit rolls), every included part
     Strike strike(bool log);
     double multistrikeGain(double without);
     double multistrikeSteepShare(double every, const std::function<double(double, double)>& attack);

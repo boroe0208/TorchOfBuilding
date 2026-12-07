@@ -2345,3 +2345,111 @@ TEST_CASE("Shadow Swamp: moves, Splatter, Overlapping Waves, Gushing Spring and 
     CHECK(swampDot(run(still, gushing, gushLines, true, {})) / swampDot(plain) == Approx(1.43));
     CHECK(run(still, gushing, gushLines, true, {}).hitDps == Approx(plain.hitDps));
 }
+
+namespace {
+// `main` (on the attack fixture's axe) with one canvas support in `slot`, extra ring lines, Config vars and other skills.
+SkillDpsResult quickSupport(const char* main, const char* support, int slot, std::initializer_list<const char*> held,
+                            std::initializer_list<const char*> ring = {}, const nlohmann::json& config = nlohmann::json::object(),
+                            const nlohmann::json& others = nlohmann::json::array()) {
+    nlohmann::json build = attackBuild(false, false);
+    nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+    if (support) {
+        nlohmann::json lines = nlohmann::json::array();
+        for (const char* l : held) lines.push_back(l);
+        supports[slot] = {{"name", support}, {"stars", 1}, {"lines", lines}};
+    }
+    build["skills"]["main"] = main;
+    build["skills"]["active"] = {{{"name", main}, {"supports", supports}}};
+    for (const auto& o : others) build["skills"]["active"].push_back(o);
+    nlohmann::json lines = nlohmann::json::array();
+    for (const char* l : ring) lines.push_back(l);
+    build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+    if (!config.empty()) build["config"] = config;
+    const BuildState b = loadBuild(gameData(), build);
+    for (const LineReport& l : b.lines)
+        if (support && l.source.find(support) != std::string::npos) {
+            INFO(l.line << " -> " << l.error);
+            CHECK(l.ok);
+        }
+    return calculateMainSkillDps(b);
+}
+
+double componentDps(const SkillDpsResult& r, const std::string& name) {
+    for (const ComponentDps& c : r.components)
+        if (c.name == name) return c.dps;
+    return -1.0;
+}
+
+bool breakdownHas(const SkillDpsResult& r, const std::string& section, const std::string& text) {
+    const auto it = r.breakdown.sections.find(section);
+    if (it == r.breakdown.sections.end()) return false;
+    return std::ranges::any_of(it->second, [&](const std::string& l) { return l.find(text) != std::string::npos; });
+}
+}   // namespace
+
+TEST_CASE("Ice Shot: only the lance hits its target; Batter lets the explosion hit it too (owner, 2026-12-08)") {
+    const SkillDpsResult plain = quickSupport("Ice Shot", nullptr, 0, {});
+    CHECK(componentDps(plain, "explosion") == 0.0);
+    CHECK(componentDps(plain, "icy lances") > 0.0);
+    const SkillDpsResult batter = quickSupport("Ice Shot", "Ice Shot: Batter (Noble)", 4, {"-2% additional damage for the supported skill"});
+    CHECK(componentDps(batter, "explosion") == Approx(componentDps(batter, "icy lances") * 204.0 / 407.0));
+}
+
+TEST_CASE("Rain of Arrows: Payback hits again on the way up; Config sets the arrows landing (owner, 2026-12-08)") {
+    const SkillDpsResult plain = quickSupport("Rain of Arrows", nullptr, 0, {});
+    CHECK(plain.projectiles == Approx(15.0));
+    const SkillDpsResult payback = quickSupport("Rain of Arrows", "Rain of Arrows: Payback (Noble)", 4, {"-33% additional damage for the supported skill"});
+    CHECK(payback.projectiles == Approx(30.0));
+    CHECK(payback.hitsPerCast == Approx(1.0 + 29.0 * 0.3));
+    // The arrows spread too wide for all of them to land: Config "rain of arrows projectiles hitting the dummy".
+    const nlohmann::json five = {{"vars", {{"rain of arrows projectiles hitting the dummy", 5}}}};
+    CHECK(quickSupport("Rain of Arrows", nullptr, 0, {}, {}, five).projectiles == Approx(5.0));
+    CHECK(quickSupport("Rain of Arrows", "Rain of Arrows: Payback (Noble)", 4, {"-33% additional damage for the supported skill"}, {}, five)
+              .projectiles == Approx(10.0));
+}
+
+TEST_CASE("Icy Blade: Quick Freeze, explosions against a Frozen dummy (owner, 2026-12-08)") {
+    const char* line = "When the supported skill's Steep Strike hits a Frozen enemy, explosions generated deal +50% additional Hit Damage";
+    const nlohmann::json frozen = {{"flags", nlohmann::json::array({"frozen"})}};
+    const SkillDpsResult with = quickSupport("Icy Blade", "Icy Blade: Quick Freeze (Magnificent)", 2, {line}, {}, frozen);
+    const SkillDpsResult without = quickSupport("Icy Blade", "Icy Blade: Quick Freeze (Magnificent)", 2, {}, {}, frozen);
+    CHECK(componentDps(with, "explosion") == Approx(componentDps(without, "explosion") * 1.5));
+    CHECK(componentDps(with, "steep strike") == Approx(componentDps(without, "steep strike")));
+    // Not Frozen: nothing.
+    const nlohmann::json thawed = {{"flags", nlohmann::json::array()}};
+    CHECK(componentDps(quickSupport("Icy Blade", "Icy Blade: Quick Freeze (Magnificent)", 2, {line}, {}, thawed), "explosion") ==
+          Approx(componentDps(quickSupport("Icy Blade", "Icy Blade: Quick Freeze (Magnificent)", 2, {}, {}, thawed), "explosion")));
+}
+
+TEST_CASE("Thunder Focus: Overflow, each Thunderstrike hits twice (owner, 2026-12-08)") {
+    const nlohmann::json triggered = {{"vars", {{"triggered casts per second", 1}}}};
+    const SkillDpsResult r = quickSupport("Thunder Focus", "Thunder Focus: Overflow (Noble)", 4, {"+2% additional damage for the supported skill"}, {}, triggered);
+    CHECK(breakdownHas(r, "DPS", "thunderstrike: 1109% weapon damage x2"));
+}
+
+TEST_CASE("Ghost Blade Einherjar: Eruption, a chance of a max-count cast (owner, 2026-12-08)") {
+    const SkillDpsResult r = quickSupport("Ghost Blade Einherjar", "Ghost Blade Einherjar: Eruption (Noble)", 4,
+                                          {"When a Sentry deployed by the supported skill casts a skill, +22.0% chance for that cast's Multistrike Count to reach the max"},
+                                          {"+150% Multistrike Chance"});
+    CHECK(breakdownHas(r, "Multistrike", "22% chance of a max-count attack"));
+}
+
+TEST_CASE("Nether Grasp: Extermination, +20% damage taken in the central area (owner, 2026-12-08)") {
+    const ParseResult p = parseModLine("The supported skill creates a fan-shaped Nether Grasp. + 20% additional damage taken by enemies "
+                                       "inside the Nether Terra's central area");
+    REQUIRE(p.ok);
+    CHECK(p.mods.at(0).stat == "DamageTaken");
+    CHECK(p.mods.at(0).value == Approx(20.0));
+    CHECK(p.mods.at(0).conditions.at(0).flag == "enemy not at the center");
+    CHECK(p.mods.at(0).conditions.at(0).negate);
+}
+
+TEST_CASE("Shadow Shot: Eradicate, its debuff makes the dummy take more Erosion Hit Damage (owner, 2026-12-08)") {
+    // Shadow Shot beside Corrosive Throw (all Erosion): its +2 s cooldown and 4 s debuff keep it up the whole time.
+    const nlohmann::json shadow = nlohmann::json::array({{{"name", "Shadow Shot"},
+        {"supports", {nullptr, nullptr, {{"name", "Shadow Shot: Eradicate (Magnificent)"}, {"stars", 1},
+                                         {"lines", {"+130% additional Empower Effect for the supported skill"}}}}}}});
+    const SkillDpsResult plain = quickSupport("Corrosive Throw", nullptr, 0, {});
+    const SkillDpsResult debuffed = quickSupport("Corrosive Throw", nullptr, 0, {}, {}, nlohmann::json::object(), shadow);
+    CHECK(debuffed.hitDps == Approx(plain.hitDps * 1.1));
+}

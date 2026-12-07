@@ -10,6 +10,35 @@ bool CalcContext::enemyGets(std::string_view stat) {
     return flagSet(stat) || build.externalDebuffs.contains(std::string(stat));
 }
 
+// Shadow Shot: Eradicate (owner, 2026-12-08): "inflicts a debuff on hit for 4 s" and "+10% additional Erosion Hit Damage taken
+// while the debuff is active", on the dummy whichever skill is being worked out: up for its seconds out of each of the
+// supported skill's cooldowns (its Empower uptime's), the whole time when it is the main skill with no cooldown known.
+// ASSUMED: each cast hits the dummy.
+void CalcContext::eradicateDebuff() {
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "DebuffHitDamageTaken" || m.value <= 0.0) continue;
+        double seconds = 0.0;
+        for (const Mod& d : db.mods())
+            if (d.stat == "DebuffSeconds" && d.skillScope == m.skillScope) seconds = std::max(seconds, d.value);
+        // The skill's cooldown: its Empower uptime's, else its "+N s to the cooldown" lines (Eradicate's +2 s on a skill
+        // with none of its own).
+        double cooldown = 0.0;
+        for (const BuildState::BuffUptime& u : build.buffUptimes)
+            if (!u.follower && u.name == m.skillScope && u.cooldown > 0.0) cooldown = u.cooldown;
+        if (cooldown <= 0.0)
+            for (const Mod& c : db.mods())
+                if (c.stat == "SkillCooldownAdd" && c.type == ModType::Base && c.skillScope == m.skillScope) cooldown += c.value;
+        const double uptime = cooldown > 0.0 ? std::min(1.0, seconds / cooldown) : 1.0;
+        if (uptime <= 0.0) continue;
+        Mod taken = builtin("HitDamageTaken", ModType::Additional, m.value * uptime, m.source);
+        taken.damageTypes = m.damageTypes;
+        const std::string from = m.skillScope;   // db.add may move the mods `m` points into
+        db.add(taken);
+        r.breakdown.add("Enemy debuffs", std::format("{} debuff: up {:.0f}% of the fight", from.empty() ? "Skill" : from, uptime * 100.0));
+        break;
+    }
+}
+
 // Enemy debuffs.
 void CalcContext::frail() {
     if (enemyGets("InflictFrail")) {
@@ -117,6 +146,7 @@ void CalcContext::crowdControl() {
     if (enemyGets("InflictTaunt") && !cfg.flags.contains("taunted")) cfg.flags["taunted"] = true;
     // Smokescreen's debuff (no effect of its own): the enemy is Debuffed for "... to debuffed enemies".
     if (enemyGets("InflictDebuff") && !cfg.flags.contains("debuffed")) cfg.flags["debuffed"] = true;
+    eradicateDebuff();
     // Crowd Control types on the enemy (tlidb: Frostbite, Freeze, Paralysis, Knockback, Weaken, Slow, Taunt, Blinding):
     // those the build inflicts, and the rest from the Config.
     if (!cfg.var("crowd control types")) {

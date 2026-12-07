@@ -112,6 +112,8 @@ const Row kRows[] = {
     {"bomb projectiles hitting the dummy", "Bomb Projectiles hitting the enemy", G::Enemy, K::Count},
     {"psionic missiles hitting the dummy", "Psionic Missiles hitting the dummy", G::Enemy, K::Count},
     {"fire torrents hitting the dummy", "Flame Slash's Fire Torrents hitting the dummy", G::Enemy, K::Count},
+    {"explosive arrows hitting the dummy", "Explosive Arrows hitting the dummy", G::Enemy, K::Count},
+    {"rain of arrows projectiles hitting the dummy", "Rain of Arrows projectiles hitting the dummy", G::Enemy, K::Count},
     {"sweeping fury projectiles hitting dummy", "Sweeping Fury ring projectiles hitting the enemy", G::Enemy, K::Count},
     {"ring of blades hits per blade", "Ring of Blades hits per blade", G::Enemy, K::Count},
     {"currents targets", "Targets the Currents reach", G::Enemy, K::Count, true},

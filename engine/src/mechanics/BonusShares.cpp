@@ -14,6 +14,18 @@ void CalcContext::bonusShares() {
         for (const auto& c : db.contributions(ModType::Additional, {"MaxDamage"}, ctx))
             db.add(builtin("DotDamage", ModType::Additional, share * c.value, "Max Damage: " + c.mod->source));
     }
+    // Marked Rain of Arrows: Rainfall (owner, 2026-12-07): "100% of the bonus and additional bonus to the supported skill's
+    // Attack Speed is also applied to additional Hit Damage": the increased Attack Speed and every additional Attack Speed
+    // line added together, at that share, as one additional Hit Damage bonus.
+    if (const double share = base("AttackSpeedToHitDamage") / 100.0; share > 0.0) {
+        double speed = db.sum(ModType::Increased, {"AttackSpeed", "Speed"}, ctx);
+        for (const auto& c : db.contributions(ModType::Additional, {"AttackSpeed", "Speed"}, ctx)) speed += c.value;
+        if (speed != 0.0) {
+            db.add(builtin("HitDamage", ModType::Additional, share * speed, "Attack Speed bonuses (Rainfall)"));
+            r.breakdown.add("Damage", std::format("{:g}% of +{:g}% Attack Speed bonuses: +{:.1f}% additional Hit Damage", share * 100.0,
+                                                  speed, share * speed));
+        }
+    }
     // "15% of the bonus to Erosion Damage also applied to Deterioration Damage, up to +30%" (owner, 2026-11-01).
     for (const Mod& m : db.mods()) {
         if (m.stat != "ErosionToDeterioration" || !db.applies(m, ctx)) continue;

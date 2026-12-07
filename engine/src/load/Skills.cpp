@@ -391,6 +391,16 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
     // bonuses, but every +1 Projectile Quantity increases the Skill Area of Parabolic Skills by +20%" (no DPS effect here).
     s.projectiles.quantityApplies = (s.tags & bit(SkillTag::Projectile)) && !(s.tags & bit(SkillTag::Parabolic)) &&
                                   !std::regex_search(text, kNoQuantity) && !kOwnCount.contains(s.name);
+    // Marked Rain of Arrows (owner, 2026-12-07): "The Explosive Arrows fired by the skill can hit the same enemy": that part
+    // fires the card's projectiles ("Projectile Quantity of this skill +4" and the bonuses), all of them on the dummy at the
+    // card's Shotgun falloff; "The Projectile is not affected by Projectile Quantity bonuses" is the Marked Arrow's.
+    static const std::regex kPartHitsSame(R"(the ([a-z ]+?)s fired by the skill can hit the same enemy)");
+    if (std::regex_search(text, m, kPartHitsSame))
+        for (const auto& c : s.attackComponents)
+            if (c.name == m[1].str()) {
+                s.projectiles.component = c.name;
+                s.projectiles.componentQuantity = s.projectiles.hasShotgun = true;
+            }
     static const std::regex kCondense(R"(base condensation time: (\d+(?:\.\d+)?)s)");
     if (std::regex_search(text, m, kCondense)) s.projectiles.condensationTime = std::stod(m[1].str());
     static const std::regex kEfficiency(R"(cast speed affects .*?condensation time at (\d+(?:\.\d+)?)% efficiency)");

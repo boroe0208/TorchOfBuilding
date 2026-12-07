@@ -310,7 +310,9 @@ void CalcContext::multistrike() {
         // count of 1 or more take "during Multistrike" damage (Stalker, "when they Multistrike"). Cat Dive gives
         // those a chance to deal the chain's last count's damage (ASSUMED: not the first attack at count 0).
         const double initial = std::max(0.0, std::floor(base("MultistrikeInitialCount")));
-        const double dive = std::clamp(base("MultistrikeMaxCountChance") * movementSpeed / 100.0, 0.0, 1.0);
+        // Ghost Blade Einherjar: Eruption (owner, 2026-12-08): the same chance on a Sentry's casts.
+        const double dive = std::clamp(base("MultistrikeMaxCountChance") * movementSpeed / 100.0 +
+                                           (sentry ? base("SentryMaxCountChance") / 100.0 : 0.0), 0.0, 1.0);
         // Devouring Tide (owner, 2026-11-05): "Adds 30% of Physical Damage as Fire Damage during Multistrike" counts on
         // the same attacks: only the extra ones, or every one when an initial count moves the chain up.
         const double during = db.more({"MultistrikeExtraDamage"}, ctx) * multistrikeGain(plain.damage);
@@ -905,6 +907,7 @@ void CalcContext::attackParts() {
                                            restore, demoShare * 100.0, released ? "releases" : throwsBombs ? "throws" : "casts", demoScale));
     }
     const double charged = (1.0 - demoShare + demoShare * demoScale) * sentryDemolisher(attacksPerSecond);   // a consuming hit's average factor
+    const bool rainfall = flagSet("RainfallRelease") && channelled && !s.projectiles.component.empty();
     auto partShare = [&](const std::string& name) {
         if (released) {
             if (name == "charge") return channelRounds / cycleAttacks;
@@ -921,6 +924,8 @@ void CalcContext::attackParts() {
                        kElectricFieldTick / cycleAttacks;
             return 1.0 / cycleAttacks;
         }
+        // Ice Shot (owner, 2026-12-08): only the lance hits its target; the explosion hits it too only with Batter.
+        if (name == "explosion" && s.name == "Ice Shot" && !flagSet("ExplosionsHitProjectileTargets")) return 0.0;
         // Ghost Blade's Explosion: on each attack at the chain's max Multistrike Count (msTime attacks' time).
         // Unbroken: none.
         if (name == s.chainEndComponent) return flagSet("SentryUnbroken") ? 0.0 : charged * msAtMax / msDamage;
@@ -933,6 +938,9 @@ void CalcContext::attackParts() {
         // Its Embers hit only on the uses that consume none (owner's clips, 2026-12-05: on a charged use only the pummel
         // and the explosions land), without the charge's bonus.
         if (s.projectiles.embersOnTarget && name == s.projectiles.component) return 1.0 - demoShare;
+        // Marked Rain of Arrows: Rainfall (owner, 2026-12-07): no Marked Arrows; each trip to max channeled stacks (one
+        // stack an attack) releases one volley of Explosive Arrows around you.
+        if (rainfall) return name == s.projectiles.component ? charged / channelRounds : 0.0;
         if (!slashStrike) return charged;
         if (name == "sweep slash") return sweepShare * charged;
         if (name == "steep strike" || name == "explosion") return steepShare * charged + steepTriggered;
@@ -940,6 +948,7 @@ void CalcContext::attackParts() {
     };
     if (released)
         r.breakdown.add("Channelling", std::format("released every {:g} attacks at {:g} stacks", cycleAttacks, releaseStacks));
+    if (rainfall) r.breakdown.add("Channelling", std::format("Rainfall: a volley of {}s every {:g} attacks", s.projectiles.component, channelRounds));
     // Each form's own additional damage (owner): "+X% additional Steep Strike Damage" on the Steep Strike and its
     // explosions, "Sweep Slash Damage" on the Sweep Slash; Hidden Edge adds per 1% of Steep Strike chance, uncapped.
     // Rampage: N% of the Skill Area bonuses as additional Steep Strike Damage. ASSUMED: N% of the summed increased
@@ -964,14 +973,18 @@ void CalcContext::attackParts() {
     auto partScale = [&](const std::string& name) {
         if (name == s.chainEndComponent) return detonation;
         if (!slashStrike) return name == "explosion" ? emberExplosion : 1.0;
-        if (name == "steep strike" || name == "explosion") return steepScale;
+        // Icy Blade: Quick Freeze (owner, 2026-12-08): "+X% additional Hit Damage" for the explosions while the dummy is Frozen.
+        if (name == "explosion") return steepScale * db.more({"SteepExplosionDamage"}, ctx);
+        if (name == "steep strike") return steepScale;
         if (name == "sweep slash") return sweepScale;
         return 1.0;
     };
     double includedPct = 0.0;
     for (const auto& part : parts) {
         const bool included = !cfg.flag("exclude " + part.name);
-        const double share = partShare(part.name) * part.hits * partHits(part.name);
+        // Thunder Focus: Overflow (owner, 2026-12-08): each Thunderstrike hits the dummy again 0.3 s later, in full.
+        const double again = part.name == "thunderstrike" && flagSet("ThunderstrikeHitsAgain") ? 2.0 : 1.0;
+        const double share = partShare(part.name) * part.hits * partHits(part.name) * again;
         const double scale = partScale(part.name);
         const double dps = dpsAt100 * part.weaponDamagePct / 100.0 * share * scale;
         r.components.push_back({part.name, dps, included});
@@ -983,6 +996,8 @@ void CalcContext::attackParts() {
             r.dps += dps;
             includedPct += part.weaponDamagePct * share * scale;
             includedHits += share;
+            landingHitsPerUse += partShare(part.name) * part.hits * again *
+                                 (part.name == s.projectiles.component && s.projectiles.componentQuantity ? partProjectilesLanding : partHits(part.name));
         }
     }
     r.averageHit = plain.damage * includedPct / 100.0;
@@ -1003,8 +1018,29 @@ void CalcContext::mercuryBaptism() {
     }
 }
 
+// Marked Rain of Arrows: Hyper Blast (owner, 2026-12-07): while a Fixate Skill is active, a Critical Strike triggers the Mark
+// 1 s later, dealing True Damage equal to N% of the skill's hit damage dealt within that 1 s, scaled by nothing more.
+// ASSUMED: one trigger pending on the dummy at a time; the next crit after it fires starts the next, so triggers come every
+// 1 s + the wait for a crit (crits land as hits/s x crit chance). Fixate is active for its Euphoria's uptime (Config
+// "fixate uptime"); the dummy must be Marked.
+void CalcContext::markTrigger() {
+    const double share = base("MarkTriggerTrueDamage") / 100.0;
+    if (share <= 0.0 || !flagSet("MarkTriggerOnCrit") || !cfg.flag("marked") || r.hitDps <= 0.0) return;
+    double fixate = 0.0;
+    for (const BuildState::BuffUptime& u : build.buffUptimes)
+        if (!u.follower && u.name == "Fixate") fixate = std::max(fixate, u.uptime);
+    const double crits = r.castsPerSecond * r.tangles * landingHitsPerUse * std::clamp(r.critChance, 0.0, 1.0);
+    if (fixate <= 0.0 || crits <= 0.0) return;
+    const double triggers = 1.0 / (1.0 + 1.0 / crits);
+    r.markTriggerDps = share * r.hitDps * triggers * fixate;
+    r.dps += r.markTriggerDps;
+    r.breakdown.add("Hyper Blast", std::format("{:.2f} crits/s, a Mark trigger every {:.2f} s, Fixate up {:.0f}%: {:g}% of {:.4g} hit DPS, {:.4g} True DPS",
+                                               crits, 1.0 / triggers, fixate * 100.0, share * 100.0, r.hitDps, r.markTriggerDps));
+}
+
 void CalcContext::attackResults() {
     mercuryBaptism();
+    markTrigger();
     // Hammer of Ash: every hit that lands inflicts its own stack, whatever its falloff (owner, 2026-12-05: one charged
     // use from out of range, 5 explosions, made 5 stacks): an uncharged use's one hit, a charged one's pummel (in
     // range) and each explosion. A bomb is a use.

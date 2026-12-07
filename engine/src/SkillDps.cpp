@@ -83,7 +83,7 @@ bool isModelledStat(std::string_view stat) {
         "InflictIntimidated", "IntimidatingEffect", "LuckyDamage", "VeryLuckyDamage", "OffHandMerge", "ReplaceMainSkill", "SupportMainSkill", "HitDamageTaken", "DotDamageTaken", "AilmentDoubleChance", "AilmentDamageOnCrit", "ElementalPenToErosion", "MainHandToSpells", "MainHandCritToSpells", "AilmentDamagePerChance", "BlessingEffect", "WarcryInstant", "AfflictionExtraTaken", "AfflictionInitial", "AfflictionToFireHit", "TriggeredSkill", "MaxCurses", "MysticSpread", "CastSpeedToBurstCharge", "ElixirEffect", "ElixirDuration", "ElixirChargingProgress", "ElixirEffectFromLife", "ScentBottleSlot", "PreparesSkill", "PreparedEffectShare", "PrepareInterval", "MaxDamage", "MinDamage", "GainAs",
         "ComboFinisherAmplification", "ComboPointsPerStarter", "ComboFinisherCharges", "MaxEnergy", "ClonesPerEnemy", "ClonesPerEnemyMax",
         "SteepStrikeAfterMoving", "SteepTriggerPerExcess", "SteepTriggerDamage", "BladesAtOnce", "MaxBladesPerQuantity", "MaxBladesFromQuantity",
-        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "SplitQuantity", "SplitQuantityMax", "SplitDoublingInterval", "InflictDebuff", "CannotSplit", "SplitPieceDamage", "SingleShell", "ExtraShells", "MaxSummonableFixed", "MaxSpiritMagiWhileOut", "MagusEmpowerDuration", "MagusTriggerInterval", "MagusTriggersUltimate", "MagusTriggerIntervalAdd", "MagusTriggerCastSpeed", "SwampMoveDotPerCharge", "SwampMoveDot", "SplatterInterval", "SplatterDamage", "StillWater", "SkillDotDamage", "JumpOffGround", "PermafrostInterval", "PermafrostDuration", "FrostTerraStacks", "TerraQuantity", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks",
+        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "SplitQuantity", "SplitQuantityMax", "SplitDoublingInterval", "InflictDebuff", "CannotSplit", "SplitPieceDamage", "SingleShell", "ExtraShells", "MaxSummonableFixed", "MaxSpiritMagiWhileOut", "MagusEmpowerDuration", "MagusTriggerInterval", "MagusTriggersUltimate", "MagusTriggerIntervalAdd", "MagusTriggerCastSpeed", "SwampMoveDotPerCharge", "SwampMoveDot", "SplatterInterval", "SplatterDamage", "StillWater", "SkillDotDamage", "JumpOffGround", "PermafrostInterval", "PermafrostDuration", "FrostTerraStacks", "TerraQuantity", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks", "MarkTriggerOnCrit", "MarkTriggerTrueDamage", "RainfallRelease", "AttackSpeedToHitDamage", "DebuffSeconds", "DebuffHitDamageTaken", "SentryMaxCountChance", "SteepExplosionDamage", "ThunderstrikeHitsAgain", "ProjectilesReturnToSky", "ExplosionsHitProjectileTargets",
         "EmpowerEffect", "OriginEffect", "MaxCharges", "InflictEnhancedMark", "InflictNumbedOnLightningHit",
         "FocusBlessingSourceTangle", "FocusBlessingSourceSpellBurst",
         // Defences (Defence.cpp), read by "for every 100 Max Mana" style lines.
@@ -948,7 +948,7 @@ SkillDpsResult calculateFiring(const BuildState& build) {
 // Every DPS figure and rate times share (the time spent firing).
 void scaleDps(SkillDpsResult& r, double share) {
     for (double* v : {&r.dps, &r.uncappedDps, &r.hitDps, &r.reapingDps, &r.explosionDps, &r.rippleDps, &r.deteriorationDps,
-                      &r.baptismDps, &r.turbulenceDps, &r.illOmenDps, &r.depravityDps, &r.castsPerSecond, &r.actionsPerSecond,
+                      &r.baptismDps, &r.markTriggerDps, &r.turbulenceDps, &r.illOmenDps, &r.depravityDps, &r.castsPerSecond, &r.actionsPerSecond,
                       &r.spellBurstsPerSecond, &r.deteriorationStacksPerSecond})
         *v *= share;
     for (AilmentDps& a : r.ailments) a.dps *= share;
@@ -958,7 +958,7 @@ void scaleDps(SkillDpsResult& r, double share) {
 SkillDpsResult mixResults(const std::vector<MixPart>& parts) {
     SkillDpsResult out = *parts.front().result;
     double* dpsFields[] = {&out.dps, &out.uncappedDps, &out.hitDps, &out.reapingDps, &out.explosionDps, &out.rippleDps,
-                           &out.deteriorationDps, &out.baptismDps, &out.turbulenceDps, &out.illOmenDps, &out.depravityDps, &out.averageHit};
+                           &out.deteriorationDps, &out.baptismDps, &out.markTriggerDps, &out.turbulenceDps, &out.illOmenDps, &out.depravityDps, &out.averageHit};
     double* rateFields[] = {&out.castsPerSecond, &out.actionsPerSecond, &out.spellBurstsPerSecond, &out.deteriorationStacksPerSecond,
                             &out.critChance};
     for (double* v : dpsFields) *v = 0.0;
@@ -969,7 +969,7 @@ SkillDpsResult mixResults(const std::vector<MixPart>& parts) {
         const SkillDpsResult& r = *part.result;
         const double d = part.share * part.factor;
         const double dpsFrom[] = {r.dps, r.uncappedDps, r.hitDps, r.reapingDps, r.explosionDps, r.rippleDps,
-                                  r.deteriorationDps, r.baptismDps, r.turbulenceDps, r.illOmenDps, r.depravityDps, r.averageHit};
+                                  r.deteriorationDps, r.baptismDps, r.markTriggerDps, r.turbulenceDps, r.illOmenDps, r.depravityDps, r.averageHit};
         const double rateFrom[] = {r.castsPerSecond, r.actionsPerSecond, r.spellBurstsPerSecond, r.deteriorationStacksPerSecond, r.critChance};
         for (std::size_t i = 0; i < std::size(dpsFields); ++i) *dpsFields[i] += d * dpsFrom[i];
         for (std::size_t i = 0; i < std::size(rateFields); ++i) *rateFields[i] += part.share * rateFrom[i];

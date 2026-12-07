@@ -320,7 +320,7 @@ TOB_NOINLINE void addAilmentAndTerraRules(std::vector<Rule>& r) {
     // Mark (owner, 2026-10-28): "-20% Evasion and +10% additional Critical Strike Damage taken", always up with a
     // source; on-crit sources need the skill to crit. Kismet: Fisherman's Elite is the dummy unless the Config says
     // it is not an Elite. Wind Stalker marks while Stalker is active (Config "stalker active").
-    r.push_back(Rule{re(R"(^\+?[\d.]+% chance to mark (?:the enemy|the target|enemies) on (hit|critical strike)$|)"
+    r.push_back(Rule{re(R"(^\+?[\d.]+% chance (?:for the marked arrows )?to mark (?:the enemy|the target|enemies) on (hit|critical strike)$|)"
                         R"(^this skill inflicts mark on (critical strike)$|^casts the skill and marks (enemies) within [\d.]+ ?m$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
                          const bool crit = m[1].str() == "critical strike" || m[2].matched;

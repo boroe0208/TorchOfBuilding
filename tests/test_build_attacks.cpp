@@ -1278,3 +1278,97 @@ TEST_CASE("Bombard: every shell lands, each a shell and its explosion, one crit 
     split["skills"]["active"][0]["supports"][4] = nullptr;
     CHECK(smoke.dps / calculateMainSkillDps(loadBuild(gameData(), split)).dps == Approx(1.35));
 }
+
+namespace {
+// Marked Rain of Arrows with the given supports (one per slot, null for an empty one), extra ring lines and Config vars.
+SkillDpsResult markedRain(const nlohmann::json& supports, std::initializer_list<const char*> ring = {},
+                          const nlohmann::json& vars = nlohmann::json::object(), bool fixate = false) {
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = "Marked Rain of Arrows";
+    build["skills"]["active"] = {{{"name", "Marked Rain of Arrows"}, {"supports", supports}}};
+    if (fixate) build["skills"]["active"].push_back({{"name", "Fixate"}});
+    nlohmann::json lines = nlohmann::json::array();
+    for (const char* l : ring) lines.push_back(l);
+    build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+    if (!vars.empty()) build["config"]["vars"] = vars;
+    const BuildState b = loadBuild(gameData(), build);
+    for (const LineReport& l : b.lines)
+        if (l.source.find("Marked Rain of Arrows") != std::string::npos) {
+            INFO(l.line << " -> " << l.error);
+            CHECK(l.ok);
+        }
+    return calculateMainSkillDps(b);
+}
+
+double partDps(const SkillDpsResult& r, const std::string& name) {
+    for (const ComponentDps& c : r.components)
+        if (c.name == name) return c.dps;
+    return -1.0;
+}
+
+nlohmann::json markedRainSupport(const char* name, int slot, std::initializer_list<const char*> lines) {
+    nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+    nlohmann::json held = nlohmann::json::array();
+    for (const char* l : lines) held.push_back(l);
+    supports[slot] = {{"name", name}, {"stars", 1}, {"lines", held}};
+    return supports;
+}
+}   // namespace
+
+TEST_CASE("Marked Rain of Arrows: every Explosive Arrow lands, later ones at the falloff (owner, 2026-12-07)") {
+    // A cast: one Marked Arrow (35%, no Projectile Quantity) and 5 Explosive Arrows (162% each), all on the dummy, the
+    // first in full and the rest at the card's 70% falloff: 1 + 4 x 0.3 = 2.2 arrows' worth.
+    const SkillDpsResult plain = markedRain(nlohmann::json::array());
+    const double marked = partDps(plain, "marked arrow");
+    REQUIRE(marked > 0.0);
+    CHECK(partDps(plain, "explosive arrow") == Approx(marked * 162.0 / 35.0 * 2.2));
+    // Config "explosive arrows hitting the dummy" lowers the count.
+    CHECK(partDps(markedRain(nlohmann::json::array(), {}, {{"explosive arrows hitting the dummy", 1}}), "explosive arrow") ==
+          Approx(marked * 162.0 / 35.0));
+    CHECK(partDps(markedRain(nlohmann::json::array(), {}, {{"explosive arrows hitting the dummy", 3}}), "explosive arrow") ==
+          Approx(marked * 162.0 / 35.0 * 1.6));
+    // Projectile Quantity bonuses add Explosive Arrows, never Marked Arrows.
+    const SkillDpsResult more = markedRain(nlohmann::json::array(), {"+1 Projectile Quantity"});
+    CHECK(partDps(more, "marked arrow") == Approx(marked));
+    CHECK(partDps(more, "explosive arrow") == Approx(marked * 162.0 / 35.0 * 2.5));
+    // The Marked Arrow's 100% chance keeps the dummy Marked (its +10% additional Critical Strike Damage taken).
+    CHECK(parseModLine("+100% chance for the Marked Arrows to Mark the enemy on hit").mods.at(0).stat == "InflictMark");
+    // Chain Reaction's extra Marked Arrows fly at other Marked enemies: nothing on one dummy (owner).
+    CHECK(parseModLine("While a Fixate Skill is active, fires an additional Marked Arrow at Marked enemies when casting the "
+                       "supported skill, up to 2 Arrow(s)").inert);
+}
+
+TEST_CASE("Marked Rain of Arrows: Hyper Blast triggers the Mark while Fixate is active (owner, 2026-12-07)") {
+    const nlohmann::json hyper = markedRainSupport("Marked Rain of Arrows: Hyper Blast (Noble)", 4,
+                                                   {"-9% additional damage for the supported skill"});
+    const char* crit = "+2000 Critical Strike Rating";
+    // No Fixate in the build: no trigger.
+    CHECK(markedRain(hyper, {crit}).markTriggerDps == 0.0);
+    // Fixate up 60% (6 s of every 10 s): a trigger 1 s after a crit, the next crit after it starts the next one; each
+    // deals 60% of the hit damage of its second as True Damage.
+    const SkillDpsResult r = markedRain(hyper, {crit}, nlohmann::json::object(), true);
+    REQUIRE(r.critChance > 0.0);
+    const double crits = r.castsPerSecond * 6.0 * r.critChance;   // the Marked Arrow and 5 Explosive Arrows a cast
+    const double triggers = 1.0 / (1.0 + 1.0 / crits);
+    CHECK(r.markTriggerDps == Approx(0.6 * r.hitDps * triggers * 0.6));
+    CHECK(r.dps == Approx(r.hitDps + r.markTriggerDps));
+    // Config "fixate uptime" sets Fixate's share of the fight.
+    const SkillDpsResult always = markedRain(hyper, {crit}, {{"fixate uptime", 1}}, true);
+    CHECK(always.markTriggerDps == Approx(0.6 * always.hitDps * triggers));
+}
+
+TEST_CASE("Marked Rain of Arrows: Rainfall releases a volley every 5 attacks (owner, 2026-12-07)") {
+    const nlohmann::json rain = markedRainSupport("Marked Rain of Arrows: Rainfall (Noble)", 4,
+                                                  {"+116% additional damage for the supported skill"});
+    const SkillDpsResult r = markedRain(rain);
+    // Attack Speed fixed at 3; no Marked Arrows; one volley of Explosive Arrows (2.2 arrows' worth) a trip to 5 stacks.
+    CHECK(r.castsPerSecond == Approx(3.0));
+    CHECK(partDps(r, "marked arrow") == 0.0);
+    CHECK(partDps(r, "explosive arrow") > 0.0);
+    // A sixth channeled stack makes the trip one attack longer.
+    CHECK(partDps(markedRain(rain, {"+1 Max Channeled Stacks"}), "explosive arrow") == Approx(partDps(r, "explosive arrow") * 5.0 / 6.0));
+    // Its Attack Speed bonuses add as one additional Hit Damage bonus: +20% and +10% additional make +30%, not x1.32.
+    const SkillDpsResult fast = markedRain(rain, {"+20% Attack Speed", "+10% additional Attack Speed"});
+    CHECK(fast.castsPerSecond == Approx(3.0));
+    CHECK(fast.hitDps == Approx(r.hitDps * 1.3));
+}

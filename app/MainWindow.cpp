@@ -2082,6 +2082,7 @@ void MainWindow::showDpsRows(const SkillDpsResult& shown) {
     if (shown.rippleDps > 0) row("Spell Ripple DPS", shortNumber(shown.rippleDps));
     if (shown.realmUptime > 0) row("Realm of Mercury uptime", QString::number(shown.realmUptime * 100.0, 'f', 0) + " %");
     if (shown.baptismDps > 0) row("Mercury Baptism DPS", shortNumber(shown.baptismDps));
+    if (shown.markTriggerDps > 0) row("Hyper Blast DPS", shortNumber(shown.markTriggerDps));
     if (shown.deteriorationDps > 0) row("Deterioration DPS", shortNumber(shown.deteriorationDps));
     // Not on the dummy (infinite life): a prediction for an Elite, in the DPS above only with Config "ill omen".
     if (shown.depravityDps > 0)

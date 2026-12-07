@@ -85,6 +85,10 @@ struct MainSkill {
         // "The beams fired by the skill can hit the same enemy" (High Energy Beam, Scorching Beam): every beam hits the dummy,
         // later ones at the Shotgun falloff (owner, 2026-11-03), so "+N Beams" adds hits.
         bool beamsHitSame = false;
+        // "The Explosive Arrows fired by the skill can hit the same enemy" (Marked Rain of Arrows, owner 2026-12-07): that part
+        // (`component`) fires the card's projectiles plus Projectile Quantity bonuses, all on the dummy by default (Config
+        // "explosive arrows hitting the dummy"), later ones at the Shotgun falloff, while the card's other part ignores them.
+        bool componentQuantity = false;
         // Hammer of Ash's Embers (owner, 2026-12-05): every Ember, Projectile Quantity bonuses too, can hit the dummy; Config
         // "hammer of ash embers hitting the dummy" sets how many (all by default), later ones at the Shotgun falloff.
         bool embersOnTarget = false;

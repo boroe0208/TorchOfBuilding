@@ -225,6 +225,7 @@ struct SkillDpsResult {
     double rippleDps = 0.0;     // Spell Ripple's Pulses: a share of the hits' final damage
     double deteriorationDps = 0.0;
     double baptismDps = 0.0;    // Rosa's Mercury Baptism: the recorded share of Elemental attack hits, as True Damage
+    double markTriggerDps = 0.0;   // Marked Rain of Arrows: Hyper Blast: a share of the hits dealt before each Mark trigger, as True Damage
     double realmUptime = 0.0;   // Rosa's Realm of Mercury: share of the time it is up
     bool realmByTrigger = false;   // with Realm of Mercury: the skill is cast only by a trigger, so it fills no Pts
     std::vector<float> mercuryCycle;   // Mercury Pts each frame (1/30 s) of one cycle from a Mystic phase's start (Dummy row)

@@ -26,10 +26,11 @@ void CalcContext::projectileCount() {
         fired = s.terra.eruptionHits;
     else if (s.projectiles.extraPer > 0)
         fired += std::min<double>(s.projectiles.extraCap, std::floor(base("ProjectileQuantity") / s.projectiles.extraPer));
-    else if (s.projectiles.quantityApplies)
+    else if (s.projectiles.quantityApplies || s.projectiles.componentQuantity)
         fired += std::max(0.0, std::floor(base("ProjectileQuantity")));
     // Miraculous Gain's God of War's Blessing (owner, 2026-12-04): +2.5 Projectile Quantity while up, whole projectiles only.
-    if (godOfWarUp > 0.0 && s.terra.eruptionHits <= 0.0 && s.projectiles.extraPer <= 0 && s.projectiles.quantityApplies) {
+    if (godOfWarUp > 0.0 && s.terra.eruptionHits <= 0.0 && s.projectiles.extraPer <= 0 &&
+        (s.projectiles.quantityApplies || s.projectiles.componentQuantity)) {
         const double quantity = std::max(0.0, base("ProjectileQuantity"));
         fired += godOfWarUp * (std::floor(quantity + 2.5) - std::floor(quantity));
     }
@@ -124,6 +125,10 @@ void CalcContext::projectileCount() {
     if (flagSet("LandsDispersed")) projectiles = std::min(projectiles, 1.0);
     if (s.name == "Psionic Missile")
         if (const auto cap = cfg.var("psionic missiles hitting the dummy")) projectiles = std::clamp(*cap, 1.0, fired);
+    // Rain of Arrows (owner, 2026-12-08): its arrows spread too wide for all of them to land on the dummy; Config "rain of
+    // arrows projectiles hitting the dummy" sets how many do (all by default).
+    if (s.name == "Rain of Arrows")
+        if (const auto cap = cfg.var("rain of arrows projectiles hitting the dummy")) projectiles = std::clamp(*cap, 1.0, projectiles);
     // Frost Spike (owner, 2026-10-28): its projectiles are the Icy Blades fired on each thrust hit, 2 plus the card's
     // own +1 at 60 Frostbite Rating (bonuses add none). They do not hit the thrust's target, so on the dummy none land
     // (owner, 2026-12-04, Rehan Frost Spike clip: one number a thrust; this replaces counting them all, as for packs);
@@ -132,6 +137,16 @@ void CalcContext::projectileCount() {
     if (s.projectiles.embersOnTarget) {
         hammerOfAshHits(fired, shotgun, falloffPct);
         projectiles = 1.0;
+    } else if (s.projectiles.componentQuantity) {
+        // Marked Rain of Arrows' Explosive Arrows (owner, 2026-12-07): all of them land by default, the first in full and
+        // later ones at the Shotgun falloff; Config "explosive arrows hitting the dummy" lowers it. The cast's other part
+        // (the Marked Arrow) stays one hit.
+        const double landing = std::clamp(cfg.varOr(s.projectiles.component + "s hitting the dummy", fired), std::min(1.0, fired), fired);
+        partProjectileHits = 1.0 + (landing - 1.0) * (1.0 - falloffPct / 100.0) * db.more({"ShotgunSubsequent"}, ctx);
+        partProjectilesLanding = landing;
+        projectiles = 1.0;
+        r.breakdown.add("Speed", std::format("{:g} {}s a cast, {:g} hit the dummy (later ones at {:g}%): {:.3g} hits' worth", fired,
+                                             s.projectiles.component, landing, 100.0 - falloffPct, partProjectileHits));
     } else if (!s.projectiles.component.empty()) {
         const double own = std::max(0.0, base("OwnProjectileQuantity"));
         cfg.vars["own projectile quantity"] = own;
@@ -146,9 +161,15 @@ void CalcContext::projectileCount() {
         r.breakdown.add("Speed", std::format("{:g} {}s per thrust hit, {:g} hit the dummy, {:.3g} hits' worth", fired,
                                              s.projectiles.component, landing, partProjectileHits));
     }
+    // Rain of Arrows: Payback (owner, 2026-12-08): each projectile hits the dummy again on its way back up. ASSUMED: the
+    // return hits are later hits of the same cast, so they take the Shotgun falloff.
+    if (flagSet("ProjectilesReturnToSky") && s.projectiles.component.empty()) {
+        projectiles *= 2.0;
+        r.breakdown.add("Speed", std::format("Payback: each projectile hits again on its return, {:g} hits a cast", projectiles));
+    }
     r.projectiles = projectiles;
     firedProjectiles = fired;
-    if (fired > 1.0)
+    if (fired > 1.0 && !s.projectiles.componentQuantity)
         r.breakdown.add("Speed", std::format("{:g} projectiles fired, {:g} hit the dummy{}", fired, projectiles,
                                              shotgun ? std::format(" (Shotgun Effect, later ones at {:g}%)", 100.0 - falloffPct)
                                                      : s.projectiles.autoAim ? " (auto-aimed, all at full)" : " (no Shotgun Effect)"));

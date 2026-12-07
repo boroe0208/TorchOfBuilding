@@ -26,7 +26,10 @@ void CalcContext::channelling() {
     const double minChannel = std::min(rawMinChannel, std::max(0.0, maxChannel - 1.0));
     cfg.vars["excess min channeled stacks"] = rawMinChannel - minChannel;
     // Immolate (owner, 2026-12-05): a Beam that keeps its stacks at max, like any kept-stack skill.
-    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind") && !flagSet("ChannelHeldAtMax");
+    // Marked Rain of Arrows: Rainfall (owner, 2026-12-07): "at max channeled stacks, it loses all channeled stacks" and
+    // casts the skill around you.
+    spendsChannel = channelled && ((s.tags & bit(SkillTag::Beam)) || s.name == "Whirlwind" || flagSet("RainfallRelease")) &&
+                    !flagSet("ChannelHeldAtMax");
     channelRounds = std::max(1.0, maxChannel - minChannel);   // rounds per cycle, when spent at max
     // The at-max part comes once a trip to max; with Immolate (owner's test, 2026-12-05) the stacks stay at max and it
     // still comes every 3 rounds (the card's "1 explosion for every 3 channeled stacks").

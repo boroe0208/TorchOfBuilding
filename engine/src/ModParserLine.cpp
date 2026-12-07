@@ -130,6 +130,10 @@ const std::vector<Re>& inertPatterns() {
            R"(^-[\d.]+% additional damage dealt by enemies (?:outside the circle as the buff lasts|within [\d.]+ ?m nearby)$|)"
            R"(^\+?[\d.]+% reaping duration for the follower and allies$|)"
            R"(^marked rain of arrows' explosion deals a small amount of attack fire damage to you\. each skill can only hit once$|)"
+           // Marked Rain of Arrows' card facts the loader reads (the Marked Arrow ignores Projectile Quantity, the Explosive
+           // Arrows all land); Chain Reaction's extra Marked Arrows fly at other Marked enemies (owner, 2026-12-07).
+           R"(^the projectile is not affected by projectile quantity bonuses\.?$|^the explosive arrows fired by the skill can hit the same enemy\.?$|)"
+           R"(^(?:while a fixate skill is active, )?fires an additional marked arrow at marked enemies when casting the supported skill, up to \d+ arrows?(?:\(s\))?$|)"
            R"(^no more thunderbolts will be generated after reaching the upper limit\.?$|)"
            R"(^the replenished barrage wave will not trigger this effect$|^the skill triggered by this effect won't trigger this effect again$|)"
            R"(^the skill and some mobility skills share the same cooldown\.?$|^(?:the supported skill )?can now be triggered$|)"
