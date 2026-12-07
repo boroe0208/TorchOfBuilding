@@ -1240,7 +1240,7 @@ QStringList CraftDialog::legendaryBoardLines() const {
 
 void CraftDialog::refreshLegendaryBoard() {
     if (legendaryHolders_.empty() || legendarySel_ < 0) return;
-    const bool implicitDropped = corrosion_->currentData().toString() == "aember" && hasAemberBase();
+    const bool implicitDropped = aemberDropsImplicit();
     for (std::size_t i = 0; i < legendaryHolders_.size(); ++i) {
         QWidget* holder = legendaryHolders_[i];
         BoardSlot* tile = legendaryButtons_[i];
@@ -2009,26 +2009,39 @@ void CraftDialog::fillLegendaryLines(const nlohmann::json& saved) {
         aemberPick_[i]->setCurrentIndex(std::max(0, aemberPick_[i]->findData(qs(one.value("text", "")))));
         aemberRoll_[i]->setText(aemberPick_[i]->currentData().toString(), toValues(one.value("values", nlohmann::json::array())));
     }
-    // Only a Matchless Legendary Glove can come from First Aember.
+    // Only a Matchless Legendary Glove can come from First Aember; First Aember itself holds the Aember Bases its
+    // Mutations added (tlidb: "Does not remove Base Affixes on gear during Mutate Corrosion, and adds 1 Aember Base
+    // Affix, up to 4").
     if (auto* model = qobject_cast<QStandardItemModel*>(corrosion_->model()))
         if (const int at = corrosion_->findData("aember"); at >= 0) {
+            corrosion_->setItemText(at, firstAember() ? "First Aember Mutations (keeps base affixes, Aember Bases up to 4)"
+                                                      : "Made from First Aember (Aember Bases, up to 3 affixes +1 tier)");
             model->item(at)->setEnabled(aemberAllowed());
             if (!aemberAllowed() && corrosion_->currentIndex() == at) corrosion_->setCurrentIndex(0);
         }
     refreshLegendaryCorrosion();
 }
 
+bool CraftDialog::firstAember() const {
+    const nlohmann::json* l = legendaryData(ss(legendary_->itemText(legendary_->currentIndex())));
+    return l && l->value("slug", "") == "First_Aember";
+}
+
 bool CraftDialog::aemberAllowed() const {
     const nlohmann::json* l = legendaryData(ss(legendary_->itemText(legendary_->currentIndex())));
-    if (!l || l->value("slug", "") == "First_Aember") return false;
+    if (!l) return false;
+    if (firstAember()) return true;
     const std::string type = ss(legendaryGearType(l->value("name", "")));
     if (!type.ends_with("Gloves") || !data_.gearTypes.contains(type)) return false;
     const auto& matchless = data_.gearTypes[type].value("matchless", nlohmann::json::array());
     return std::find(matchless.begin(), matchless.end(), l->value("slug", "")) != matchless.end();
 }
 
-bool CraftDialog::hasAemberBase() const {
-    return std::any_of(aemberRoll_.begin(), aemberRoll_.end(), [](const RollEditor* r) { return !r->text().isEmpty(); });
+// ASSUMED (owner, 2026-10-29): made from First Aember, the legendary loses its implicit only when a Mutation added Aember
+// Bases (Mia's Israfel's Laws has no "+120 gear Energy Shield"). First Aember itself keeps its Base Affixes (tlidb).
+bool CraftDialog::aemberDropsImplicit() const {
+    return corrosion_->currentData().toString() == "aember" && !firstAember() &&
+           std::any_of(aemberRoll_.begin(), aemberRoll_.end(), [](const RollEditor* r) { return !r->text().isEmpty(); });
 }
 
 void CraftDialog::refreshLegendaryCorrosion() {
@@ -2085,9 +2098,8 @@ QStringList CraftDialog::resolvedLines() const {
             if (!part.trimmed().isEmpty()) out << part.trimmed();
     };
     if (kind_->currentIndex() == 2) {
-        // ASSUMED (owner, 2026-10-29): made from First Aember, the legendary loses its implicit only when a Mutation
-        // added Aember Bases (Mia's Israfel's Laws has no "+120 gear Energy Shield").
-        if (!(corrosion_->currentData().toString() == "aember" && hasAemberBase()))
+        // Made from First Aember with Aember Bases, the implicit is gone (aemberDropsImplicit).
+        if (!aemberDropsImplicit())
             for (const RollEditor* r : legendaryImplicit_) add(r->resolved());
         forEachLegendaryLine([&](std::size_t i) { add(legendaryRolls_[i]->resolved()); },
                              [&](const ChoiceRow& c) { add(c.roll->resolved()); });
@@ -2149,7 +2161,7 @@ std::vector<CraftDialog::CardRow> CraftDialog::cardRows() const {
         addText(r->resolved(), r->ranged(), kind, tier, corroded);
     };
     if (kind_->currentIndex() == 2) {
-        if (!(corrosion_->currentData().toString() == "aember" && hasAemberBase()))
+        if (!aemberDropsImplicit())
             for (const RollEditor* r : legendaryImplicit_) add(r, "implicit");
         forEachLegendaryLine([&](std::size_t i) { add(legendaryRolls_[i], "legendary", 0, legendaryCorroded_[i]->isChecked()); },
                              [&](const ChoiceRow& c) { add(c.roll, "choice", 0, c.corroded->isChecked()); });

@@ -362,6 +362,14 @@ TEST_CASE("Two stats in two sentences, crit rating for a skill kind, and enemy d
         CHECK(dealt.mods[0].type == parseModLine("+12% damage").mods.at(0).type);
     }
     CHECK(parseModLine("Does not render this gear Bound during Void Corrosion").inert);
+    // First Aember's Mutation rule: a crafting rule; the Aember Bases it adds are gear lines of their own.
+    for (const char* line : {"Does not remove Base Affixes on gear during Mutate Corrosion, and adds 1 Aember Base Affix, up to 4",
+                             "Does not remove Base Affixes on gear during Mutate Corrosion, and adds 2 Aember Base Affixes, up to 4"}) {
+        const ParseResult mutate = parseModLine(line);
+        CHECK(mutate.ok);
+        CHECK(mutate.inert);
+        CHECK(mutate.mods.empty());
+    }
 }
 
 TEST_CASE("Weapon base and local gear lines become weapon stats") {

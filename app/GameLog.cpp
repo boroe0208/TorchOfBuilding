@@ -485,13 +485,15 @@ Imported legendaryItem(const Item& it, const CraftData& data, const nlohmann::js
     }
     // Made from First Aember (tlidb): a Matchless Legendary Glove with Aember Bases (up to 4) and 3 lines upgraded by a
     // corroded First Aember's Desecration. Two or more bases, three corroded lines, or bases with corroded lines can only
-    // come from it; one base alone reads as an ordinary Mutation.
+    // come from it; one base alone reads as an ordinary Mutation. First Aember itself keeps every base its Mutations
+    // added ("adds 1 Aember Base Affix, up to 4"), the same base picked again included.
     const std::string gloveSlug = leg->value("slug", "");
     bool matchless = false;
     for (const auto& [name, type] : data.gearTypes.items())
         for (const auto& slug : type.value("matchless", nlohmann::json::array()))
             matchless = matchless || (name.ends_with("Gloves") && slug == gloveSlug && gloveSlug != "First_Aember");
-    if (matchless && (bases.size() >= 2 || corrodedLines == 3 || (!bases.empty() && corrodedLines > 0))) {
+    if ((gloveSlug == "First_Aember" && !bases.empty()) ||
+        (matchless && (bases.size() >= 2 || corrodedLines == 3 || (!bases.empty() && corrodedLines > 0)))) {
         corrosion = "aember";
         legendary.erase("mutation");
         legendary["aember"] = bases;

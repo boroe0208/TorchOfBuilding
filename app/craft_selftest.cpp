@@ -893,6 +893,38 @@ void checkLegendaryTiers(const CraftData& data, const nlohmann::json& ids) {
           "a corroded line is the corroded one, whatever tier was saved");
 }
 
+// First Aember's Mutations keep the base affixes and add an Aember Base each, up to 4 (tlidb), the same base again
+// included (reported by the tli-toolkit dev, 2026-12-07: a repeated pick overwrote the earlier one). Every base the log
+// gives is kept, and the Crafter shows them with the implicit still there.
+void checkFirstAemberMutations(const CraftData& data) {
+    const std::string log =
+        "|   +equip+9+PageId [-1]\n"
+        "|   |     | +Item+UniqueItmId [112358]\n"
+        "|   |     | |    +Prefix+1+Id [51435821]\n"
+        "|   |     | |    +BaseAffix+1+Id [1500114]\n"
+        "|   |     | |    |         +2+Id [1500114]\n"
+        "|   |     | |    |         +3+Id [60064009]\n"
+        "|   |     | |    |         | +DynArgs+1 [18.0]\n"
+        "|   |     | +Index [9]\n";
+    const auto imported = gamelog::importGear(gamelog::wornItems(log), data, data.itemIds);
+    for (const auto& n : imported.empty() ? std::vector<std::string>() : imported[0].notes) std::cout << "    aember note: " << n << "\n";
+    const nlohmann::json craft = imported.size() == 1 ? imported[0].craft : nlohmann::json::object();
+    const nlohmann::json bases = craft.value("legendary", nlohmann::json::object()).value("aember", nlohmann::json::array());
+    check(imported.size() == 1 && imported[0].notes.empty() && craft.value("corrosion", "") == "aember" && bases.size() == 3 &&
+              bases[0].value("text", "") == "+1 to Max Tenacity Blessing Stacks" && bases[1] == bases[0] &&
+              bases[2].value("values", nlohmann::json()) == nlohmann::json::array({18.0}),
+          "a game-log First Aember keeps every Mutation base, a repeated pick included");
+    CraftDialog dialog(data, "Gloves", {{"slot", "Gloves"}, {"name", "First Aember"}, {"craft", craft}});
+    const nlohmann::json item = dialog.item();
+    const std::string lines = item["lines"].dump();
+    std::size_t tenacity = 0;
+    for (const auto& l : item["lines"]) tenacity += l.get<std::string>() == "+1 to Max Tenacity Blessing Stacks";
+    check(item["craft"].value("corrosion", "") == "aember" && item["craft"]["legendary"]["aember"].size() == 3 && tenacity == 2 &&
+              lines.find("+18% chance to Mark the target on hit") != std::string::npos &&
+              lines.find("+1777 Gear Armor") != std::string::npos,
+          "the Crafter's First Aember holds its three Aember Bases and keeps its implicit");
+}
+
 void checkPrayerImport(const CraftData& data, const nlohmann::json& ids) {
     const std::string prayer =
         "|   +equip+2+PageId [-1]\n"
@@ -955,6 +987,7 @@ void checkPrayerImport(const CraftData& data, const nlohmann::json& ids) {
     checkPhantom(data);
     checkOmniscientPrototypeImport(data);   // a legendary on a base no type page lists
     checkLegendaryTiers(data, ids);
+    checkFirstAemberMutations(data);
 }
 
 // "[+1 Max Youga Count in the Universe]" (owner, 2026-11-10): with the three picks made, a fourth trait reachable

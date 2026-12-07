@@ -377,7 +377,9 @@ Imported legendaryCheck(const PriceCheck& check, const CraftData& data, Item& it
     it.prefixes = legendaryAffixes(check, known, *leg, data.affixStats.value("legendary", nlohmann::json::object()), notes);
     baseAffixesOf(check, data, nullptr, it, notes);
     Imported out = importItem(it, data, data.itemIds);
-    if (out.craft.is_object() && out.craft.value("corrosion", "") == "aember" && aemberLines(it, known, *leg, notes))
+    // First Aember itself upgrades no lines through its Mutations; a glove made from it does.
+    if (out.craft.is_object() && out.craft.value("corrosion", "") == "aember" && leg->value("slug", "") != "First_Aember" &&
+        aemberLines(it, known, *leg, notes))
         out = importItem(it, data, data.itemIds);
     out.notes.insert(out.notes.begin(), notes.begin(), notes.end());
     const nlohmann::json base = data.itemIds.value("bases", nlohmann::json::object()).value(known.value("base", ""), nlohmann::json());

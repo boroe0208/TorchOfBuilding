@@ -216,12 +216,14 @@ private:
     QWidget* legendaryMutationBox_;
     QComboBox* legendaryMutation_;
     RollEditor* legendaryMutationRoll_;
-    // Made from First Aember: up to 4 Aember (Corrosion) Base affixes kept through its Desecration.
+    // Made from First Aember: up to 4 Aember (Corrosion) Base affixes kept through its Desecration; on First Aember
+    // itself, the Aember Bases its Mutations added.
     QWidget* legendaryAemberBox_;
     std::vector<QComboBox*> aemberPick_;
     std::vector<RollEditor*> aemberRoll_;
-    bool aemberAllowed() const;   // the legendary is a Matchless Legendary Glove (not First Aember itself)
-    bool hasAemberBase() const;
+    bool aemberAllowed() const;   // a Matchless Legendary Glove, or First Aember itself
+    bool firstAember() const;     // the legendary is First Aember (not yet Desecrated)
+    bool aemberDropsImplicit() const;
     QVBoxLayout* body_;
     QWidget* affixPage_;
     QGroupBox* extraBox_;      // Blending and TOWER Sequence, under either page
