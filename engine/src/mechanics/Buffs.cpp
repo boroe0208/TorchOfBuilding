@@ -26,6 +26,21 @@ void CalcContext::warcry() {
         }
 }
 
+// Focused Slash: Tranquility (owner, 2026-12-07): "While standing still, Fervor's bonus to the supported skill additionally
+// +X% every 0.1s, up to 10 time(s)": the dummy run stands still, so its stacks sit at max; a Cold Start gains one every
+// interval from the first hit. Config var "tranquility stacks" sets them.
+void CalcContext::tranquility() {
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "FervorExtraEffect" || !m.per || m.per->var != "tranquility stacks" || !db.applies(m, ctx)) continue;
+        const double most = m.per->maxSteps.value_or(10.0);
+        const double held = std::clamp(cfg.varOr("tranquility stacks", most), 0.0, most);
+        cfg.vars["tranquility stacks"] = held;
+        const double interval = m.group.empty() ? 0.0 : std::stod(m.group);
+        r.coldRamps.push_back({"tranquility stacks", "Tranquility", held, most, interval > 0.0 ? 1.0 / interval : 0.0, 1.0});
+        return;
+    }
+}
+
 // Fervor (owner, confirmed): +2% Critical Strike Rating per point of Fervor Rating, max 100 and no decay
 // by default, so a dummy sits at max. Fervor Effect scales this and every "Fervor gains an additional
 // base effect" line, but not lines that only count Fervor Rating.
@@ -53,6 +68,7 @@ void CalcContext::fervor() {
             const double hits = cfg.varOr("hits per second", 0.0);
             r.coldRamps.push_back({"fervor rating", "Fervor Rating", rating, 100.0, perHit * hits, 10.0});
         }
+        tranquility();
         Mod m = builtin("CritRating", ModType::Increased, 2.0, "Fervor");
         m.per = perVar("fervor rating");
         m.effectStat = "FervorBaseEffect";

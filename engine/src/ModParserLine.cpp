@@ -121,6 +121,11 @@ const std::vector<Re>& inertPatterns() {
            R"(^cooldown cannot be (?:reduced below|increased above) [\d.]+ ?s\.?$|)"
            R"(^each channeled stack grants \+?[\d.]+ ?s electric field duration\.?$|)"
            R"(^thundercloud's attack frequency reaches max at \d+ channeled stacks\.?$|^thundercloud attacks up(?: to \d+ targets?)?\.?$|)"
+           // Ring of Blades' card: blades stay out, each hits at most every 0.25 s (Channelling.cpp channelledSpell).
+           R"(^after channeling, projectiles will remain for [\d.]+ ?s\.?$|)"
+           R"(^for the same enemy, projectiles can deal damage once every [\d.]+ ?s at the fastest\.?$|)"
+           // Groundshaker: the fissure's damage is modelled (Attacks.cpp); its spreading speed only moves when it lands.
+           R"(^this skill's demolisher charge restoration speed bonuses are also applied to the speed at which the fissure spreads\.?$|)"
            R"(^-[\d.]+% all max resistances for [\d.]+ ?s$|)"
            R"(^-[\d.]+% additional damage dealt by enemies (?:outside the circle as the buff lasts|within [\d.]+ ?m nearby)$|)"
            R"(^\+?[\d.]+% reaping duration for the follower and allies$|)"
@@ -136,9 +141,11 @@ const std::vector<Re>& inertPatterns() {
            // Event Media (owner, 2026-11-22): SkillDps renews what they cast from the event's rate, by the Medium's name.
            R"(^triggers the supported skill (?:when suffering a severe injury|upon gaining demolisher charge|)"
            R"(when activating spell burst|when resonance is activated)$|)"
-           // Lock On / Track's lock: the dummy is one enemy, always locked on. Still Attack and Motionless use the skill
-           // while standing still (Speed.cpp); Still Attack's Willpower is added by the loader.
+           // Lock On / Track's lock: the loader reads Track's "Always Locks On" (LoadContext::lockOn); its other roll,
+           // "Removes Lock On", leaves a lock another Track keeps. Still Attack and Motionless use the skill while standing
+           // still (Speed.cpp); Still Attack's Willpower is added by the loader.
            R"(^locks on enemies within [\d.]+ ?m when you use the supported skill$|^always locks on enemies within [\d.]+ ?m\.?$|)"
+           R"(^removes lock on when the supported skill deals damage$|)"
            R"(^automatically use the supported attack skill to continuously attack the nearest enemy within [\d.]+ ?m(?: while standing still)?$|)"
            R"(^automatically and continuously cast the supported skill at the nearest enemy within [\d.]+ ?m(?: while standing still)?$|)"
            R"(^(?:the supported skill )?is supported by lv\. \d+ willpower$|)"
@@ -513,6 +520,9 @@ TOB_NOINLINE bool readWholeLine(const std::string& s, ParseResult& result, const
         R"([+-]?\d+ penetration for the small fireballs split off from this skill|)"
         R"([+-]?\d+ projectile penetrations?(?:\(s\))? for the skill when having fervor|)"
         R"(when nether king: projection reaches max stacks, horizontal projectiles always penetrate targets|)"
+        // Its stacks serve only that line; Ring of Blades' blade a round up to 5 (Channelling.cpp channelledSpell).
+        R"(gains \d+ stacks? of nether king: projection for [\d.]+ ?s when casting a projectile skill(?:\. stacks up to \d+ times?(?:\(s\))?)?|)"
+        R"(generates \d+ projectiles?(?:\(s\))? for each channeling(?:, up to \d+ projectiles?(?:\(s\))?)?|)"
         R"((?:while (?:stasis vault|this) is active, )?projectile skills supported by clockwork ?core always penetrate|)"
         // Recalled Projectiles hit the dummy again anyway (owner); Stasis Vault is taken as up while Config says so.
         R"(projectiles track enemies within the range of stasis vault when recalled|)"

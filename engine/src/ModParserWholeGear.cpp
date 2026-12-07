@@ -680,6 +680,15 @@ TOB_NOINLINE void addSet3SlateRules(std::vector<Rule>& r) {
                          out.push_back(make("AilmentDamagePerChance", ModType::Base, std::stod(m[2].str()) / step));
                          return true;
                      }});
+    // A Corner of Divinity, Druid (owner, 2026-12-07): "When Regaining, inflicts Paralysis on enemies within 10m": on while
+    // the build Regains (Context.cpp regainedRecently).
+    r.push_back(Rule{re(R"(^when regaining, inflicts paralysis on enemies within [\d.]+ ?m(?:\(max active divinity: \d+\))?$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("InflictParalysis", ModType::Flag, 1.0);
+                         mod.conditions.push_back({"regained in the last 8s"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Demolisher: "Inflicts Paralysis on enemies within 15m when casting a Demolisher Skill": while the main skill is one.
     r.push_back(Rule{re(R"(^inflicts paralysis on enemies within [\d.]+ ?m when casting a demolisher skill$)"),
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) {

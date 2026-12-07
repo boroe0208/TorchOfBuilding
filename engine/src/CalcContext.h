@@ -515,6 +515,7 @@ struct CalcContext {
     double terraCastRate = 0.0;
     void warcry();
     void fervor();
+    void tranquility();
     void blur();
     void blurDefences();
     void followerReaps(double dotDps);

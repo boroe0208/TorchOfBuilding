@@ -268,6 +268,7 @@ void load::LoadContext::run() {
     triggeredSkills();   // Skills.cpp
     activeSkillCards();   // Skills.cpp
     mainSkillTags();   // Skills.cpp
+    lockOn();   // Skills.cpp
     intervalMedium();   // Skills.cpp
     handMobilitySkill();   // Skills.cpp
     alternateSpacetime();   // Hero.cpp
@@ -400,6 +401,9 @@ std::vector<std::string> splitLines(const nlohmann::json& tier) {
 }
 
 std::string groupKey(const nlohmann::json& card, const std::string& line) {
+    // Track (owner, 2026-12-07): "Removes Lock On when the supported skill deals damage" (T2) and "Always Locks On
+    // enemies within 20m." (T1) are one line slot: a Track has one or the other.
+    if (line.starts_with("Removes Lock On") || line.starts_with("Always Locks On")) return "lock on";
     return card.value("bonus_choice", false) && isBonusLine(line) ? std::string("bonus") : mediumLineShape(line);
 }
 

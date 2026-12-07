@@ -244,10 +244,13 @@ TOB_NOINLINE void addTriggerAndTroopRules(std::vector<Rule>& r) {
                          return true;
                      }});
     // Track (owner, 2026-11-22): "Triggers the supported skill once on up to 3 Locked-On enemy(ies) within 20 m every 0.8 s":
-    // once an interval on the dummy, one enemy.
+    // once an interval on the dummy, one enemy. Only while the dummy is Locked On (owner, 2026-12-07): a Track with "Always
+    // Locks On" on any skill of the build (LoadContext::lockOn).
     r.push_back(Rule{re(R"(^triggers the supported skill once on up to \d+ locked-on enem(?:y|ies)(?:\(ies\))? within [\d.]+ ?m every ([\d.]+) ?s$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
-                         out.push_back(make("TriggerEvery", ModType::Base, std::stod(m[1].str())));
+                         Mod mod = make("TriggerEvery", ModType::Base, std::stod(m[1].str()));
+                         mod.conditions.push_back({"enemy locked on"});
+                         out.push_back(std::move(mod));
                          return true;
                      }});
     // Wind Rhythm (owner, 2026-11-22): the skill is cast on the Medium's cooldown, whose Cooldown Recovery Speed also takes
@@ -853,6 +856,34 @@ TOB_NOINLINE void addSkillMechanicRules(std::vector<Rule>& r) {
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
                          out.push_back(make("ClonesPerEnemy", ModType::Base, std::stod(m[1].str())));
                          out.push_back(make("ClonesPerEnemyMax", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+    // Focused Slash: Tranquility (owner, 2026-12-07): "While standing still, Fervor's bonus to the supported skill
+    // additionally +14.8% every 0.1s, up to 10 time(s). When moving, loses this bonus": an additional Fervor bonus per
+    // stack, as Long Shot's (not its basic effect); its stacks and Cold Start ramp in Buffs.cpp (tranquility).
+    r.push_back(Rule{re(R"(^(?:while standing still, )?fervor's bonus (?:to the supported skill )?additionally \+?([\d.]+)% every ([\d.]+) ?s, up to (\d+) times?(?:\(s\))?\. when moving, loses this bonus\.?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("FervorExtraEffect", ModType::Additional, std::stod(m[1].str()));
+                         PerStat per;
+                         per.var = "tranquility stacks";
+                         per.maxStacks = per.maxSteps = std::stod(m[3].str());
+                         mod.per = per;
+                         mod.group = m[2].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Lion's Roars (owner, 2026-12-07): "Gains 1 stack of buff for 5 s when casting the supported skill. Stacks up to 5
+    // times" and "+4% Warcry Effect to the supported skill per buff stack": the stacks are counted from the Warcry's casts
+    // (LoadContext::empowerUptime).
+    r.push_back(Rule{re(R"(^gains 1 stack of buff for ([\d.]+) ?s when casting the supported skill(?:\. stacks up to (\d+) times?)?\.?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("CastBuffSeconds", ModType::Base, std::stod(m[1].str())));
+                         if (m[2].matched) out.push_back(make("CastBuffMaxStacks", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% warcry effect (?:to the supported skill )?per buff stack$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("WarcryEffectPerCastBuff", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
 }

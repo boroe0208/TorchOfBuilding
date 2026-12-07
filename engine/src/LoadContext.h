@@ -149,6 +149,7 @@ struct LoadContext {
     void focusStrikeSkills();
     void spellBurstSkillUses();
     void fullDpsNumbed();
+    void lockOn();
     void intervalMedium();
     void handMobilitySkill();
     void otherSentries();

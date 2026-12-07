@@ -1624,6 +1624,8 @@ void LoadContext::empowerUptime() {
         const double cycle = std::max(
             recovery > 0.0 ? limitCooldown(buff.cooldown / recovery, buff.cooldownFloor, buff.cooldownCeiling) : 0.0, buff.minInterval);
         if (duration > 0.0 && cycle > 0.0) uptime = std::clamp(duration / cycle, 0.0, 1.0);
+        // Track with the dummy not Locked On (owner, 2026-12-07): never cast.
+        if (buff.medium == "Activation Medium: Track" && !b.config.flag("enemy locked on")) uptime = 0.0;
         uptime = std::clamp(b.config.varOr(normalizeText(buff.name) + " uptime", uptime), 0.0, 1.0);
         // A trait that prepares the installed Empower Skills (Pungent Stimulant Salt; owner, 2026-11-10: Mia's Secret Origin
         // Unleash is cast by it) casts them, not you.
@@ -1669,6 +1671,16 @@ void LoadContext::empowerUptime() {
         }
         // "For each time Warcry has been cast recently" (owner, 2026-11-01): each Warcry's casts of the last 4 s.
         if (buff.warcry && cycle > 0.0) warcriesRecently += constants::kRecentlySeconds / cycle;
+        // Lion's Roars (owner, 2026-12-07): a stack for each cast of the last 5 s (its casts a second x 5 s, up to 5), each
+        // "+4% Warcry Effect". ASSUMED: the 5 s is not lengthened by Skill Effect Duration. Config var "lion's roars stacks".
+        if (const double per = b.mods.sum(ModType::Base, {"WarcryEffectPerCastBuff"}, ctx); buff.warcry && per != 0.0 && cycle > 0.0) {
+            const double most = b.mods.sum(ModType::Base, {"CastBuffMaxStacks"}, ctx);
+            double stacks = b.mods.sum(ModType::Base, {"CastBuffSeconds"}, ctx) / cycle;
+            if (most > 0.0) stacks = std::min(stacks, most);
+            stacks = b.config.varOr("lion's roars stacks", stacks);
+            addLines(b, nlohmann::json::array({std::format("+{:g}% Warcry Effect", per * stacks)}), "Warcry: " + buff.name,
+                     {.scope = buff.name});
+        }
         if (buff.warcry)
             addLines(b, buff.lines, "Warcry: " + buff.name,
                      {.multiplier = uptime, .effectStat = "WarcryEffect", .effectScope = buff.name, .condition = buff.condition});
@@ -1826,6 +1838,11 @@ void LoadContext::handMobilitySkill() {
 // as their resummons instead (Troops.cpp). Config "triggered casts per second" still sets the rate.
 void LoadContext::intervalMedium() {
     if (b.main.tags & (bit(SkillTag::SyntheticTroop) | bit(SkillTag::SpiritMagus))) return;
+    // Track with the dummy not Locked On (owner, 2026-12-07): the skill is never cast.
+    if (b.main.medium == "Activation Medium: Track" && !b.config.flag("enemy locked on")) {
+        b.config.vars.try_emplace("triggered casts per second", 0.0);
+        return;
+    }
     const EvalContext skillCtx{b.main.tags, 0, &b.config, b.main.name, nullptr};
     if (const double every = b.mods.sum(ModType::Base, {"TriggerEvery"}, skillCtx); every > 0.0)
         b.config.vars.try_emplace("triggered casts per second", 1.0 / every);
@@ -1840,6 +1857,23 @@ void LoadContext::intervalMedium() {
             b.mods.more({"CooldownRecoverySpeed"}, skillCtx) * (1.0 + share * (b.mods.more({"CastSpeed", "Speed"}, skillCtx) - 1.0));
         if (recovery > 0.0) b.config.vars.try_emplace("triggered casts per second", recovery / cooldown);
     }
+}
+
+// Lock On (owner, 2026-12-07): the dummy is Locked On only while a Track with "Always Locks On" (its T1 roll; T2 rolls
+// "Removes Lock On" instead) supports one of the build's skills; then every Track's trigger fires on it. Config flag
+// "enemy locked on" sets it.
+void LoadContext::lockOn() {
+    bool locked = false;
+    for (const auto& slot : skills.value("active", nlohmann::json::array())) {
+        if (!slot.is_object()) continue;
+        for (const auto& sup : slot.value("supports", nlohmann::json::array())) {
+            if (!sup.is_object() || sup.value("name", "") != "Activation Medium: Track") continue;
+            if (const nlohmann::json* card = data.skill("Activation Medium: Track"))
+                for (const std::string& line : activationMediumLines(*card, sup))
+                    locked = locked || line.starts_with("Always Locks On");
+        }
+    }
+    b.config.flags.try_emplace("enemy locked on", locked);
 }
 
 // Activation Medium: Still Attack: "The supported skill is supported by Lv. 20 Willpower" (its rolled tier): Willpower is

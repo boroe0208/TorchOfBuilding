@@ -1373,11 +1373,12 @@ TEST_CASE("Rhythm: +N% additional damage a metre moved in its trigger interval, 
 }
 
 TEST_CASE("Main skill on a Medium: Wind Rhythm on its cooldown, Track and Root Attack every interval (2026-11-22)") {
-    auto rate = [](std::initializer_list<const char*> lines) {
+    auto rate = [](std::initializer_list<const char*> lines, bool lockedOn = true) {
         nlohmann::json build = attackBuild(false, false);
         nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
         for (const char* l : lines) ring["lines"].push_back(l);
         build["items"].push_back(ring);
+        if (lockedOn) build["config"]["flags"].push_back("enemy locked on");
         return calculateMainSkillDps(loadBuild(attackData(), build)).castsPerSecond;
     };
     // Wind Rhythm: 0.6 s / (1 + Cooldown Recovery Speed), which takes 85% of the Cast Speed bonuses too:
@@ -1386,11 +1387,46 @@ TEST_CASE("Main skill on a Medium: Wind Rhythm on its cooldown, Track and Root A
                 "85% of the bonuses and additional bonuses for Cast Speed is also applied to the Cooldown Recovery Speed of this "
                 "Support Skill and the supported skill",
                 "+20% Cooldown Recovery Speed", "+50% Cast Speed"}) == Approx(1.625 / 0.6));
-    // Track: once an interval on the dummy, one enemy.
-    CHECK(rate({"Triggers the supported skill once on up to 3 Locked-On enemy(ies) within 20 m every 0.8 s"}) == Approx(1.25));
+    // Track: once an interval on the dummy, one enemy, while it is Locked On (owner, 2026-12-07); not locked, no trigger.
+    const char* track = "Triggers the supported skill once on up to 3 Locked-On enemy(ies) within 20 m every 0.8 s";
+    CHECK(rate({track}) == Approx(1.25));
+    CHECK(rate({track}, false) == Approx(rate({}, false)));
     // Root Attack: every interval, as Start and Root fire on theirs.
     CHECK(rate({"Automatically attempts to use a supported Attack Skill on the closest enemy when stopping moving. Interval: 0.3 s"}) ==
           Approx(1.0 / 0.3));
+}
+
+TEST_CASE("Track: Removes Lock On (T2) or Always Locks On (T1) is one slot; any Track with Always Locks On locks the dummy") {
+    // Owner, 2026-12-07: a Track has one or the other; one with Always Locks On on any skill keeps the dummy Locked On for
+    // every Track.
+    const nlohmann::json* card = gameData().skill("Activation Medium: Track");
+    REQUIRE(card);
+    const std::vector<MediumGroup> groups = mediumGroups(*card);
+    REQUIRE(groups.size() == 2);
+    CHECK(groups[1].tiers == std::vector<std::string>{"2", "1"});
+    auto locked = [](const char* slotTier, const char* otherSkillTier) {
+        nlohmann::json blizzard = {{"name", "Blizzard"},
+                                   {"supports", {{{"name", "Activation Medium: Track"}, {"line_tiers", {"2", slotTier}}}}}};
+        nlohmann::json skills = {{"main", "Frost Spike"}, {"active", {{{"name", "Frost Spike"}}, blizzard}}};
+        if (otherSkillTier)
+            skills["active"].push_back({{"name", "Ice Bond"},
+                                        {"supports", {{{"name", "Activation Medium: Track"}, {"line_tiers", {"2", otherSkillTier}}}}}});
+        return loadBuild(gameData(), {{"skills", skills}}).config.flag("enemy locked on");
+    };
+    CHECK(locked("1", nullptr));
+    CHECK_FALSE(locked("2", nullptr));
+    CHECK(locked("2", "1"));
+    // Not Locked On, a Track skill is never cast (owner, 2026-12-07): no casts, no damage.
+    auto main = [](const char* slotTier) {
+        nlohmann::json skills = {{"main", "Frost Spike"},
+                                 {"active", {{{"name", "Frost Spike"},
+                                              {"supports", {{{"name", "Activation Medium: Track"}, {"line_tiers", {"2", slotTier}}}}}}}}};
+        return calculateMainSkillDps(loadBuild(gameData(), {{"skills", skills}}));
+    };
+    const SkillDpsResult unlocked = main("2");
+    CHECK(unlocked.castsPerSecond == 0.0);
+    CHECK(unlocked.dps == 0.0);
+    CHECK(main("1").castsPerSecond > 0.0);
 }
 
 TEST_CASE("Motionless: +10% additional damage while standing still; Tangle Medium: +1 Tangle (2026-11-22)") {

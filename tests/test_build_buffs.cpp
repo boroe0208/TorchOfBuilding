@@ -1750,6 +1750,69 @@ TEST_CASE("Regained in the last 8s: on whenever Regain fires, its count from the
     CHECK(counted.castsPerSecond == Approx(base.castsPerSecond * 1.04));
 }
 
+TEST_CASE("When Regaining, inflicts Paralysis: on while the build Regains") {
+    // Owner, 2026-12-07 (A Corner of Divinity, the Druid's talent): Paralysis's +15% damage taken while Regain fires.
+    auto run = [](std::initializer_list<const char*> lines) {
+        nlohmann::json build = attackBuild(false, false);
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        return calculateMainSkillDps(loadBuild(attackData(), build)).hitDps;
+    };
+    const char* regain = "+10% Life Regain";
+    const char* paralysis = "When Regaining, inflicts Paralysis on enemies within 10m(Max Active Divinity: 1)";
+    CHECK(run({regain, paralysis}) == Approx(run({regain}) * 1.15));
+    CHECK(run({paralysis}) == Approx(run({})));
+}
+
+TEST_CASE("Focused Slash: Tranquility: 10 stacks while standing still, built up in a Cold Start") {
+    // Owner, 2026-12-07: "+14.8% every 0.1s, up to 10 time(s)" is an additional Fervor bonus as Long Shot's (not its
+    // basic Crit Rating): +75% at 100 Fervor Rating becomes +75% x 2.48. A Cold Start gains one every 0.1 s.
+    auto run = [](std::initializer_list<const char*> lines, std::optional<double> stacks = {}) {
+        nlohmann::json build = attackBuild(false, false);
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        build["config"]["flags"] = {"fervor"};
+        if (stacks) build["config"]["vars"]["tranquility stacks"] = *stacks;
+        return calculateMainSkillDps(loadBuild(attackData(), build));
+    };
+    const char* extra = "Fervor gains an additional base effect: +3% additional Attack Damage for every 4 Fervor Rating";
+    const char* tranquility = "While standing still, Fervor's bonus to the supported skill additionally +14.8% every 0.1s, "
+                              "up to 10 time(s). When moving, loses this bonus";
+    const double plain = run({extra}).hitDps;
+    const SkillDpsResult full = run({extra, tranquility});
+    CHECK(full.hitDps == Approx(plain * (1.0 + 0.75 * 2.48) / 1.75));
+    CHECK(run({extra, tranquility}, 0.0).hitDps == Approx(plain));
+    CHECK(run({extra, tranquility}, 5.0).hitDps == Approx(plain * (1.0 + 0.75 * 1.74) / 1.75));
+    const auto ramp = std::ranges::find(full.coldRamps, std::string("tranquility stacks"), &ColdRamp::var);
+    REQUIRE(ramp != full.coldRamps.end());
+    CHECK(ramp->held == Approx(10.0));
+    CHECK(ramp->perSecond == Approx(10.0));
+}
+
+TEST_CASE("Lion's Roars: a buff stack for each Warcry cast of the last 5 s, +4% Warcry Effect each") {
+    // Owner, 2026-12-07: counted from the Warcry's casts (5 s / its cycle, up to 5).
+    auto run = [](std::optional<double> stacks) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Focused Slash";
+        build["skills"]["active"] = {{{"name", "Focused Slash"}},
+                                     {{"name", "Fearless Warcry"}, {"supports", {{{"name", "Lion's Roars"}}}}}};
+        if (stacks) build["config"]["vars"]["lion's roars stacks"] = *stacks;
+        const BuildState b = loadBuild(gameData(), build);
+        return std::pair{calculateMainSkillDps(b).hitDps, b.buffUptimes.at(0)};
+    };
+    nlohmann::json plainBuild = attackBuild(false, false);
+    plainBuild["skills"]["main"] = "Focused Slash";
+    plainBuild["skills"]["active"] = {{{"name", "Focused Slash"}}};
+    const double plain = calculateMainSkillDps(loadBuild(gameData(), plainBuild)).hitDps;
+    const auto [none, up] = run(0.0);
+    const auto [counted, same] = run(std::nullopt);
+    const double stacks = std::min(5.0, 5.0 / up.cooldown);
+    CHECK(stacks > 0.0);
+    CHECK(counted / plain - 1.0 == Approx((none / plain - 1.0) * (1.0 + 0.04 * stacks)));
+}
+
 TEST_CASE("Licorice Tincture Blend: the third slot is the Special Scent Bottle, its Ingredient unscaled by Elixir Skill Effect") {
     // "Obtain a Special Scent Bottle ... The third Active Skill slot is treated as the Special Scent Bottle" with "1
     // Ingredient": Mia's Tenacity Dew in the third slot takes Thunder Dragon Scale (Lv. 3: +10% additional damage for you
