@@ -1,6 +1,7 @@
 # Checks, in Release (10-16x faster than Debug: the Crafter self-check 8 s instead of 126 s).
 #   tools\check.ps1                 quick: function sizes, engine + tests (pinned build DPS included);
 #                                   -Tests "<regex>" runs only those
+#                                   (Release in build\msvc, the app's tree; Debug in build\engine, with Qt off)
 #   tools\check.ps1 -Full           before a commit: also the Debug test suite, the app (Release) and the Crafter
 #                                   self-check, and lowers tools\function_budget.txt where a listed function shrank
 # Run from anywhere; it sets up the MSVC environment itself (once, cached in build\vcvars-env.json).
@@ -97,14 +98,17 @@ function SlowObjects([string]$tree) {
 $budget = if ($Full) { " --tighten" } else { "" }
 Step "function sizes" "python tools\function_sizes.py$budget" -ShowOutput
 
+# Release builds in the app's tree (build\msvc; only the engine, tests and tob_coverage here), so an engine change is
+# compiled once for the checks and the app alike (2026-12-07: the engine-only tree compiled it a second time).
 $filter = if ($Tests) { " -R `"$Tests`"" } else { "" }
-Step "engine build (Release)" "cmake --build --preset engine-release"
-SlowObjects "build\engine"
-Step "tests (Release)$filter" "ctest --preset engine-release$filter" "engine build (Release)"
+Step "engine build (Release)" "cmake --build --preset check-release"
+if (-not $Full) { SlowObjects "build\msvc" }   # -Full reads the same log after its app build
+Step "tests (Release)$filter" "ctest --preset msvc-release$filter" "engine build (Release)"
 
 if ($Full) {
-    Step "engine build (Debug)" "cmake --build --preset engine-debug"
-    Step "tests (Debug)" "ctest --preset engine-debug" "engine build (Debug)"
+    # Debug stays in the engine-only tree (Qt off): every -Full also proves the engine builds without Qt.
+    Step "engine build (Debug, no Qt)" "cmake --build --preset engine-debug"
+    Step "tests (Debug)" "ctest --preset engine-debug" "engine build (Debug, no Qt)"
     # The whole app once, in Release: tob_app_linkcheck links TorchOfBuilding.exe's objects to another file, so the exe
     # itself is left alone (the owner may have it open; its link would fail) and rebuilding it afterwards is a link.
     Step "app and Crafter build (Release)" "cmake --build --preset msvc-release --target tob_craft_selftest tob_app_linkcheck"
