@@ -582,8 +582,8 @@ QToolButton:pressed { background: @pressed; }
 QToolButton:checked { background: @chosen; color: @chosenText; border-color: @highlight; }
 QToolButton:disabled { color: @disabled; }
 QToolBar { background: @window; border: none; spacing: 4px; padding: 3px 4px; }
-QToolBar QToolButton { background: transparent; color: @text; border: 1px solid transparent; padding: 4px 10px; }
-QToolBar QToolButton:hover { background: @barHover; border-color: @highlight; }
+QToolBar QToolButton { padding: 4px 12px; }
+QToolBar QToolButton:disabled { background: @window; border-color: @border; }
 QToolBar QToolButton::menu-indicator { image: none; width: 0px; }
 QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
     background: @base; color: @text; border: 1px solid @border; border-radius: @rs;
