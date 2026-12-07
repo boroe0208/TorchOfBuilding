@@ -1,6 +1,28 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.3-alpha
+------------
+Calculation
+- Skill levels see Full Mana and the other Life/Mana states worked out from your seals, so a +skill level that
+  needs one (Phantom's +6) no longer drops when the Config doesn't name it.
+- Attributes are whole numbers (rounded down), so Attribute thresholds are met as in game. DPS moves by under 0.2%
+  on the builds this touches.
+- Defences take in what the calculation finds: Cleanse Filth's Mana before Life while Realm of Mercury is up, Pure
+  Heart's damage taken, Blur and Divine Grace.
+- Defensive skills' effects and their supports' lines count towards Defence (by uptime); they add no DPS.
+- Charging Armor (follower Amplification) is read, and Attack Aggression adds its Movement Speed.
+
+Slates
+- Crafting a Nether King slate offers the gods' and professions' talents in its Brands, not only the Nether King's
+  own; the Nether King's Micro, Medium and Legendary Medium nodes go in its Fixed nodes.
+
+Look
+- The toolbar (File, Undo, Redo, Import / Share, View, Settings, Help) uses proper buttons; Undo and Redo dim when
+  there is nothing to undo or redo.
+- Buttons with names in their own colour (talent-class filters, Add Slate's gods, Remove) are readable on every
+  theme.
+
 0.12.2-alpha
 ------------
 Import price-checked items from the game
