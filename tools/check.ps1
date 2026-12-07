@@ -3,7 +3,7 @@
 #                                   -Tests "<regex>" runs only those
 #   tools\check.ps1 -Full           before a commit: also the Debug test suite, the app (Release) and the Crafter
 #                                   self-check, and lowers tools\function_budget.txt where a listed function shrank
-# Run from anywhere; it sets up the MSVC environment itself.
+# Run from anywhere; it sets up the MSVC environment itself (once, cached in build\vcvars-env.json).
 param([switch]$Full, [string]$Tests = "")
 
 $ErrorActionPreference = "Stop"
@@ -14,12 +14,50 @@ $slowCompileSecs = 30
 $started = Get-Date
 $failed = @()
 
-function Step([string]$name, [string]$command, [string]$needs = "", [switch]$NoVcvars, [switch]$ShowOutput) {
+# The MSVC environment, set in this process once instead of running vcvars64.bat (~1.1 s) in every step. What vcvars
+# changes is kept in build\vcvars-env.json (PATH as the part it puts in front) and read again while its cl.exe exists;
+# a Visual Studio update moves cl.exe, and the file is made afresh.
+function Import-VcvarsEnv {
+    $cache = Join-Path $root "build\vcvars-env.json"
+    $saved = $null
+    if (Test-Path $cache) {
+        try { $saved = Get-Content $cache -Raw | ConvertFrom-Json } catch { $saved = $null }
+        if ($saved -and -not (Test-Path $saved.cl)) { $saved = $null }
+    }
+    if (-not $saved) {
+        $marker = "===TOB-VCVARS==="
+        $lines = cmd /c "set && echo $marker && `"$vcvars`" >nul 2>nul & set"
+        $before = @{}; $after = @{}; $into = $before
+        foreach ($line in $lines) {
+            if ($line.Trim() -eq $marker) { $into = $after; continue }
+            $i = $line.IndexOf("=")
+            if ($i -gt 0) { $into[$line.Substring(0, $i)] = $line.Substring($i + 1) }
+        }
+        $vars = [ordered]@{}; $pathPrefix = ""
+        foreach ($k in $after.Keys) {
+            if ($k -ieq "Path") {
+                $old = $before[$k]
+                $pathPrefix = if ($old -and $after[$k].EndsWith($old)) { $after[$k].Substring(0, $after[$k].Length - $old.Length) } else { $after[$k] + ";" }
+            }
+            elseif ($before[$k] -ne $after[$k]) { $vars[$k] = $after[$k] }
+        }
+        $cl = $null
+        foreach ($dir in $pathPrefix.Split(";")) { if ($dir -and (Test-Path (Join-Path $dir "cl.exe"))) { $cl = Join-Path $dir "cl.exe"; break } }
+        if (-not $cl) { throw "vcvars64.bat set up no cl.exe ($vcvars)" }
+        $saved = [pscustomobject]@{ cl = $cl; pathPrefix = $pathPrefix; vars = [pscustomobject]$vars }
+        New-Item -ItemType Directory -Force (Split-Path $cache) | Out-Null
+        $saved | ConvertTo-Json -Depth 3 | Set-Content $cache -Encoding utf8
+    }
+    foreach ($p in $saved.vars.PSObject.Properties) { Set-Item -Path "env:$($p.Name)" -Value $p.Value }
+    $env:Path = $saved.pathPrefix + $env:Path
+}
+Import-VcvarsEnv
+
+function Step([string]$name, [string]$command, [string]$needs = "", [switch]$ShowOutput) {
     # A step whose build failed would check the old program: skip it.
     if ($needs -and $script:failed -contains $needs) { Write-Host ("skip  {0} ({1} failed)" -f $name, $needs); $script:failed += $name; return }
     $t = Get-Date
-    $setup = if ($NoVcvars) { "" } else { "`"$vcvars`" >nul 2>nul && " }
-    $out = cmd /c "$setup cd /d `"$root`" && $command 2>&1"
+    $out = cmd /c "cd /d `"$root`" && $command 2>&1"
     $ok = $LASTEXITCODE -eq 0
     $secs = [int]((Get-Date) - $t).TotalSeconds
     if ($ok) {
@@ -57,7 +95,7 @@ function SlowObjects([string]$tree) {
 
 # Functions over 400 lines may not grow, and no other may cross 400 (tools\function_budget.txt).
 $budget = if ($Full) { " --tighten" } else { "" }
-Step "function sizes" "python tools\function_sizes.py$budget" -NoVcvars -ShowOutput
+Step "function sizes" "python tools\function_sizes.py$budget" -ShowOutput
 
 $filter = if ($Tests) { " -R `"$Tests`"" } else { "" }
 Step "engine build (Release)" "cmake --build --preset engine-release"

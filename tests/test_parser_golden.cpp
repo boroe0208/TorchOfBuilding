@@ -191,10 +191,15 @@ TEST_CASE("Parser golden 2/4", "[parser][golden]") { checkGolden(1, 4); }
 TEST_CASE("Parser golden 3/4", "[parser][golden]") { checkGolden(2, 4); }
 TEST_CASE("Parser golden 4/4", "[parser][golden]") { checkGolden(3, 4); }
 
-TEST_CASE("Prefilter skips no match on the golden lines 1/4", "[parser][prefilter]") { checkPrefilter(0, 4); }
-TEST_CASE("Prefilter skips no match on the golden lines 2/4", "[parser][prefilter]") { checkPrefilter(1, 4); }
-TEST_CASE("Prefilter skips no match on the golden lines 3/4", "[parser][prefilter]") { checkPrefilter(2, 4); }
-TEST_CASE("Prefilter skips no match on the golden lines 4/4", "[parser][prefilter]") { checkPrefilter(3, 4); }
+// Eight shards (2026-12-07): four took ~2 s each, the suite's slowest after the build-wide buildDps check.
+TEST_CASE("Prefilter skips no match on the golden lines 1/8", "[parser][prefilter]") { checkPrefilter(0, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 2/8", "[parser][prefilter]") { checkPrefilter(1, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 3/8", "[parser][prefilter]") { checkPrefilter(2, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 4/8", "[parser][prefilter]") { checkPrefilter(3, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 5/8", "[parser][prefilter]") { checkPrefilter(4, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 6/8", "[parser][prefilter]") { checkPrefilter(5, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 7/8", "[parser][prefilter]") { checkPrefilter(6, 8); }
+TEST_CASE("Prefilter skips no match on the golden lines 8/8", "[parser][prefilter]") { checkPrefilter(7, 8); }
 
 // What the analysis reads from a pattern: texts at the start or end, texts anywhere, any-of groups; "true" (no check)
 // for whatever it does not read.

@@ -55,10 +55,14 @@ if(MSVC)
 endif()
 
 include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
-catch_discover_tests(tob_tests)
+# PRE_TEST: the test list is read at ctest time, one per configuration. The default (POST_BUILD) keeps one list for
+# Debug and Release alike, so `ctest -C Debug` ran the Release tob_tests.exe whenever Release was linked last
+# (found 2026-12-07), and the other way round.
+catch_discover_tests(tob_tests DISCOVERY_MODE PRE_TEST)
 
 # Every build's main skill DPS against its pinned value (tests/dps_baselines.json), one test per build so they run in
-# parallel. A build with no pinned value is skipped. Re-pin only when a DPS change is meant:
+# parallel; each also checks buildDps (the hover's DPS, no sheet) against the full calculation. A build with no pinned
+# value is skipped once that matches. Re-pin only when a DPS change is meant:
 #   tob_coverage data --pin-dps tests/dps_baselines.json
 file(GLOB TOB_BUILD_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/data/builds/*.json")
 foreach(build ${TOB_BUILD_FILES})

@@ -3,7 +3,7 @@
 //
 // Usage: tob_coverage <data dir> <output.md>
 // Pinned DPS (ctest "DPS pinned: <build>"): --check-dps <build.json> <baselines.json> compares one build's main skill
-// DPS with its pinned value; --pin-dps <baselines.json> writes every build's current DPS (only when a change is meant).
+// DPS with its pinned value, and buildDps with the full calculation (pinned or not); --pin-dps <baselines.json> writes every build's current DPS (only when a change is meant).
 
 #include "tob/Build.h"
 #include "tob/GameData.h"
@@ -429,21 +429,43 @@ int parseLines(const std::string& path, bool vars = false) {
     return 0;
 }
 
-// One build's DPS against its pinned value (relative 1e-9). 77 = no pinned value (ctest skips it).
+// buildDps, the editors' hover what-ifs, skips the sheet (DpsOnly.h, 2026-11-11): its DPS must still be the full
+// calculation's, to the last bit, and the full calculation must still fill the sheet. Checked for every build, pinned or
+// not (one ctest per build, so they run in parallel; it was one test over every build, the suite's slowest).
+bool buildDpsMatches(const tob::GameData& data, const nlohmann::json& build, const tob::SkillDpsResult& main,
+                     const std::string& name) {
+    if (main.sheet.empty()) {
+        std::cout << name << ": the main skill's sheet is empty\n";
+        return false;
+    }
+    const double hover = tob::buildDps(data, build), full = tob::calculateFullDps(data, build, &main).dps;
+    if (hover == full) return true;
+    std::cout << std::setprecision(17) << name << ": buildDps " << hover << " differs from the full calculation's " << full
+              << "\n";
+    return false;
+}
+
+// One build's DPS against its pinned value (relative 1e-9), and buildDps against the full calculation. 77 = no pinned
+// value (ctest skips it) and buildDps matched.
 int checkDps(const std::string& dataDir, const std::string& buildFile, const std::string& baselineFile) {
     std::ifstream in(baselineFile);
     const nlohmann::json pins = nlohmann::json::parse(in, nullptr, false);
     const std::string name = std::filesystem::path(buildFile).filename().string();
+    std::ifstream buildIn(buildFile);
+    const nlohmann::json build = nlohmann::json::parse(buildIn);
+    const tob::GameData data = tob::GameData::load(dataDir);
+    const tob::BuildState state = tob::loadBuild(data, build);
+    const tob::SkillDpsResult main = tob::calculateMainSkillDps(state);
+    const bool hoverOk = state.main.name.empty() || buildDpsMatches(data, build, main, name);
     if (!pins.is_object() || !pins.contains(name)) {
         std::cout << name << ": no pinned DPS in " << baselineFile << "\n";
-        return 77;
+        return hoverOk ? 77 : 1;
     }
-    const tob::GameData data = tob::GameData::load(dataDir);
-    const double dps = tob::calculateMainSkillDps(tob::loadBuildFile(data, buildFile)).dps;
     const double pinned = pins[name].get<double>();
-    const bool same = std::abs(dps - pinned) <= std::abs(pinned) * 1e-9;
-    std::cout << std::setprecision(17) << name << ": DPS " << dps << ", pinned " << pinned << (same ? "" : "  CHANGED") << "\n";
-    return same ? 0 : 1;
+    const bool same = std::abs(main.dps - pinned) <= std::abs(pinned) * 1e-9;
+    std::cout << std::setprecision(17) << name << ": DPS " << main.dps << ", pinned " << pinned
+              << (same ? "" : "  CHANGED") << "\n";
+    return same && hoverOk ? 0 : 1;
 }
 
 // Every build in <data dir>/builds with its current DPS, written to the baseline file.
