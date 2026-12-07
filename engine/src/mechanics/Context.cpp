@@ -87,6 +87,29 @@ void CalcContext::situationDefaults() {
     if (!cfg.var("remnant stacks")) cfg.vars["remnant stacks"] = 1.0;
 }
 
+// The defences are worked out before the steps know their buffs (situationDefaults). A step that finds one a defence
+// line needs (Blur, Pure Heart, Realm of Mercury) names its flag here, a line of its own goes in defenceMods; each time
+// the defences are worked out again with all of them so far (tester's report, 2026-12-07: Cleanse Filth's "25% of
+// damage is taken from Mana before Life" while Realm of Mercury is in effect, Pure Heart's "-8% additional damage
+// taken"). Only when a build's line reads the flag: the Config's own setting wins.
+void CalcContext::defenceFlag(const std::string& flag) {
+    if (build.config.flags.contains(flag)) return;
+    const bool reads = std::ranges::any_of(build.mods.mods(), [&](const Mod& m) {
+        return std::ranges::any_of(m.conditions, [&](const Condition& c) { return c.flag == flag; });
+    });
+    if (reads && defenceFlags.insert(flag).second) laterDefences();
+}
+
+void CalcContext::laterDefences() {
+    if (defenceFlags.empty() && defenceMods.empty()) return;
+    BuildState later = build;
+    for (const Mod& m : elixirs) later.mods.add(m);
+    for (const Mod& m : defenceMods) later.mods.add(m);
+    for (const std::string& f : defenceFlags) later.config.flags[f] = true;
+    r.defences = calculateDefences(later);
+    if (regenFromStacks) r.defences.lifeRegenPerSecond = lifeRegeneration(db, character, r.defences.maxLife);
+}
+
 // "if you have Regained in the last 8s" and "for each time you have Regained in the last 8s" (owner, 2026-12-04: on
 // whenever Regain fires). Regain fires on a hit, at most once a Regain Interval (owner, 2026-11-10, as the Blessings'
 // "upon Regaining"), or every interval with no hit ("Life Regain no longer requires a hit to activate", Split Form).
@@ -184,8 +207,8 @@ void CalcContext::varResolver() {
         for (const auto& [var, stat] : {std::pair{"strength", "Strength"}, {"dexterity", "Dexterity"}, {"intelligence", "Intelligence"}})
             if (name == var) {
                 const EvalContext character{0, 0, ctx.config, "", nullptr};
-                return db.sum(ModType::Base, {stat}, character) *
-                       (1.0 + db.sum(ModType::Increased, {stat}, character) / 100.0) * db.more({stat}, character);
+                return std::floor(db.sum(ModType::Base, {stat}, character) *
+                                  (1.0 + db.sum(ModType::Increased, {stat}, character) / 100.0) * db.more({stat}, character));
             }
         return std::nullopt;
     };
@@ -255,9 +278,11 @@ std::pair<bool, double> CalcContext::timeShared(std::string_view stat, const Eva
     return out;
 }
 
+// Attributes are whole numbers in the game (owner, 2026-12-07): rounded down, so 199 x 1.176 = 234.024 Intelligence
+// is 234 and ties with 234 Strength for Goddess of Knowledge's Dirge. Down rather than to nearest is ASSUMED.
 double CalcContext::attribute(std::string_view stat) {
-    return db.sum(ModType::Base, {stat}, ctx) * (1.0 + db.sum(ModType::Increased, {stat}, ctx) / 100.0) *
-           db.more({stat}, ctx);
+    return std::floor(db.sum(ModType::Base, {stat}, ctx) * (1.0 + db.sum(ModType::Increased, {stat}, ctx) / 100.0) *
+                      db.more({stat}, ctx));
 }
 
 // The main stats' points that add damage (+0.5% additional a point): a negative attribute does not reduce damage (owner,

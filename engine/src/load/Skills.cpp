@@ -392,6 +392,12 @@ void canvasFixedLines(BuildState& b, const nlohmann::json& card, const nlohmann:
     }
 }
 
+// A skill card with the Defensive tag (Frost Shield, Defensive Buffer).
+bool defensiveCard(const nlohmann::json& card) {
+    const nlohmann::json tags = card.value("tags", nlohmann::json::array());
+    return std::ranges::find(tags, nlohmann::json("Defensive")) != tags.end();
+}
+
 void loadSupports(BuildState& b, const GameData& data, const nlohmann::json& supports, const std::string& skill,
                   int minions = 1) {
     // A support gains the levels of every tag on its card, besides Support Skill Level and All Skills' levels: "+1
@@ -521,6 +527,8 @@ void loadSupports(BuildState& b, const GameData& data, const nlohmann::json& sup
             // "while the supported skill lasts" buffs everything while that skill is active.
             static const std::regex kLasts(R"(while the supported skill lasts)", std::regex::icase);
             if (std::regex_search(line, kLasts)) {
+                // A Defensive skill's: up with its defensive effect (LoadContext::readDefensive), not all the time.
+                if (const nlohmann::json* supported = data.skill(skill); supported && defensiveCard(*supported)) continue;
                 addLine(b, std::regex_replace(line, kLasts, "while " + skill + " is active"), source);
                 continue;
             }
@@ -753,8 +761,8 @@ auto LoadContext::readEmpower(const nlohmann::json& card, int level, const std::
 // Lv. 20 Aim while standing still. Interval: 1 s"): the skill's own cooldown still holds the buff back, shortened by
 // Cooldown Recovery Speed and lengthened by Skill Effect Duration like a slotted one (owner, 2026-10-29), and only
 // while the trigger's condition holds. Other triggered skills are not modelled yet.
-// Other gear-triggered skills (owner, 2026-11-01): a Warcry's buff like a slotted Warcry's; Defensive skills and
-// skills that only deal damage add nothing (their own damage is not counted). A trigger's cooldown or interval holds
+// Other gear-triggered skills (owner, 2026-11-01): a Warcry's buff like a slotted Warcry's; Defensive skills (no damage;
+// their defensive effect counts only when slotted, readDefensive, owner 2026-12-07) and skills that only deal damage add nothing (their own damage is not counted). A trigger's cooldown or interval holds
 // the buff back no sooner than that.
 // "when Minions deal damage" triggers (a curse from gear): the build has Minions while it has a Summon skill.
 // "The nearest Synthetic Troop Minion" lines need a Synthetic Troop skill (its card's "Synthetic Troop" tag).
@@ -1123,8 +1131,58 @@ void LoadContext::activeSkillCards() {
             static const std::regex kEach(R"(\b((?:for each|per) enemy affected)\b)", std::regex::icase);
             for (auto& l : buff.lines) l = std::regex_replace(l.get<std::string>(), kEach, "$1 by warcry");
             if (!buff.lines.empty() && (byHand || !buff.handCast)) empowerBuffs.push_back(std::move(buff));
+        } else if (defensiveCard(*card) && name != b.main.name && (byHand || otherwiseCast)) {
+            if (EmpowerBuff buff = readDefensive(*card, level, name, tags, supports); !buff.lines.empty())
+                empowerBuffs.push_back(std::move(buff));
         }
     }
+}
+
+// Defensive skills (owner, 2026-12-07): no damage, but their defensive effect works, up for duration / cooldown like
+// an Empower buff (empowerUptime). Frost Shield's card: "Casts the skill and gains defensive effect:", the lines "...
+// while the skill lasts", "Lasts 5s." Their supports' "while the supported skill lasts" lines (Mighty Bulwark, Dulled
+// Edge) go with it. They take no cast time from the main skill (no damage, owner). A Medium that fires when Energy
+// Shield is low fires on cooldown (owner, 2026-12-07, for a build with no Energy Shield; the dummy never lowers it, and
+// Activation Medium rulings put defensive triggers on cooldown).
+LoadContext::EmpowerBuff LoadContext::readDefensive(const nlohmann::json& card, int level, const std::string& name, TagMask tags,
+                                                    const nlohmann::json& supports) {
+    EmpowerBuff buff{name, tags, nlohmann::json::array(), 0.0, 0.0};
+    buff.defensive = true;
+    static const std::regex kHeading(R"(^casts the skill and gains (?:a )?defensive effect:?$)", std::regex::icase);
+    static const std::regex kLasts(R"(^lasts ([\d.]+) ?s\.?$)", std::regex::icase);
+    static const std::regex kWhile(R"( while the (?:supported )?skill lasts)", std::regex::icase);
+    bool in = false;
+    std::smatch m;
+    // Defensive Buffer's card has no level text: its description's block with the heading.
+    nlohmann::json text = levelText(card, level);
+    auto headed = [&](const nlohmann::json& lines) {
+        return std::ranges::any_of(lines, [](const nlohmann::json& l) { return l.is_string() && std::regex_match(l.get<std::string>(), kHeading); });
+    };
+    if (!headed(text))
+        for (const auto& block : card.value("description", nlohmann::json::array()))
+            if (block.is_array() && headed(block)) text = block;
+    for (const auto& l : text) {
+        const std::string line = l.is_string() ? l.get<std::string>() : "";
+        if (std::regex_match(line, kHeading)) in = true;
+        else if (std::regex_match(line, m, kLasts)) {
+            buff.duration = std::stod(m[1].str());
+            in = false;
+        } else if (in && line.ends_with(":")) in = false;
+        else if (in) buff.lines.push_back(std::regex_replace(line, kWhile, ""));
+    }
+    const nlohmann::json stats = card.value("stats", nlohmann::json::object());
+    if (stats.contains("Cooldown") && stats["Cooldown"].is_string()) buff.cooldown = std::atof(stats["Cooldown"].get<std::string>().c_str());
+    for (const auto& sup : supports) {
+        const nlohmann::json* supCard = sup.is_object() ? data.skill(sup.value("name", "")) : nullptr;
+        if (!supCard) continue;
+        const int supLevel = sup.value("fixed_level", false) ? sup.value("level", kBaseSkillLevel)
+                                                             : skillLevel(b, bit(SkillTag::Support) | cardTags(*supCard), sup.value("level", kBaseSkillLevel));
+        for (const auto& l : levelText(*supCard, supLevel))
+            if (l.is_string() && std::regex_search(l.get<std::string>(), kWhile))
+                buff.lines.push_back(std::regex_replace(l.get<std::string>(), kWhile, ""));
+    }
+    buff.medium = mediumOf(supports);
+    return buff;
 }
 
 void LoadContext::mainSkillTags() {
@@ -1535,7 +1593,7 @@ void LoadContext::empowerUptime() {
     const bool noEmpower = b.mods.flag("NoEmpowerSkills", EvalContext{0, 0, &b.config, "", nullptr});
     for (const EmpowerBuff& buff : empowerBuffs) {
         const EvalContext ctx{buff.tags, 0, &b.config, buff.name, nullptr};
-        if (noEmpower && !buff.warcry) {
+        if (noEmpower && !buff.warcry && !buff.defensive) {
             b.lines.push_back({"Empower: " + buff.name, buff.name, true, true, "inactive: unable to use Empower Skills"});
             continue;
         }
@@ -1576,6 +1634,12 @@ void LoadContext::empowerUptime() {
                 return l.is_string() && normalizeText(l.get<std::string>()).find("refresh the skill's duration upon hitting an elite") != std::string::npos;
             }))
             uptime = 1.0;
+        // A Defensive skill's lines: averaged over its cycle, also in the Dummy (they change no damage, so timing them
+        // would only slow it down); no cast time and no Empower Effect.
+        if (buff.defensive) {
+            addLines(b, buff.lines, "Defensive: " + buff.name, {.multiplier = uptime});
+            continue;
+        }
         const bool handCast = buff.handCast && (buff.warcry || std::ranges::none_of(b.mods.mods(), [](const Mod& m) {
                                                     return m.stat == "PreparesSkill" && m.value > 0.0;
                                                 }));

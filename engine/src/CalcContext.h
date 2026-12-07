@@ -232,6 +232,13 @@ struct CalcContext {
     std::vector<Mod> elixirs;
     void applyElixirs();
 
+    // --- Context.cpp: the defences again with what the steps found (Blur, Pure Heart, Realm of Mercury...) ----
+    std::vector<Mod> defenceMods;
+    std::set<std::string> defenceFlags;
+    bool regenFromStacks = false;   // Life Regeneration was worked out again with the Blessing stacks
+    void defenceFlag(const std::string& flag);
+    void laterDefences();
+
     // --- SpellBurst.cpp -------------------------------------------------------------------------------------
     std::optional<double> otherUsesCache;
     double waveBurst = 1.0;

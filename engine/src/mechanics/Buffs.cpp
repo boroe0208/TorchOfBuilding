@@ -203,15 +203,7 @@ void CalcContext::blur() {
 // The defences were worked out before Blur was known: again with it, when a line reads it ("[Stealth Stab] -15% additional
 // damage taken while Blur is active", issue #11).
 void CalcContext::blurDefences() {
-    if (!cfg.flag("blur") || build.config.flags.contains("blur")) return;
-    const bool reads = std::ranges::any_of(build.mods.mods(), [](const Mod& m) {
-        return std::ranges::any_of(m.conditions, [](const Condition& c) { return c.flag == "blur"; });
-    });
-    if (!reads) return;
-    BuildState blurred = build;
-    blurred.config.flags["blur"] = true;
-    for (const Mod& m : elixirs) blurred.mods.add(m);
-    r.defences = calculateDefences(blurred);
+    if (cfg.flag("blur")) defenceFlag("blur");   // Context.cpp
 }
 
 void CalcContext::playerBuffs() {
@@ -241,9 +233,15 @@ void CalcContext::playerBuffs() {
         dmg.effectStat = "SpellAggressionEffect";
         db.add(dmg);
     }
-    // Attack Aggression (tlidb hover): additionally +5% Attack Speed and Attack Damage, scaled by its effect.
+    // Attack Aggression (tlidb hover): additionally +5% Attack Speed and Attack Damage, and +10% Movement Speed (the
+    // sheet's Movement Speed Bonus row; tester's report, 2026-12-07), scaled by its effect.
     if (flagSet("GainAttackAggression") || cfg.flag("attack aggression")) {
         cfg.flags["attack aggression"] = true;
+        Mod move = builtin("MovementSpeed", ModType::Increased, 10.0, "Attack Aggression");
+        move.effectStat = "AttackAggressionEffect";
+        db.add(move);
+        defenceMods.push_back(move);
+        laterDefences();   // Context.cpp
         Mod speed = builtin("AttackSpeed", ModType::Additional, 5.0, "Attack Aggression");
         speed.effectStat = "AttackAggressionEffect";
         db.add(speed);
@@ -339,6 +337,11 @@ void CalcContext::stackBuffs() {
         if (stacks <= 0.0) continue;
         const std::string name = buff.name;
         if (name == "Feline Stimulant") cfg.flags["feline stimulant"] = true;
+        // Azure Gunslinger's "-8% additional damage taken when Pure Heart is active" (tester's report, 2026-12-07).
+        if (name == "Pure Heart") {
+            cfg.flags.try_emplace("pure heart is active", true);
+            if (cfg.flag("pure heart is active")) defenceFlag("pure heart is active");   // Context.cpp
+        }
         Mod m = builtin("Damage", ModType::Additional, (std::pow(1.05, stacks) - 1.0) * 100.0,
                         std::format("{} ({:g} stacks, multiplying)", name, stacks));
         m.requiredTags = bit(SkillTag::Attack);

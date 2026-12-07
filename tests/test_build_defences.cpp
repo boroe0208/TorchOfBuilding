@@ -502,3 +502,40 @@ TEST_CASE("Sheet: the Defense rows a line in use reads (2026-12-06)") {
     REQUIRE(ratio);
     CHECK(ratio->value == "30%");
 }
+
+// Defence lines the steps switch on, Defensive skills and a follower's buff on you (tester's report, 2026-12-07).
+TEST_CASE("Defences: Pure Heart, Attack Aggression, Charging Armor and Defensive skills (tester's report, 2026-12-07)") {
+    auto run = [](std::vector<std::string> lines, nlohmann::json flags = nlohmann::json::array()) {
+        nlohmann::json build = attackBuild(false, false);
+        build["config"]["flags"] = flags;
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+        return calculateMainSkillDps(loadBuild(attackData(), build)).defences;
+    };
+    // Azure Gunslinger: "-8% additional damage taken when Pure Heart is active", with Pure Heart up.
+    const char* pureHeart = "Gains 1 stack of Pure Heart when using an Attack Mobility Skill";
+    const Defences heart = run({pureHeart});
+    CHECK(run({pureHeart, "-8% additional damage taken when Pure Heart is active"}).physicalEhp.taken ==
+          Approx(heart.physicalEhp.taken * 0.92));
+    CHECK(run({"-8% additional damage taken when Pure Heart is active"}).physicalEhp.taken == Approx(run({}).physicalEhp.taken));
+    // Attack Aggression's "Increases Movement Speed by 10%" (tlidb hover): the sheet's Movement Speed Bonus.
+    CHECK(run({}, {"attack aggression"}).movementSpeed == Approx(run({}).movementSpeed + 10.0));
+
+    // Amplification's Charging Armor on a follower skill: 5 stacks of -3% multiplying.
+    const ParseResult armor = parseModLine("Charging Armor : Applies 1 stack of buff to you when casting this skill, -3% additional "
+                                           "damage taken. Lasts 4s. Stacks up to 5 time(s) (multiplies)");
+    REQUIRE(armor.mods.size() == 1);
+    CHECK(armor.mods[0].stat == "IncomingDamage");
+    CHECK(armor.mods[0].value == Approx((std::pow(0.97, 5) - 1.0) * 100.0));
+
+    // Frost Shield with Mighty Bulwark: its defensive effect and the support's line, up 5 s of its 6 s cooldown.
+    nlohmann::json shield = {{"skills", {{"main", "Frost Spike"},
+                                         {"active", {{{"name", "Frost Spike"}},
+                                                     {{"name", "Frost Shield"}, {"supports", {{{"name", "Mighty Bulwark"}}}}}}}}},
+                             {"items", {{{"slot", "Main Hand"}, {"name", "Test Claw"}, {"lines", {"100 - 100 Physical Damage", "1.5 Attack Speed"}}}}}};
+    const double up = 5.0 / 6.0;
+    const Defences withShield = calculateMainSkillDps(loadBuild(gameData(), shield)).defences;
+    shield["skills"]["active"].erase(1);
+    const Defences plain = calculateMainSkillDps(loadBuild(gameData(), shield)).defences;
+    CHECK(withShield.physicalEhp.taken == Approx(plain.physicalEhp.taken * (1.0 - 0.29 * up) * (1.0 - 0.05 * up)));
+    CHECK(withShield.coldEhp.taken == Approx(plain.coldEhp.taken * (1.0 - 0.05 * up)));
+}

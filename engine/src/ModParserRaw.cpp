@@ -324,6 +324,17 @@ TOB_NOINLINE std::optional<ParseResult> rawRulingLines(const std::string& whole,
         mod.per = PerStat{.var = "evasions in the last 10 s", .per = 1.0, .multiplies = true, .maxSteps = std::stod(nm[2].str())};
         return single(std::move(mod));
     }
+    // A follower support's buff on the player, Amplification's Charging Armor: "Applies 1 stack of buff to you when
+    // casting this skill, -3% additional damage taken. Lasts 4s. Stacks up to 5 time(s) (multiplies)" (tester's report,
+    // 2026-12-07). At max stacks: Origin Tartarus: Shadow Dash recasts every 3 s, inside the 4 s (the follower editor
+    // holds Shadow Dash's own debuff at max the same way). ASSUMED for any other follower skill it supports.
+    static const Re kBuffToYou = re(
+        R"(^(?:[a-z][a-z' -]* : )?applies (\d+) stacks? of buff to you when casting this skill, ([+-]?[\d.]+)% additional damage taken\. lasts [\d.]+ ?s\. stacks up to (\d+) times?(?:\(s\))?( \(multiplies\))?$)");
+    if (rxMatch(whole, nm, kBuffToYou)) {
+        const double each = std::stod(nm[2].str()), stacks = std::stod(nm[3].str());
+        const double total = nm[4].matched ? (std::pow(1.0 + each / 100.0, stacks) - 1.0) * 100.0 : each * stacks;
+        return single(make("IncomingDamage", ModType::Additional, total));
+    }
     // Quantum Convergence: the Life its own line consumes counts as lost, and the damage is the troops'.
     static const Re kTroopConsume = re(R"(^consumes ([\d.]+)% of current life when synthetic troop minions use skills$)");
     if (rxMatch(whole, nm, kTroopConsume)) return single(make("TroopLifeConsume", ModType::Base, std::stod(nm[1].str())));

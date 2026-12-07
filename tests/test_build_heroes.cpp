@@ -1584,6 +1584,12 @@ TEST_CASE("Rosa's Realm of Mercury: +2% per 10% Unsealed Max Mana follows the Ma
     // Never out of Realm: full Mana, 10 steps of 2% whatever share of Max Mana is sealed (the sheet at 50% and 70%).
     const nlohmann::json inRealm = {{"realm of mercury uptime", 100.0}};
     CHECK(held(skillWith("Test Strike", {"Adds 50 - 50 Lightning Damage", "Gains Mystic Mercury", realm, slower}, inRealm)) == Approx(100.0));
+    // Cleanse Filth (tester's report, 2026-12-07): its Mana before Life holds in the defences with Realm up all the time.
+    const char* cleanse = "While Realm of Mercury is in effect, 25% of damage is taken from Mana before Life";
+    const double without = skillWith("Test Strike", {"Gains Mystic Mercury", realm}, inRealm).defences.ehpPool;
+    CHECK(skillWith("Test Strike", {"Gains Mystic Mercury", realm, cleanse}, inRealm).defences.ehpPool > without);
+    const nlohmann::json halfRealm = {{"realm of mercury uptime", 50.0}};
+    CHECK(skillWith("Test Strike", {"Gains Mystic Mercury", realm, cleanse}, halfRealm).defences.ehpPool == Approx(without));
 }
 
 TEST_CASE("Moto's Order Calling: Overload, Overload Program, Charge Forward, Radiation Field (owner, 2026-11-04)") {

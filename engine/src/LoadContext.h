@@ -84,6 +84,7 @@ struct LoadContext {
         bool handCast = false;
         double cardCastSpeed = 0.0;
         std::string medium;   // the Activation Medium in its first support slot, if any (SkillDps renews event Media)
+        bool defensive = false;   // a Defensive skill's defensive effect and its supports' lines (readDefensive)
     };
 
     struct FocusPassive {
@@ -154,6 +155,8 @@ struct LoadContext {
     void stillAttackWillpower(nlohmann::json& supports);
     void instructions();
     EmpowerBuff readEmpower(const nlohmann::json& card, int level, const std::string& name, TagMask tags);
+    EmpowerBuff readDefensive(const nlohmann::json& card, int level, const std::string& name, TagMask tags,
+                              const nlohmann::json& supports);
     void miraculousGainSkills();   // Skills.cpp
     void handCastOf(EmpowerBuff& buff, const nlohmann::json& card, const nlohmann::json& supports);
 

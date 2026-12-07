@@ -1824,14 +1824,14 @@ TEST_CASE("Granted copies of one aura under different conditions each apply unde
 // Phantom: "For every 16% Life Sealed when at Full Mana, Main Skill's level +1" (GRosa2_Mana, 2026-12-04). The levels are
 // read at load: Config "life sealed" sets the share, else loadBuild works it out from the seals and loads again.
 TEST_CASE("Main Skill levels for every share of Life Sealed at Full Mana") {
-    auto build = [](bool full, std::optional<double> sealed, bool convert) {
+    auto build = [](std::optional<bool> full, std::optional<double> sealed, bool convert) {
         nlohmann::json b = {{"skills", {{"main", "Frost Spike"}, {"active", {{{"name", "Frost Spike"}}}}}},
                             {"items", {{{"slot", "Main Hand"}, {"name", "Test Claw"},
                                         {"lines", {"100 - 100 Physical Damage", "1.5 Attack Speed"}}},
                                        {{"slot", "Amulet"}, {"name", "Test Amulet"},
                                         {"lines", {"For every 16% Life Sealed when at Full Mana, Main Skill's level +1"}}}}},
                             {"config", {{"flags", nlohmann::json::array()}, {"vars", nlohmann::json::object()}}}};
-        b["config"][full ? "flags" : "flags_off"] = {"full mana"};
+        if (full) b["config"][*full ? "flags" : "flags_off"] = {"full mana"};
         if (sealed) b["config"]["vars"]["life sealed"] = *sealed;
         if (convert)
             b["skills"]["passive"] = {{{"name", "Precise: Fearless"}, {"supports", {{{"name", "Precise: Seal Conversion"}}}}},
@@ -1846,6 +1846,11 @@ TEST_CASE("Main Skill levels for every share of Life Sealed at Full Mana") {
     const double sealed = calculateDefences(worked).sealedLifePercent;
     REQUIRE(sealed > 16.0);
     CHECK(worked.main.level == plain + static_cast<int>(sealed / 16.0));
+    // Full Mana not named in the Config (tester's report, 2026-12-07): worked out from the seals, which leave all the
+    // Mana here, so on; the level reads it although the states come after the skill levels in a load.
+    CHECK(build(std::nullopt, 50.0, false).main.level == plain + 3);
+    const BuildState unnamed = build(std::nullopt, std::nullopt, true);
+    CHECK(unnamed.main.level == plain + static_cast<int>(calculateDefences(unnamed).sealedLifePercent / 16.0));
 }
 
 // Keen Intellect: "For every Active Defensive Skill equipped, +13% additional Max Mana (multiplies)" counts the enabled

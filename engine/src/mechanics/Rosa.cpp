@@ -321,6 +321,12 @@ void CalcContext::mysticMercury() {
     }
     if (const auto set = cfg.var("realm of mercury uptime")) realmShare = std::clamp(*set / 100.0, 0.0, 1.0);
     r.realmUptime = realmShare;
+    // Cleanse Filth's "While Realm of Mercury is in effect, 25% of damage is taken from Mana before Life" (tester's
+    // report, 2026-12-07). ASSUMED: the defences hold it only with Realm up all the time; a part-time Realm leaves it off.
+    if (realmShare >= 0.999) {   // Realm that never drains still has its first fill: 1e6 s of 1e6 + 0.17
+        cfg.flags.try_emplace("realm of mercury is in effect", true);
+        if (cfg.flag("realm of mercury is in effect")) defenceFlag("realm of mercury is in effect");   // Context.cpp
+    }
     baptismSpeed(mysticSeconds, realmSeconds, computedShare);
     // Mystic Mercury's effects: full while it is up, the retained share inside Realm.
     const double mystic = (1.0 - realmShare) + realmShare * base("MysticRetain") / 100.0;

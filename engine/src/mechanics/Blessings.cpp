@@ -444,6 +444,7 @@ void CalcContext::blessingEffects() {
     cfg.vars["total blessing"] = focus + agility + tenacity;
     // Life Regeneration again with the stacks known ("per stack of Tenacity Blessing owned").
     r.defences.lifeRegenPerSecond = lifeRegeneration(db, character, r.defences.maxLife);
+    regenFromStacks = true;
     // Prophecy of Punishment: the two counts are equal.
     if (std::abs(agility - focus) < 0.5) cfg.flags["agility equals focus blessing"] = true;
     if (std::abs(tenacity - focus) < 0.5) cfg.flags.try_emplace("tenacity equals focus blessing", true);   // Prophecy of Shelter
@@ -469,12 +470,10 @@ void CalcContext::blessingEffects() {
         // Its "-4% additional damage taken (multiplies)": every stack multiplies (owner, 2026-11-02). The defences were
         // worked out before the stacks were known, so again with it.
         if (const Mod* taken = db.findOverride("AllBlessingTaken", ctx); taken && stacks > 0) {
-            BuildState graced = build;
-            for (const Mod& m : elixirs) graced.mods.add(m);
-            graced.mods.add(builtin("IncomingDamage", ModType::Additional,
-                                    (std::pow(1.0 + taken->value / 100.0, stacks) - 1.0) * 100.0,
-                                    std::format("Blessings, Divine Grace ({:g} stacks)", stacks)));
-            r.defences = calculateDefences(graced);
+            defenceMods.push_back(builtin("IncomingDamage", ModType::Additional,
+                                          (std::pow(1.0 + taken->value / 100.0, stacks) - 1.0) * 100.0,
+                                          std::format("Blessings, Divine Grace ({:g} stacks)", stacks)));
+            laterDefences();
         }
     } else if (focus > 0) {
         db.add(builtin("Damage", ModType::Additional, 5.0 * focus * blessingEffect("focus"), "Focus Blessing"));

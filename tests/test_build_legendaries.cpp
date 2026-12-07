@@ -194,6 +194,9 @@ TEST_CASE("Pantheon's Elegy: a Dirge stands for its lines, and a Corroded one ad
     CHECK(with(stats(30, 60, 60)) == Approx(run(stats(30, 60, 60)).dps * 1.20));   // 10 steps: +20%
     CHECK(with(stats(30, 30, 60)) == Approx(run(stats(30, 30, 60)).dps * 1.20 * 1.20));   // two tied
     CHECK(with(stats(300, 300, 300)) == Approx(run(stats(300, 300, 300)).dps * 1.80 * 1.80 * 1.80));   // capped, three tied
+    // Attributes are whole numbers (owner, 2026-12-07; tester's report): 26 x 1.155 = 30.03 Intelligence is 30, tied.
+    const std::vector<std::string> fraction{"+30 Strength", "+30 Dexterity", "+26 Intelligence", "+15.5% Intelligence"};
+    CHECK(with(fraction) == Approx(run(fraction).dps * 1.20 * 1.20 * 1.20));
 }
 
 TEST_CASE("Pantheon's Elegy: the owner's answers for Elementalist, Shadowdancer, Onslaughter and Goddess of Hunting") {

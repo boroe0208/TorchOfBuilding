@@ -299,16 +299,34 @@ void load::LoadContext::run() {
 // line that counts it (Phantom: "For every 16% Life Sealed when at Full Mana, Main Skill's level +1", GRosa2_Mana
 // 2026-12-04) gets a second load with the first load's Sealed Life, unless Config "life sealed" sets it. Its steps
 // count whole levels: the total is truncated (skillLevel).
+// The Life and Mana states (Full Mana, Low Life...) are also worked out from the seals, after skill levels are read, so
+// a Skill Level line that needs one (Phantom's "when at Full Mana") gets the first load's states too, unless the
+// Config names that flag (tester's report, 2026-12-07: Frost Spike loaded at level 27 instead of 33).
 BuildState loadBuild(const GameData& data, const nlohmann::json& build) {
     BuildState b;
     load::LoadContext(data, build, b).run();
-    const bool readsSealedLife = !b.config.var("life sealed") && std::ranges::any_of(b.mods.mods(), [](const Mod& m) {
-        return m.stat == "SkillLevel" && m.per && m.per->var == "life sealed";
-    });
-    if (!readsSealedLife) return b;
-    const double sealed = calculateDefences(b).sealedLifePercent;
+    static constexpr std::array<std::string_view, 6> kStates{"full life", "low life", "full mana", "low mana", "full energy shield",
+                                                             "low energy shield"};
+    const nlohmann::json config = build.value("config", nlohmann::json::object());
+    auto named = [&](std::string_view flag) {
+        for (const char* list : {"flags", "flags_off"})
+            if (config.is_object() && config.contains(list) && config[list].is_array())
+                for (const auto& f : config[list])
+                    if (f.is_string() && f.get<std::string>() == flag) return true;
+        return false;
+    };
+    bool readsSealedLife = false;
+    std::set<std::string> states;
+    for (const Mod& m : b.mods.mods()) {
+        if (m.stat != "SkillLevel") continue;
+        if (m.per && m.per->var == "life sealed" && !b.config.var("life sealed")) readsSealedLife = true;
+        for (const Condition& c : m.conditions)
+            if (std::ranges::find(kStates, c.flag) != kStates.end() && !named(c.flag)) states.insert(c.flag);
+    }
+    if (!readsSealedLife && states.empty()) return b;
     BuildState again;
-    again.config.vars["life sealed"] = sealed;
+    if (readsSealedLife) again.config.vars["life sealed"] = calculateDefences(b).sealedLifePercent;
+    for (const std::string& s : states) again.config.flags[s] = b.config.flag(s);
     load::LoadContext(data, build, again).run();
     return again;
 }

@@ -900,7 +900,11 @@ TOB_NOINLINE void rewriteWordings(std::string& s, ParseResult& result) {
     // an Elite in reach).
     static const Re kEliteWithin = re(R"( when there is an elite within [\d.]+ ?m$)");
     static const Re kNoEliteWithin = re(R"( when there are no elites within [\d.]+ ?m$)");
+    // Mighty Bulwark: "-5% additional damage taken while the supported skill lasts if there are Elites within 10 m" (its
+    // "while ... lasts" taken off by LoadContext::readDefensive).
+    static const Re kIfElitesWithin = re(R"( if there are elites within [\d.]+ ?m$)");
     s = rxReplace(s, kEliteWithin, " while an elite is nearby");
+    s = rxReplace(s, kIfElitesWithin, " while an elite is nearby");
     s = rxReplace(s, kNoEliteWithin, " while no elite is nearby");
     // ASSUMED (not confirmed): a "at max channeled stacks" bonus counts in full for Channeled skills.
     static const Re kMaxChanneled = re(R"(^at max channeled stacks, (.+) for [\d.]+ ?s$)");

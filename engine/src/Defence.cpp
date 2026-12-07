@@ -51,7 +51,7 @@ Config withAttributes(const ModDB& db, Config config) {
     const EvalContext plain{0, 0, &config, "", nullptr};
     double sum = 0.0;
     for (const auto& [var, stat] : {std::pair{"strength", "Strength"}, {"dexterity", "Dexterity"}, {"intelligence", "Intelligence"}}) {
-        const double value = scaled(db, stat, 0.0, plain);
+        const double value = std::floor(scaled(db, stat, 0.0, plain));   // whole numbers (owner, 2026-12-07)
         sum += value;
         if (!config.var(var)) config.vars[var] = value;
     }
