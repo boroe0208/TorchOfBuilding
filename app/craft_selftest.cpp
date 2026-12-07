@@ -2053,6 +2053,44 @@ void checkPerSlateCount(const CraftData& data) {
     check(reads(editor.slateCard(0, {5, 3})), "the Offspring's card: its per-slate Brand reads \"+1% ... (3)\"");
 }
 
+// Slate crafting's offered talents on a Nether King's Divinity, per Divinity: its Fixed nodes take the Nether King's
+// Fixed Ultimates and its Micro, Medium and Legendary Medium nodes (the owner's price-checked slates); its Brands the Nether King's Brand talents and every god's and profession's Micro, Medium and
+// Legendary Medium talents (tlidb's Divine Remnant pages; a player's report, 2026-12-07: only the Nether King's were
+// offered). Divinity-only lines stay with their Divinity.
+void checkNetherKingCraftCounts(const CraftData& data) {
+    for (const char* divinity : {"Judgment", "Contamination", "Banishment"}) {
+        nlohmann::json build = {{"slates", {{{"name", "Nether King"}, {"kind", "netherking"}, {"slate", "Nether King's Divinity"},
+                                             {"shape", "Nether King"}, {"divinity", divinity}, {"rotation", 0},
+                                             {"fixed", nlohmann::json::array()}, {"branded", nlohmann::json::array()}}}}};
+        SlateEditor editor(data.slates);
+        editor.setBuild(&build);
+        editor.selectSlateForTest(0);
+        editor.openCrafter();
+        editor.craftSelectForTest(0);   // Fixed 1
+        auto fixed = editor.craftOptionCountsForTest();
+        editor.craftSelectForTest(2);   // the Brand's Source
+        auto brand = editor.craftOptionCountsForTest();
+        editor.craftSearchForTest("Fervor");
+        const bool fervor = editor.craftOptionsForTest().contains("+8% additional Physical Damage while having Fervor");
+        editor.craftSearchForTest("Ranger");
+        const bool ranger = !editor.craftOptionsForTest().isEmpty();
+        editor.craftSearchForTest("Contamination is active");
+        const int contamination = static_cast<int>(editor.craftOptionsForTest().size());
+        std::printf("    Nether King %s: Fixed %d (Ultimate %d); Brand %d (Micro %d, Medium %d, Legendary %d, Ultimate %d; "
+                    "god and profession %d)\n",
+                    divinity, fixed["all"], fixed["ultimate"], brand["all"], brand["other"], brand["medium"], brand["legendary"],
+                    brand["ultimate"], brand["god"]);
+        const bool isJudgment = std::string(divinity) == "Judgment", isContamination = std::string(divinity) == "Contamination";
+        check(fixed["ultimate"] == (isJudgment ? 16 : 15) && fixed["all"] == fixed["ultimate"] + 61 && fixed["god"] == 0,
+              std::string("Nether King ") + divinity + ": its Fixed nodes offer its Fixed Ultimates and its 61 Micro, Medium and Legendary Medium nodes");
+        check(brand["god"] > 400 && fervor && ranger,
+              std::string("Nether King ") + divinity + ": its Brands offer the gods' and professions' talents (God of War's Fervor, Ranger's)");
+        check(contamination == (isContamination ? 7 : 0),
+              std::string("Nether King ") + divinity + ": Contamination's Brands only on a Contamination");
+        editor.crafterForTest()->hide();
+    }
+}
+
 void checkSlateBatchDelete(const CraftData& data) {
     nlohmann::json build = {{"slates", nlohmann::json::array()}};
     SlateEditor tab(data.slates);
@@ -2438,6 +2476,7 @@ void checkMiaEditors(const tob::GameData& game, const CraftData& data, const nlo
     checkSlateBatchDelete(data);
     checkSparksCopiesNetherKing(data);
     checkPerSlateCount(data);
+    checkNetherKingCraftCounts(data);
     checkSlateInventoryDps(game, data, mia);
     checkLoadoutBar(game, data, mia);
 }

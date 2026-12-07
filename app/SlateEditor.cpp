@@ -3729,6 +3729,23 @@ std::vector<SlateEditor::CraftSlot> SlateEditor::craftSlots() {
     return out;
 }
 
+// A Nether King's Brands also take the six gods' talents (tlidb's Divine Remnant pages: each god's Divine Remnant
+// "inscribe[s] a Medium Talent" or "a Legendary Medium Talent from" that god; its Nether King's Divinity manual adds
+// the Magic one, from "the corresponding Divinity Talent Node pool"): every Micro, Medium and Legendary Medium talent
+// a god slate of that god rolls, its professions' too, as the owner's and Girth's imported slates carry them. Each
+// text once (the first pool that has it); texts the Nether King's own pool has are already listed.
+void SlateEditor::addGodBrands(std::vector<CraftOption>& out) const {
+    std::set<std::string> listed;
+    for (const CraftOption& o : out) listed.insert(o.text.toStdString());
+    for (const God& g : gods())
+        for (const std::string& pool : poolKeys(g.name))
+            for (const auto& e : data_["pools"].value(pool, nlohmann::json::array())) {
+                const std::string k = e.value("kind", "");
+                if ((k != "micro" && k != "medium" && k != "legendary") || !listed.insert(e.value("text", "")).second) continue;
+                out.push_back({qs(e.value("text", "")), qs(pool), qs(e.value("name", "")), {}, k, talentClass(k, e.value("name", ""))});
+            }
+}
+
 std::vector<SlateEditor::CraftOption> SlateEditor::craftOptions(const CraftSlot& slot) {
     std::vector<CraftOption> out;
     const nlohmann::json* s = selected();
@@ -3742,10 +3759,14 @@ std::vector<SlateEditor::CraftOption> SlateEditor::craftOptions(const CraftSlot&
         for (const auto& e : data_["pools"].value("Nether King", nlohmann::json::array())) {
             const std::string text = e.value("text", "");
             if (const std::string need = requiredDivinity(text); !need.empty() && need != divinity) continue;
-            if (e.value("socket", socket) != socket) continue;
+            // The Nether King's own Micro, Medium and Legendary Medium nodes also go in its Fixed nodes: the owner's
+            // three price-checked slates (2026-12-06) hold two Medium ones each beside three god-talent Brands.
+            const bool small = talentClass(e.value("kind", ""), e.value("name", "")) != "ultimate";
+            if (e.value("socket", socket) != socket && !(slot.group == 0 && small)) continue;
             out.push_back({qs(text), "Nether King", qs(e.value("name", "")), {}, e.value("kind", ""),
                            talentClass(e.value("kind", ""), e.value("name", ""))});
         }
+        if (slot.group == 1) addGodBrands(out);
         return out;
     }
     if (kind == "god") {
@@ -4109,6 +4130,8 @@ void SlateEditor::showCraftOptions() {
     const auto nodes = craftSlots();
     if (nodes.empty()) return;
     const CraftSlot& slot = nodes[craftSlot_];
+    const nlohmann::json* sel = selected();
+    const std::string kind = sel ? sel->value("kind", "custom") : std::string();
     if (!slot.open) {
         craftNote_->setText("Brands are inscribed in order: fill the one before this first.");
         craftRows_->addStretch(1);
@@ -4130,7 +4153,9 @@ void SlateEditor::showCraftOptions() {
         craftShown_.push_back(o);
         auto* row = new PickRow;
         QString shown = QString(o.text).replace(" | ", "\n");
-        if (!o.pool.isEmpty() && slot.group == 2) shown += "   (" + o.pool + ")";
+        // A named slate's talents and a Nether King's god talents name their pool (a god or profession).
+        if (!o.pool.isEmpty() && (slot.group == 2 || (slot.group == 1 && o.pool != "Nether King" && kind == "netherking")))
+            shown += "   (" + o.pool + ")";
         row->setContent(shown, tierLabelOf(o.cls), talentColour(o.cls), o.enabled, o.why);
         row->setSelected(o.text == slot.text);
         // At least its text's height: a long list scrolls rather than squeezing its rows into the window.
@@ -4223,6 +4248,18 @@ QStringList SlateEditor::craftSlotsForTest() {
 void SlateEditor::craftSelectForTest(int slot) {
     craftSlot_ = slot;
     refreshCrafter();
+}
+
+std::map<std::string, int> SlateEditor::craftOptionCountsForTest() {
+    std::map<std::string, int> out;
+    const auto nodes = craftSlots();
+    if (craftSlot_ < 0 || craftSlot_ >= static_cast<int>(nodes.size())) return out;
+    for (const CraftOption& o : craftOptions(nodes[craftSlot_])) {
+        ++out["all"];
+        ++out[o.cls];
+        if (o.pool != "Nether King") ++out["god"];
+    }
+    return out;
 }
 
 QStringList SlateEditor::craftOptionsForTest() const {

@@ -188,6 +188,7 @@ public:
     QStringList craftSlotsForTest();
     void craftSelectForTest(int slot);
     QStringList craftOptionsForTest() const;
+    std::map<std::string, int> craftOptionCountsForTest();   // the selected slot's offered talents: "all", by class, "god"
     void craftFilterForTest(const QString& filter, bool on);
     void craftSearchForTest(const QString& text);
     void craftPickForTest(const QString& text);
@@ -370,6 +371,7 @@ private:
     };
     std::vector<CraftSlot> craftSlots();
     std::vector<CraftOption> craftOptions(const CraftSlot& slot);
+    void addGodBrands(std::vector<CraftOption>& out) const;   // a Nether King Brand's god and profession talents
     std::vector<CraftOption> coreTalentOptions() const;   // Pedigree of Gods: every god and profession tree's cores
     void refreshCrafter();
     void showCraftOptions();
