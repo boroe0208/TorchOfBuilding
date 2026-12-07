@@ -1,6 +1,36 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.4-alpha
+------------
+Skills
+- Marked Rain of Arrows: every Explosive Arrow lands (later ones at reduced damage; Config sets how many hit the
+  dummy), the Marked Arrow ignores Projectile Quantity and Mark is always up. Hyper Blast's Mark has its own DPS row
+  while Fixate is up; Rainfall fires a volley each time channeled stacks reach max.
+- Bombard: every shell lands with one crit roll a cast, with Guided, Parabolic Splits (Config for pieces landing),
+  Cannon, Grenade, Fission and Smokescreen. Parabolic skills ignore Projectile Quantity bonuses.
+- Ice Lances and Shadow Swamp (Splatter, Shadow Shot, move explosions, Overlapping Waves, Gushing Spring, Still
+  Water).
+- Summon Erosion Magus: its canvas supports (Malignant, Frequent Quake, Malady, Full Bloom, Plague Source, Wicked).
+- Blazing Meteor's Ash explosions, Moon's Dawn's Secondary Moonblades, Psionic Missile (all missiles land by
+  default, Config row), Hound's Fangs' Massive Fang, Icemirror's Mirrored Shade and Flame Slash's fire torrents.
+- Returns and Recalls each hit as their own instance, keeping the outgoing crit roll.
+- Canvas supports: Ice Shot with Batter, Rain of Arrows' Payback (Config for projectiles hitting), Ghost Blade
+  Einherjar's Eruption, Icy Blade's Quick Freeze, Thunder Focus's Overflow, Nether Grasp's Extermination and Shadow
+  Shot's Eradicate.
+
+Lines from shared builds
+- Activation Medium: Track: "Removes Lock On" and "Always Locks On" share one line slot; the dummy is Locked On
+  only while a Track has Always Locks On (Config "Enemy is Locked On").
+- Focused Slash: Tranquility, Focused Shot's Fervor bonus, Swaying Bonnie's Weaken, Lion's Roars (a stack per
+  Warcry in the last 5 s), Repent to the Light's Block, Memory of Origin's Ingredient Effect, Tumbleweed Seed, and
+  Paralysis on Regaining.
+- Lines "affected by Fervor Effect" no longer switch themselves off.
+
+Import and Crafter
+- First Aember gloves keep every Mutation base when imported from the game log, not only the last; the Crafter
+  calls them First Aember Mutations. Thanks to the tli-toolkit dev for the report.
+
 0.12.3-alpha
 ------------
 Calculation
