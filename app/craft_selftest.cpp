@@ -2054,8 +2054,9 @@ void checkPerSlateCount(const CraftData& data) {
 }
 
 // Slate crafting's offered talents on a Nether King's Divinity, per Divinity: its Fixed nodes take the Nether King's
-// Fixed Ultimates and its Micro, Medium and Legendary Medium nodes (the owner's price-checked slates); its Brands the Nether King's Brand talents and every god's and profession's Micro, Medium and
-// Legendary Medium talents (tlidb's Divine Remnant pages; a player's report, 2026-12-07: only the Nether King's were
+// Fixed Ultimates and its Micro, Medium and Legendary Medium nodes (the owner's price-checked slates; owner 2026-12-07:
+// these are not Brands); its Brands the Nether King's Brand Ultimates and every god's and profession's Micro, Medium
+// and Legendary Medium talents (tlidb's Divine Remnant pages; a player's report, 2026-12-07: only the Nether King's were
 // offered). Divinity-only lines stay with their Divinity.
 void checkNetherKingCraftCounts(const CraftData& data) {
     for (const char* divinity : {"Judgment", "Contamination", "Banishment"}) {
@@ -2074,6 +2075,8 @@ void checkNetherKingCraftCounts(const CraftData& data) {
         const bool fervor = editor.craftOptionsForTest().contains("+8% additional Physical Damage while having Fervor");
         editor.craftSearchForTest("Ranger");
         const bool ranger = !editor.craftOptionsForTest().isEmpty();
+        editor.craftSearchForTest("Fire Resistance");
+        const bool nkMedium = editor.craftOptionsForTest().contains("+7% Fire Resistance");   // a Nether King Medium: Fixed only
         editor.craftSearchForTest("Contamination is active");
         const int contamination = static_cast<int>(editor.craftOptionsForTest().size());
         std::printf("    Nether King %s: Fixed %d (Ultimate %d); Brand %d (Micro %d, Medium %d, Legendary %d, Ultimate %d; "
@@ -2085,6 +2088,8 @@ void checkNetherKingCraftCounts(const CraftData& data) {
               std::string("Nether King ") + divinity + ": its Fixed nodes offer its Fixed Ultimates and its 61 Micro, Medium and Legendary Medium nodes");
         check(brand["god"] > 400 && fervor && ranger,
               std::string("Nether King ") + divinity + ": its Brands offer the gods' and professions' talents (God of War's Fervor, Ranger's)");
+        check(brand["all"] == brand["god"] + brand["ultimate"] && !nkMedium,
+              std::string("Nether King ") + divinity + ": its Brands offer none of its own Micro, Medium or Legendary Medium nodes");
         check(contamination == (isContamination ? 7 : 0),
               std::string("Nether King ") + divinity + ": Contamination's Brands only on a Contamination");
         editor.crafterForTest()->hide();

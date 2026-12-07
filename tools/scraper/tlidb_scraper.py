@@ -819,9 +819,9 @@ def cmd_slates(f: Fetcher) -> None:
     # Nether King nodes: Fixed or Brand ("socket"). tlidb's Nether King's Divinity page lists them by talent id;
     # the 900002xx Ultimates are the Fixed Talent Nodes and the 92xxxxxx Ultimates the Brand Talent Node pool
     # (ASSUMED from the id ranges; matches the owner's examples: the +5% Judgment multiplier is Fixed only,
-    # the +10% ones Brand only). Micro, Medium and Legendary Medium nodes are marked Brands; the slate crafting window
-    # offers them in the Fixed nodes too (the owner's price-checked slates, 2026-12-06, hold them there), and its Brands
-    # also take every god's and profession's talents (tlidb's Divine Remnant pages).
+    # the +10% ones Brand only). Micro, Medium and Legendary Medium nodes are Fixed (the owner's price-checked slates,
+    # 2026-12-06, hold them there; owner 2026-12-07: not Brands). Brands also take every god's and profession's
+    # talents (tlidb's Divine Remnant pages; added by the slate crafting window, not here).
     def squash(s: str) -> str:
         s = re.sub(r"\((Max [^)]*)\)|\[[^\]]*\]", "", s)   # the Craft page adds "(Max Active Divinity: 1)"
         return re.sub(r"\s+", "", s.replace("|", ""))
@@ -831,7 +831,7 @@ def cmd_slates(f: Fetcher) -> None:
         card = node.find_parent(class_="flex-grow-1")
         text = "".join(x.get_text("", strip=True) for x in card.select("[data-source]"))
         talent = int(node["data-talent-id"])
-        sockets[squash(text)] = "fixed" if 90000200 <= talent < 90000300 else "brand"
+        sockets[squash(text)] = "fixed" if talent < 90000300 else "brand"
     for entry in pools.get("Nether King", []):
         socket = sockets.get(squash(entry["text"]))
         if socket is None:

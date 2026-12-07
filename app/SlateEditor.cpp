@@ -3759,10 +3759,9 @@ std::vector<SlateEditor::CraftOption> SlateEditor::craftOptions(const CraftSlot&
         for (const auto& e : data_["pools"].value("Nether King", nlohmann::json::array())) {
             const std::string text = e.value("text", "");
             if (const std::string need = requiredDivinity(text); !need.empty() && need != divinity) continue;
-            // The Nether King's own Micro, Medium and Legendary Medium nodes also go in its Fixed nodes: the owner's
-            // three price-checked slates (2026-12-06) hold two Medium ones each beside three god-talent Brands.
-            const bool small = talentClass(e.value("kind", ""), e.value("name", "")) != "ultimate";
-            if (e.value("socket", socket) != socket && !(slot.group == 0 && small)) continue;
+            // slates.json's socket: the Nether King's Micro, Medium and Legendary Medium nodes are Fixed (the owner's
+            // three price-checked slates, 2026-12-06; owner 2026-12-07: not Brands), as are its 900002xx Ultimates.
+            if (e.value("socket", socket) != socket) continue;
             out.push_back({qs(text), "Nether King", qs(e.value("name", "")), {}, e.value("kind", ""),
                            talentClass(e.value("kind", ""), e.value("name", ""))});
         }

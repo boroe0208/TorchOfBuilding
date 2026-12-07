@@ -4292,367 +4292,367 @@
     "text": "+9% damage",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+9% Minion Damage",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 7 - 8 Physical Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 6 - 9 Cold Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 6 - 9 Fire Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 1 - 15 Lightning Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 7 - 8 Erosion Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+15% Critical Strike Rating",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+15% Minion Critical Strike Rating",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Critical Strike Damage",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Minion Critical Strike Damage",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+3% Attack and Cast Speed | +3% Minion Attack and Cast Speed",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+6% Projectile Speed | +6% Minion Projectile Speed",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+9% Skill Area | +9% Minion Skill Area",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+360 Armor",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+360 Evasion",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+4% Cold Resistance",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+4% Fire Resistance",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+4% Lightning Resistance",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+4% Erosion Resistance",
     "kind": "core",
     "name": "Micro Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+18% damage",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+18% Minion Damage",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 14 - 16 Physical Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 13 - 17 Cold Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 12 - 18 Fire Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 1 - 29 Lightning Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 14 - 16 Erosion Damage to your and your Minions' Attacks and Spells",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+30% Critical Strike Rating",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+30% Minion Critical Strike Rating",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+15% Critical Strike Damage",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+15% Minion Critical Strike Damage",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+6% Attack and Cast Speed | +6% Minion Attack and Cast Speed",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+12% Projectile Speed | +12% Minion Projectile Speed",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+18% Skill Area | +18% Minion Skill Area",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+720 Armor",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+720 Evasion",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+7% Cold Resistance",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+7% Fire Resistance",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+7% Lightning Resistance",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+7% Erosion Resistance",
     "kind": "core",
     "name": "Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Elemental and Erosion Resistance Penetration | +8% Elemental and Erosion Resistance Penetration for Minions",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Armor DMG Mitigation Penetration | +8% Armor DMG Mitigation Penetration for Minions",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+11% chance to deal Double Damage | +11% chance for Minions to deal Double Damage",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Movement Speed",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Aura Effect",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+8% Sealed Mana Compensation",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+11% Warcry Effect",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+11% Elixir Skill Effect",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+40 Strength",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+40 Dexterity",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+40 Intelligence",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "8% additional damage applied to Life",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+10% Life Regain | +10% Energy Shield Regain",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Regenerates 6% Life per second",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+30% Energy Shield Charge Speed",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+1 Physical Skill Level",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+1 Cold Skill Level",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+1 Fire Skill Level",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+1 Lightning Skill Level",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+1 Erosion Skill Level",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "Adds 10 - 10 Base Ailment Damage",
     "kind": "core",
     "name": "Legendary Medium Nether King Talent Node",
-    "socket": "brand"
+    "socket": "fixed"
    },
    {
     "text": "+12% additional damage for you and your Minions",
