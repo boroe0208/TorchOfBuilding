@@ -2967,10 +2967,7 @@ QDialog* SlateEditor::addSlateDialog() {
     const auto [divinityBox, divinityGroup] = group("Divinity", divinityOptions, &Choice::variant);
     for (QAbstractButton* b : godGroup->buttons())   // each god's own colour
         if (const God* g = godOf(b->property("value").toString().toStdString()))
-            theme::onChange(b, [b, c = g->colour.lighter(140)] {
-                const QColor shown = theme::readable(c, theme::current().alternate);
-                b->setStyleSheet(QString("QPushButton { color: %1; }").arg(shown.name()));
-            });
+            theme::onChange(b, [b, c = g->colour.lighter(140)] { b->setStyleSheet(theme::colouredButton(c)); });
     right->addStretch(1);
     auto* buttons = new QHBoxLayout;
     buttons->addStretch(1);
@@ -3942,11 +3939,7 @@ void SlateEditor::openCrafter() {
             auto* b = new QPushButton(label);
             b->setCheckable(true);
             b->setToolTip(QString("Show only %1 talents (with other filters on: any of them)").arg(label));
-            QPalette pal = b->palette();
-            theme::onChange(b, [b, c = talentColour(cls).lighter(130)] {
-                const QColor shown = theme::readable(c, theme::current().alternate);
-                b->setStyleSheet(QString("QPushButton { color: %1; }").arg(shown.name()));
-            });
+            theme::onChange(b, [b, c = talentColour(cls).lighter(130)] { b->setStyleSheet(theme::colouredButton(c)); });
             connect(b, &QPushButton::toggled, this, [this] { showCraftOptions(); });
             craftFilters_[label] = b;
             filters->addWidget(b);

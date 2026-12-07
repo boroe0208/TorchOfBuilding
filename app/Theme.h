@@ -115,6 +115,10 @@ QString cardFrame(const QString& selector, const QColor& accent = QColor(), int 
 
 // c, darkened or lightened just enough to read (contrast 3) on bg: rarity and tag colours shown on a light window.
 QColor readable(const QColor& c, const QColor& bg, double contrast = 3.0);
+// A button whose name is in its own colour (talent classes, gods, a remove button): the dark base fill, a border of
+// that colour and its tint when ticked, since silver buttons (Game) leave coloured names unreadable (owner, 2026-12-07).
+// selector: the rule's selector, e.g. "QPushButton" or "QPushButton#danger".
+QString colouredButton(const QColor& c, const QString& selector = "QPushButton");
 // WCAG contrast of two colours (1 to 21).
 double contrast(const QColor& a, const QColor& b);
 

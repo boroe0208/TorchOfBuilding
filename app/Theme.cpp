@@ -527,6 +527,18 @@ double contrast(const QColor& a, const QColor& b) {
     return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
 }
 
+QString colouredButton(const QColor& c, const QString& selector) {
+    const Tokens& t = current();
+    const QColor shown = readable(c, t.base);
+    return QString("%1 { color: %2; background: %3; border: 1px solid %4; border-radius: %6px; padding: 4px 12px; }"
+                   " %1:hover { border-color: %2; }"
+                   " %1:checked { color: %2; background: %5; border-color: %2; font-weight: 600; }"
+                   " %1:disabled { color: %7; border-color: %8; }")
+        .arg(selector, shown.name(), t.base.name(), css(shown, 120), css(shown, 55))
+        .arg(radiusSmall())
+        .arg(t.muted.name(), t.border.name());
+}
+
 QColor readable(const QColor& c, const QColor& bg, double wanted) {
     QColor out = c;
     const bool darken = luminance(bg) > 0.4;

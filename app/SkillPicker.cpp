@@ -327,7 +327,6 @@ QPushButton { padding: 6px 14px; }
 QPushButton#gold { background: @goldFill; color: @goldText; border: 1px solid @goldEdge; font-weight: bold; }
 QPushButton#gold:hover { border-color: @strongText; }
 QPushButton#gold:disabled { background: @alternate; color: @muted; border-color: @border; }
-QPushButton#danger { color: @error; }
 QPushButton#all { font-weight: bold; }
 QPushButton#all:checked { background: @goldFill; color: @goldText; border: 1px solid @goldEdge; }
 QWidget#strip { background: @strip; border: 1px solid @border; border-radius: @rs; }
@@ -346,6 +345,7 @@ QWidget#strip { background: @strip; border: 1px solid @border; border-radius: @r
         {"@r", QString("%1px").arg(theme::radius())},
     };
     for (const auto& [name, value] : tokens) s.replace(name, value);
+    s += theme::colouredButton(t.error, "QPushButton#danger");
     return s;
 }
 
