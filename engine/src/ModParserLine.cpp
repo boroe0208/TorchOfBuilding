@@ -208,12 +208,13 @@ const std::vector<Re>& inertPatterns() {
         // read Block Chance are modelled.
         re(R"(\b(when blocking|on block|triggered on block)\b)"),
         // Farming and crafting: drops, rewards and replicated loot, map and season events, laborers and trades, and
-        // what a corrosion does to gear. A line that mentions damage is never caught here.
+        // what a corrosion does to gear (First Aember's Mutation clause "adds 1 Aember Base Affix, up to 4": the bases it
+        // adds are gear lines of their own). A line that mentions damage is never caught here.
         re(R"(^(?!.*damage).*\b(drop quantity|drop rarity|drop rate|items dropped|dropped (?:have|has)|drops? an additional|)"
            R"(to drop|replicated|rewards?|laborers?|chests? of (?:destiny|folklores)|splendor eggs?|dream (?:bubbles|omens?)|)"
            R"(nightmare roots|member services|cogwheel|carjack|central vault|star of calamity|gladiators?|mistville|)"
            R"(whispering mist|clock tower|candelabrum|twinightmare|warden's cache|antidote vial|seal whisper|void pirates|)"
-           R"(during (?:\w+ )?corrosion|when already corroded|without rendering this gear bound)\b)"),
+           R"(during (?:\w+ )?corrosion|when already corroded|without rendering this gear bound|aember base affix(?:es)?)\b)"),
         // Blend / core talent lines with no DPS effect on the dummy: Joined Force's first line (its second carries the
         // merge), Blunt's enemy Injury Buffer (tlidb hover: "Delays a portion of Hit Damage taken in the next 4s", so
         // the damage still lands), Centralize (the dummy sits at max Fervor Rating and never hits you), Resistance's ailment avoidance (tlidb writes "avoidElemental"), and
