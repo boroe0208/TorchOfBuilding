@@ -3476,12 +3476,12 @@ std::unique_ptr<SkillPicker> SkillsEditor::supportPicker(int slot) {
     setup.energyLeft = energyTotal_ >= 0 ? energyTotal_ - energySpent_ : -1.0;
     setup.target = setup.current[slot].name.isEmpty() ? -1 : slot;   // opened on a support: change that one
     picker->setSupportSlots(std::move(setup));
-    if (dpsOf_) picker->setRanker([this](int at, const std::vector<SkillPicker::Placement>& pending,
-                                         const QStringList& names) { return supportRankJob(at, pending, names); },
-                                  slot);
     // The base gem level for the picks: the opened slot's support's when it has one.
     const nlohmann::json* there = slot < static_cast<int>(list.size()) && list[slot].is_object() ? &list[slot] : nullptr;
     picker->offerLevel(there ? there->value("level", kDefaultGemLevel) : kDefaultGemLevel);
+    if (dpsOf_) picker->setRanker([this](int at, const std::vector<SkillPicker::Placement>& pending, const QStringList& names,
+                                         int level) { return supportRankJob(at, pending, names, level); },
+                                  slot);
     picker->levelOf = [this, skillName](const QString& name) {
         const auto it = skillLevels_.find(skillName.toStdString() + "|" + name.toStdString());
         return it != skillLevels_.end() ? it->second : 0;
@@ -3493,16 +3493,17 @@ std::unique_ptr<SkillPicker> SkillsEditor::supportPicker(int slot) {
 // place; the job works out their DPS on other threads. A support going in `slot` changes what is there; a picked one
 // shows what it adds to the others. Supports with their own slot are worked out only when `slot` is theirs.
 SkillPicker::RankJob SkillsEditor::supportRankJob(int slot, const std::vector<SkillPicker::Placement>& pending,
-                                                  const QStringList& names) {
+                                                  const QStringList& names, int level) {
     if (!dpsOf_ || !build_ || !selectedSkill()) return {};
     auto supportsOf = [this](nlohmann::json& b) -> nlohmann::json& {
         nlohmann::json& list = arrayAt(arrayAt(b["skills"], selKind_.c_str())[selIndex_], "supports");
         while (static_cast<int>(list.size()) < kSupportSlots) list.push_back(nullptr);
         return list;
     };
-    auto put = [this](nlohmann::json& list, int at, const QString& name) {
+    auto put = [this, level](nlohmann::json& list, int at, const QString& name) {
         list[at] = {{"name", name.toStdString()}};
         initSupport(list[at]);
+        setPickedLevel(list[at], level);   // as Equip puts it in
     };
     auto withPending = [&](const QString& skip) {
         nlohmann::json b = *build_;
@@ -3559,6 +3560,12 @@ SkillPicker::RankJob SkillsEditor::supportRankJob(int slot, const std::vector<Sk
 }
 
 // Puts the picker's supports in their slots (each replacing what is there).
+// A support the picker puts in takes its base gem level; Activation Mediums have tiers and canvas supports stars instead.
+void SkillsEditor::setPickedLevel(nlohmann::json& sup, int level) const {
+    const std::string name = sup.value("name", "");
+    if (const nlohmann::json* card = cardFor(skillData_, name); card && !isMedium(*card) && !isCanvas(name)) setGemLevel(sup, level);
+}
+
 int SkillsEditor::applySupports(const std::vector<SkillPicker::Placement>& places, int level) {
     nlohmann::json* skill = selectedSkill();
     if (!skill) return 0;
@@ -3569,9 +3576,7 @@ int SkillsEditor::applySupports(const std::vector<SkillPicker::Placement>& place
         if (p.slot < 0 || p.slot >= kSupportSlots || traitLocked(p.slot)) continue;
         list[p.slot] = {{"name", p.name.toStdString()}};
         initSupport(list[p.slot]);
-        // Activation Mediums have tiers and canvas supports stars instead of levels.
-        if (const nlohmann::json* card = cardFor(skillData_, p.name.toStdString()); card && !isMedium(*card) && !isCanvas(p.name.toStdString()))
-            setGemLevel(list[p.slot], level);
+        setPickedLevel(list[p.slot], level);
         if (first < 0 || p.slot < first) first = p.slot;
         ++added;
     }

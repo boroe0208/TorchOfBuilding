@@ -539,6 +539,7 @@ void SkillPicker::setRemovable(bool removable) { remove_btn_->setVisible(removab
 
 void SkillPicker::offerLevel(int level) {
     level_->setValue(std::clamp(level, 1, 21));
+    if (level_->isHidden()) connect(level_, &QSpinBox::valueChanged, this, [this] { rerank(); });   // the DPS at that level
     level_->show();
 }
 
@@ -759,8 +760,8 @@ void SkillPicker::setRanker(Ranker ranker, int openedSlot) {
         complete = complete && !std::isnan(o.change);
     }
     if (complete) {
-        rankCache_[QString::number(openedSlot) + "|"] = std::move(opened);
-        rankKey_ = QString::number(openedSlot) + "|";
+        rankCache_[QString::number(openedSlot) + "|20|"] = std::move(opened);
+        rankKey_ = QString::number(openedSlot) + "|20|";
     }
     rerank();
 }
@@ -781,7 +782,8 @@ void SkillPicker::stopRanking(bool waitAll) {
 void SkillPicker::rerank() {
     if (!ranker_) return;
     const int slot = activeSlot();
-    QString key = QString::number(slot) + "|";
+    const int gemLevel = level() > 0 ? level() : 20;
+    QString key = QString::number(slot) + "|" + QString::number(gemLevel) + "|";
     for (const Placement& p : placements()) key += QString("%1:%2;").arg(p.slot).arg(p.name);
     if (key == rankKey_) return;
     rankKey_ = key;
@@ -796,7 +798,7 @@ void SkillPicker::rerank() {
         names << t->name();
         t->setStale();
     }
-    RankJob job = ranker_(slot, placements(), names);
+    RankJob job = ranker_(slot, placements(), names, gemLevel);
     if (!job) return;
     auto cancel = std::make_shared<std::atomic<bool>>(false);
     auto done = std::make_shared<std::atomic<bool>>(false);
