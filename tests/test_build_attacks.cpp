@@ -473,16 +473,22 @@ TEST_CASE("Wind Stalker: Stalker at max, Cat's Vision, Scratch, Punches and Dive
     const double two = 2.0 / 1.2;
     const double three = 3.0 / 1.2;
     auto chain = [&](std::initializer_list<const char*> lines) { return withLines(lines).hitDps / plain.hitDps; };
-    // 100%, 50% increment: 1 + 1.5. Stalker's 3 stacks: +39% additional damage on the Multistrike attack.
+    // 100%, 50% increment: 1 + 1.5. Stalker's 3 stacks: +39% additional damage on the Multistrike attacks, and at 100%
+    // chance or more on the chain's first attack too (owner, 2026-12-09: during Stalker the chain does not break and the
+    // first hit is part of the Multistrike), its count still 0.
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage"}) == Approx(2.5 / two));
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
-          Approx((1.0 + 1.5 * 1.39) / two));
+          Approx(1.39 * (1.0 + 1.5) / two));
+    // Below 100% the first attack takes none of it: 50% chance, half the chains have a second attack.
+    CHECK(chain({"+50% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
+          Approx(chain({"+50% Multistrike Chance", "Multistrikes deal 50% increasing damage"}) * (1.0 + 0.5 * 1.5 * 1.39) /
+                 (1.0 + 0.5 * 1.5)));
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
-                 "Your Multistrike Count will not be interrupted during Stalker"}) == Approx((1.0 + 1.5 * 1.39) / two));
+                 "Your Multistrike Count will not be interrupted during Stalker"}) == Approx(1.39 * (1.0 + 1.5) / two));
     // Cat's Vision: +3 max stacks, 6 in all (+78%).
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
                  "At Max Multistrike Count, +1 to Max Stalker Stacks, up to +3 , until Stalker ends"}) ==
-          Approx((1.0 + 1.5 * 1.78) / two));
+          Approx(1.78 * (1.0 + 1.5) / two));
     // Cat's Scratch: +55% additional increment, always (a chain ends every few seconds).
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage",
                  "+55% additional Multistrike damage increment for 4 s when the Max Multistrike Count is reached"}) ==
@@ -490,7 +496,7 @@ TEST_CASE("Wind Stalker: Stalker at max, Cat's Vision, Scratch, Punches and Dive
     // Cat's Punches at 3 stacks: +1 initial count; at 200% the counts go 1, 2, 2 (owner) instead of 0, 1, 2, every one a
     // Multistrike attack.
     CHECK(chain({"+200% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
-          Approx((1.0 + 1.39 * (1.5 + 2.0)) / three));
+          Approx(1.39 * (1.0 + 1.5 + 2.0) / three));
     CHECK(chain({"+200% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
                  "+1 to the initial Multistrike Count for every 3 stack(s) of Stalker"}) ==
           Approx(1.39 * (1.5 + 2.0 + 2.0) / three));
@@ -763,6 +769,26 @@ TEST_CASE("Rumbling Thunder: increased Movement Speed as additional Attack Speed
     CHECK(skillWith("Test Strike", {rumbling, "+100% Focus Speed",
                                     "30% of the bonuses to Focus Speed is also applied to Movement Speed, up to +50% Movement Speed"})
               .castsPerSecond == Approx(plain * (1.0 + 0.75 * 0.30)));
+}
+
+TEST_CASE("A Mobility skill cast beside the main skill takes its own card's Movement Speed share (Spiral Strike)") {
+    // Spiral Strike's "75% of the bonuses for Movement Speed is also applied to the additional Attack Speed of the
+    // skill, up to +60%": cast every 4 s beside Thunder Spike, it takes as long as one of its attacks as the main skill
+    // (a shared Erika build, 2026-12-09: 0.484 s was timed without it, 0.364 s with).
+    nlohmann::json build = attackBuild(false, false);
+    build["items"][0]["lines"] = {"10 - 10 Physical Damage", "500 Critical Strike Rating", "1.5 Attack Speed", "+40% Movement Speed"};
+    build["items"][0]["slot"] = "Main Hand";
+    build["skills"]["main"] = "Thunder Spike";
+    build["skills"]["active"] = {{{"name", "Thunder Spike"}, {"level", 20}}, {{"name", "Spiral Strike"}, {"level", 20}}};
+    const SkillDpsResult spike = calculateMainSkillDps(loadBuild(gameData(), build));
+    std::string line;
+    for (const std::string& l : spike.breakdown.sections.at("Speed"))
+        if (l.starts_with("Spiral Strike cast every 4 s")) line = l;
+    REQUIRE_FALSE(line.empty());
+    build["skills"]["main"] = "Spiral Strike";
+    const SkillDpsResult spiral = calculateMainSkillDps(loadBuild(gameData(), build));
+    REQUIRE(spiral.castsPerSecond > 0.0);
+    CHECK(line.find(std::format("{:.3f} s each", 1.0 / spiral.castsPerSecond)) != std::string::npos);
 }
 
 TEST_CASE("Gale Slash: Mobility falloff, damage per Attack Speed, Wind Wake and its supports (owner, 2026-11-20)") {

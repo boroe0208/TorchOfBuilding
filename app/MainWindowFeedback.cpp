@@ -94,6 +94,9 @@ void MainWindow::startFeedback() {
 
 void MainWindow::shareCurrentBuild(const QStringList& logNotes, const std::string* logText) {
     if (!loaded_ || feedback::consent() != feedback::Consent::Yes) return;
+    // An import or edit just made waits for the recalculation's pause (recalcTimer_): without it the upload carried the
+    // DPS and left-out lines of the build before the import (a shared build's 773 against its 1308, 2026-12-09).
+    if (recalcTimer_->isActive()) recalculatePending();
     feedback::BuildUpload upload;
     upload.build = &build_;
     upload.dps = headlineDps_;

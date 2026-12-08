@@ -343,6 +343,7 @@ struct SkillDpsResult {
         std::vector<std::pair<int, double>> chains;   // attacks in a chain, its chance
         std::vector<double> countMultiplier;
         int initialCount = 0;
+        bool firstGains = false;   // the chain's first attack takes `gained` too (Stalker at 100%+ chance)
     };
     ComboPlan combo;
     // A Barrage spell's waves (Blizzard; castWaves, the Barrage rule): every cast drops `fixed` waves plus each chance

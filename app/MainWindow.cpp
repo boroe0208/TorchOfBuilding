@@ -739,12 +739,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     recalcTimer_ = new QTimer(this);
     recalcTimer_->setSingleShot(true);
     recalcTimer_->setInterval(300);   // typing in a line editor recalculates once it pauses
-    connect(recalcTimer_, &QTimer::timeout, this, [this] {
-        commitEdit();
-        recalculate();
-        if (rebuildPending_) rebuildConfigPanel();
-        rebuildPending_ = false;
-    });
+    connect(recalcTimer_, &QTimer::timeout, this, &MainWindow::recalculatePending);
     // Unsaved changes are written aside every minute, and offered back after a crash.
     autosaveTimer_ = new QTimer(this);
     const int autosaveMs = qEnvironmentVariableIntValue("TOB_AUTOSAVE_MS");   // dev: a shorter interval for the UI test
@@ -1720,6 +1715,15 @@ void MainWindow::buildEdited(bool linesChanged) {
 // so a box being edited keeps its focus.
 void MainWindow::rebuildConfigPanel() {
     if (configPage_) configPage_->refresh(state_, configReads_, configValues_);
+}
+
+// The edit waiting for the pause, recalculated now (the timer's work).
+void MainWindow::recalculatePending() {
+    recalcTimer_->stop();
+    commitEdit();
+    recalculate();
+    if (rebuildPending_) rebuildConfigPanel();
+    rebuildPending_ = false;
 }
 
 void MainWindow::recalculate() {
