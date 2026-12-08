@@ -121,7 +121,8 @@ public:
     // best DPS first; picks go in that slot when it holds a support). setSkillAt and applySupports put their picks in.
     std::unique_ptr<SkillPicker> skillPicker(const std::string& kind, int index);
     std::unique_ptr<SkillPicker> supportPicker(int slot);
-    bool setSkillAt(const std::string& kind, int index, const QString& name);   // "" empties the slot
+    // "" empties the slot; `level` > 0 is the skill's base gem level (the picker's), set in the same Undo step.
+    bool setSkillAt(const std::string& kind, int index, const QString& name, int level = 0);
     // Ranger of Glory's Special Ammo (owner, 2026-11-08): a section under the passive skills while the traits open its
     // slots, mirroring the Hero tab's (HeroEditor's rules): each slot's support, its gem level and the level with
     // "+X Skill Level" modifiers. The rows shown ("1: Test Power Lv 20 (23)"), and putting a support in a slot.
@@ -133,7 +134,7 @@ public:
     QString canvasPaneForTest() const;
     void setCanvasStarsForTest(int stars);
     bool skillLocked(const std::string& kind, int index) const;   // given by an item or a trait: not replaced here
-    int applySupports(const std::vector<SkillPicker::Placement>& places);
+    int applySupports(const std::vector<SkillPicker::Placement>& places, int level = 0);   // level > 0: their base gem level
     SkillPicker::RankJob supportRankJob(int slot, const std::vector<SkillPicker::Placement>& pending, const QStringList& names);
     QComboBox* rankSupportsForTest(int slot) {
         rankSupports(slot);
@@ -163,6 +164,7 @@ private:
     void showModuleAffixes();
     void rankSupports(int slot);
     void openSkillPicker(const std::string& kind, int index);
+    void putPassive(int i, const QString& name);   // passive slot i's dropdown handler
     void openSupportPicker(int slot);
     void refreshAmmo();
     void addSlotChecks(int i, QGridLayout* activeGrid);   // slot i's Full DPS and Hand Cast boxes
@@ -200,6 +202,7 @@ private:
     QStringList supportNames_;
     std::string selKind_ = "active";
     int selIndex_ = 0;
+    int pickLevel_ = 0;   // the base gem level a skill put in by a picker takes (0: the default)
     int selSupport_ = 0;
     QButtonGroup* skillGroup_;
     // The slot dropdowns stay as the slots' state (hidden; the pickers set them) until a later pass replaces them.

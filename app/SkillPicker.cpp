@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QVBoxLayout>
 
 #include "tob/Upgrades.h"
@@ -419,7 +420,8 @@ SkillPicker::SkillPicker(const nlohmann::json& skillData, const QString& title, 
         auto* tile = new SkillTile(o.name, card, o.change, grid_);
         for (const QString& t : tile->tags()) ++tagCount[t];
         tile->onEnter = [this](SkillTile* t) {
-            const int level = levelOf ? levelOf(t->name()) : 20;
+            int level = levelOf ? levelOf(t->name()) : 0;
+            if (level <= 0) level = this->level() > 0 ? this->level() : 20;
             SkillCard::showFor(t->card(), t->name(), level, QString(), QRect(t->mapToGlobal(QPoint(0, 0)), t->size()), nullptr,
                                t->screen());
         };
@@ -491,6 +493,14 @@ SkillPicker::SkillPicker(const nlohmann::json& skillData, const QString& title, 
     });
     buttons->addWidget(remove_btn_);
     buttons->addStretch(1);
+    level_ = new QSpinBox;
+    level_->setObjectName("gemLevel");
+    level_->setRange(1, 21);   // skills go up to 21 in game (owner, 2026-11-01)
+    level_->setValue(20);
+    level_->setPrefix("Gem level ");
+    level_->setToolTip("The gem level of the skill picked, before \"+X Skill Level\" modifiers");
+    level_->hide();
+    buttons->addWidget(level_);
     energyLabel_ = new QLabel;
     buttons->addWidget(energyLabel_);
     auto* cancel = new QPushButton("Cancel");
@@ -526,6 +536,13 @@ void SkillPicker::setSupportSlots(SupportSetup setup) {
 }
 
 void SkillPicker::setRemovable(bool removable) { remove_btn_->setVisible(removable); }
+
+void SkillPicker::offerLevel(int level) {
+    level_->setValue(std::clamp(level, 1, 21));
+    level_->show();
+}
+
+int SkillPicker::level() const { return level_->isHidden() ? 0 : level_->value(); }
 
 // The slot the next pick goes in: the clicked one, else the first free one (-1: none).
 int SkillPicker::activeSlot() const {

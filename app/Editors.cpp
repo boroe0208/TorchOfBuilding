@@ -500,6 +500,17 @@ bool applyClockworkSupport(nlohmann::json& build, const nlohmann::json& skillDat
 }
 } // namespace
 
+// A slotted skill or support's base gem level as the player set it (0: left as it is). The build keeps "level" only
+// when it is not 20, the engine's default; a set level is no longer the game-log import's guess.
+static bool setGemLevel(nlohmann::json& entry, int level) {
+    if (level <= 0) return false;
+    const nlohmann::json before = entry;
+    entry.erase("level_guessed");
+    if (level == kDefaultGemLevel) entry.erase("level");
+    else entry["level"] = level;
+    return entry != before;
+}
+
 // A gem level box for the entry `entry` returns (null when the slot is empty). The build keeps "level" only when
 // it is not 20, the engine's default.
 QSpinBox* SkillsEditor::levelBox(std::function<nlohmann::json*()> entry) {
@@ -828,6 +839,7 @@ SkillsEditor::SkillsEditor(const nlohmann::json& skillData, const nlohmann::json
             for (int s = 0; s < kSupportSlots; ++s) supports.push_back(nullptr);
             active[i] = name == "(empty)" ? nlohmann::json(nullptr)
                                           : nlohmann::json{{"name", name.toStdString()}, {"supports", supports}};
+            if (active[i].is_object()) setGemLevel(active[i], pickLevel_);
             if (i == 0) {
                 skills["main"] = name == "(empty)" ? "" : name.toStdString();
                 applyTraitSupports(*build_, skillData_, traitData_);
@@ -963,19 +975,7 @@ SkillsEditor::SkillsEditor(const nlohmann::json& skillData, const nlohmann::json
         skillGroup_->addButton(pick, kActiveSlots + i);
         passiveSlots_[i] = combo;
         passiveEnabled_[i] = enabled;
-        connect(combo, &QComboBox::currentIndexChanged, this, [this, i, combo] {
-            if (updating_ || !build_) return;
-            const QString name = combo->currentText();
-            if (name != "(empty)" && !passiveNames_.contains(name)) return;
-            nlohmann::json& passive = arrayAt((*build_)["skills"], "passive");
-            while (passive.size() < kPassiveSlots) passive.push_back(nullptr);
-            nlohmann::json supports = nlohmann::json::array();
-            for (int s = 0; s < kSupportSlots; ++s) supports.push_back(nullptr);
-            passive[i] = name == "(empty)" ? nlohmann::json(nullptr)
-                                           : nlohmann::json{{"name", name.toStdString()}, {"enabled", true}, {"supports", supports}};
-            selectSkill("passive", i);
-            emit changed();
-        });
+        connect(combo, &QComboBox::currentIndexChanged, this, [this, i, combo] { putPassive(i, combo->currentText()); });
         connect(enabled, &QCheckBox::toggled, this, [this, i](bool on) {
             if (updating_ || !build_) return;
             nlohmann::json& passive = arrayAt((*build_)["skills"], "passive");
@@ -3362,9 +3362,11 @@ std::unique_ptr<SkillPicker> SkillsEditor::skillPicker(const std::string& kind, 
         filled = index < static_cast<int>(list.size()) && list[index].is_object();
     }
     picker->setRemovable(filled);
+    // The base gem level for the pick: the slot's when it holds a skill.
+    picker->offerLevel(filled ? arrayAt((*build_)["skills"], kind.c_str())[index].value("level", kDefaultGemLevel) : kDefaultGemLevel);
     picker->levelOf = [this](const QString& name) {
         const auto it = skillLevels_.find(name.toStdString());
-        return it != skillLevels_.end() ? it->second : 20;
+        return it != skillLevels_.end() ? it->second : 0;
     };
     return picker;
 }
@@ -3373,14 +3375,38 @@ bool SkillsEditor::magiInActiveSlots() const {
     return build_ && build_->value("hero", "").find("Iris") != std::string::npos;
 }
 
-bool SkillsEditor::setSkillAt(const std::string& kind, int index, const QString& name) {
+// Passive slot i's dropdown: puts `name` ("(empty)": none) in the build, at the picker's level if one is pending.
+void SkillsEditor::putPassive(int i, const QString& name) {
+    if (updating_ || !build_) return;
+    if (name != "(empty)" && !passiveNames_.contains(name)) return;
+    nlohmann::json& passive = arrayAt((*build_)["skills"], "passive");
+    while (passive.size() < kPassiveSlots) passive.push_back(nullptr);
+    nlohmann::json supports = nlohmann::json::array();
+    for (int s = 0; s < kSupportSlots; ++s) supports.push_back(nullptr);
+    passive[i] = name == "(empty)" ? nlohmann::json(nullptr)
+                                   : nlohmann::json{{"name", name.toStdString()}, {"enabled", true}, {"supports", supports}};
+    if (passive[i].is_object()) setGemLevel(passive[i], pickLevel_);
+    selectSkill("passive", i);
+    emit changed();
+}
+
+bool SkillsEditor::setSkillAt(const std::string& kind, int index, const QString& name, int level) {
     const int count = kind == "active" ? kActiveSlots : kPassiveSlots;
     if (index < 0 || index >= count || !build_ || skillLocked(kind, index)) return false;
     QComboBox* combo = kind == "active" ? activeSlots_[index] : passiveSlots_[index];
     const int at = name.isEmpty() ? 0 : combo->findText(name);
     if (at < 0) return false;
-    if (combo->currentIndex() == at) return true;
-    combo->setCurrentIndex(at);   // its handler puts the skill in the build
+    if (combo->currentIndex() == at) {   // the same skill: only its level may change
+        nlohmann::json& list = arrayAt((*build_)["skills"], kind.c_str());
+        if (index < static_cast<int>(list.size()) && list[index].is_object() && setGemLevel(list[index], level)) {
+            refresh();
+            emit changed();
+        }
+        return true;
+    }
+    pickLevel_ = name.isEmpty() ? 0 : level;
+    combo->setCurrentIndex(at);   // its handler puts the skill in the build, at that level: one Undo step
+    pickLevel_ = 0;
     return true;
 }
 
@@ -3390,7 +3416,7 @@ void SkillsEditor::openSkillPicker(const std::string& kind, int index) {
     std::unique_ptr<SkillPicker> picker = skillPicker(kind, index);
     if (picker->exec() != QDialog::Accepted) return;
     if (picker->removeChosen()) setSkillAt(kind, index, QString());
-    else if (!picker->picked().isEmpty()) setSkillAt(kind, index, picker->picked().front());
+    else if (!picker->picked().isEmpty()) setSkillAt(kind, index, picker->picked().front(), picker->level());
 }
 
 // The selected skill's supports that fit it and are not on it already (the skill's own Magnificent and Noble ones,
@@ -3453,9 +3479,12 @@ std::unique_ptr<SkillPicker> SkillsEditor::supportPicker(int slot) {
     if (dpsOf_) picker->setRanker([this](int at, const std::vector<SkillPicker::Placement>& pending,
                                          const QStringList& names) { return supportRankJob(at, pending, names); },
                                   slot);
+    // The base gem level for the picks: the opened slot's support's when it has one.
+    const nlohmann::json* there = slot < static_cast<int>(list.size()) && list[slot].is_object() ? &list[slot] : nullptr;
+    picker->offerLevel(there ? there->value("level", kDefaultGemLevel) : kDefaultGemLevel);
     picker->levelOf = [this, skillName](const QString& name) {
         const auto it = skillLevels_.find(skillName.toStdString() + "|" + name.toStdString());
-        return it != skillLevels_.end() ? it->second : 20;
+        return it != skillLevels_.end() ? it->second : 0;
     };
     return picker;
 }
@@ -3530,7 +3559,7 @@ SkillPicker::RankJob SkillsEditor::supportRankJob(int slot, const std::vector<Sk
 }
 
 // Puts the picker's supports in their slots (each replacing what is there).
-int SkillsEditor::applySupports(const std::vector<SkillPicker::Placement>& places) {
+int SkillsEditor::applySupports(const std::vector<SkillPicker::Placement>& places, int level) {
     nlohmann::json* skill = selectedSkill();
     if (!skill) return 0;
     nlohmann::json& list = arrayAt(*skill, "supports");
@@ -3540,6 +3569,9 @@ int SkillsEditor::applySupports(const std::vector<SkillPicker::Placement>& place
         if (p.slot < 0 || p.slot >= kSupportSlots || traitLocked(p.slot)) continue;
         list[p.slot] = {{"name", p.name.toStdString()}};
         initSupport(list[p.slot]);
+        // Activation Mediums have tiers and canvas supports stars instead of levels.
+        if (const nlohmann::json* card = cardFor(skillData_, p.name.toStdString()); card && !isMedium(*card) && !isCanvas(p.name.toStdString()))
+            setGemLevel(list[p.slot], level);
         if (first < 0 || p.slot < first) first = p.slot;
         ++added;
     }
@@ -3556,5 +3588,5 @@ void SkillsEditor::openSupportPicker(int slot) {
     std::unique_ptr<SkillPicker> picker = supportPicker(slot);
     if (!picker || picker->exec() != QDialog::Accepted) return;
     if (picker->removeChosen()) removeSupport(picker->removeSlot());
-    else applySupports(picker->placements());
+    else applySupports(picker->placements(), picker->level());
 }

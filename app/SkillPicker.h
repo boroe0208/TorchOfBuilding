@@ -18,6 +18,7 @@ class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSpinBox;
 class QScrollArea;
 class QVBoxLayout;
 class SkillTile;
@@ -73,7 +74,10 @@ public:
     void setRanker(Ranker ranker, int openedSlot);
     // Offers "Remove" (a skill picker on a filled slot).
     void setRemovable(bool removable);
-    // The level a hover card shows for a skill (20 when unset).
+    // Offers the base gem level (1-21, before "+X Skill Level" modifiers) for the picks, starting at `level`.
+    void offerLevel(int level);
+    int level() const;   // the base gem level picked (0: not offered)
+    // The level a hover card shows for a skill; 0 or unset: the offered base level, else 20.
     std::function<int(const QString&)> levelOf;
 
     QStringList picked() const { return picked_; }
@@ -120,6 +124,7 @@ private:
     QGridLayout* gridLayout_ = nullptr;
     QLabel* count_ = nullptr;
     QPushButton* remove_btn_ = nullptr;
+    QSpinBox* level_ = nullptr;   // the base gem level (hidden unless offered)
 
     // Support slots.
     bool supports_ = false;

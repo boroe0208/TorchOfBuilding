@@ -2519,6 +2519,26 @@ void checkMiaEditors(const tob::GameData& game, const CraftData& data, const nlo
     checkLoadoutBar(game, data, mia);
 }
 
+// An active slot's picker (`all`: what it lists) lists actives only. The base gem level (2026-12-08): it offers slot 1's, 1 to 21; picking the same skill at another level
+// changes only "level", in one change (one Undo step), and 20 leaves it unwritten.
+static void checkPickerLevel(SkillsEditor& cards, nlohmann::json& build, const SkillPicker& picker, const QStringList& all) {
+    check(all.contains("Chromatic Shot") && !all.contains("Precise: Frigid Domain") && !all.contains("Spell Tangle"),
+          "an active slot's picker lists active skills only");
+    nlohmann::json& slot0 = build["skills"]["active"][0];
+    const int was = slot0.value("level", 20);
+    check(picker.level() == std::clamp(was, 1, 21), "the skill picker offers the slot's base gem level");
+    const QString name = QString::fromStdString(slot0.value("name", ""));
+    int changes = 0;
+    auto counter = QObject::connect(&cards, &SkillsEditor::changed, [&changes] { ++changes; });
+    cards.setSkillAt("active", 0, name, 21);
+    const bool at21 = slot0.value("level", 0) == 21 && !slot0.contains("level_guessed") && changes == 1;
+    cards.setSkillAt("active", 0, name, 20);
+    const bool at20 = !slot0.contains("level") && changes == 2;
+    cards.setSkillAt("active", 0, name, was);
+    QObject::disconnect(counter);
+    check(at21 && at20 && slot0.value("level", 20) == was, "a picked base gem level is written in one change; 20 is left unwritten");
+}
+
 int main(int argc, char* argv[]) {
 #ifdef _WIN32
     // Headless runs: debug asserts and abort() report on stderr instead of opening a dialog that never closes.
@@ -3901,8 +3921,6 @@ int main(int argc, char* argv[]) {
         {
             std::unique_ptr<SkillPicker> skills = cards.skillPicker("active", 0);
             const QStringList all = skills->shownForTest();
-            check(all.contains("Chromatic Shot") && !all.contains("Precise: Frigid Domain") && !all.contains("Spell Tangle"),
-                  "an active slot's picker lists active skills only");
             skills->searchForTest("chromatic");
             const QStringList found = skills->shownForTest();
             skills->searchForTest("");
@@ -3924,6 +3942,7 @@ int main(int argc, char* argv[]) {
                 skills->hide();
             }
 
+            checkPickerLevel(cards, gemma, *skills, all);
             // Myth, 2026-11-03: a skill's name on the left only selects its slot; the board's skill hexagon opens the
             // picker for it.
             {

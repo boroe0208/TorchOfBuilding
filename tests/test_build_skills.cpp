@@ -1808,6 +1808,35 @@ TEST_CASE("Filled-in skill levels are reported apart from read ones") {
     CHECK(calculateMainSkillDps(guessed).dps == Approx(dps));
 }
 
+// The Skills tab's pickers set a skill's base gem level, 1 to 21 (2026-12-08). An active skill's card has stats up to
+// level 20 only: at 21 it is a level-20 gem with a +1 bonus (owner, 2026-12-08), so base 21 reads exactly as base 20
+// with "+1 Main Skill Level" (x1.10 past 20). A support reads its own level-21 row (Control Spell: +32.5% against
+// +32% additional Hit Damage at 20); lower levels read their own rows too.
+TEST_CASE("Base gem level 21: an active is level 20 with +1, a support reads its level-21 row") {
+    auto build = [](int level, int supportLevel, bool plusOne) {
+        nlohmann::json b = {{"skills", {{"main", "Chain Lightning"},
+                                        {"active", {{{"name", "Chain Lightning"}, {"level", level},
+                                                     {"supports", {{{"name", "Control Spell"}, {"level", supportLevel}}, nullptr, nullptr, nullptr, nullptr}}}}}}},
+                            {"items", nlohmann::json::array()}};
+        if (plusOne) b["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+1 Main Skill Level"}}});
+        return b;
+    };
+    const BuildState at20 = loadBuild(gameData(), build(20, 20, false));
+    const BuildState at21 = loadBuild(gameData(), build(21, 20, false));
+    const BuildState plus = loadBuild(gameData(), build(20, 20, true));
+    CHECK(at21.main.level == 21);
+    CHECK(plus.main.level == 21);
+    const double dps20 = calculateMainSkillDps(at20).dps;
+    REQUIRE(dps20 > 0.0);
+    CHECK(calculateMainSkillDps(at21).dps == Approx(dps20 * 1.10));
+    CHECK(calculateMainSkillDps(plus).dps == Approx(calculateMainSkillDps(at21).dps));
+    // Below 20 the active's own row: less damage.
+    CHECK(calculateMainSkillDps(loadBuild(gameData(), build(1, 20, false))).dps < dps20);
+
+    const double sup21 = calculateMainSkillDps(loadBuild(gameData(), build(20, 21, false))).dps;
+    CHECK(sup21 == Approx(dps20 * 1.325 / 1.32));
+}
+
 TEST_CASE("Still Attack and Motionless attack for you while you stand still, Hand Cast off too (owner, 2026-12-04)") {
     for (const char* medium : {"Activation Medium: Still Attack", "Activation Medium: Motionless"}) {
         INFO(medium);
