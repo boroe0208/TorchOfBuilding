@@ -473,16 +473,22 @@ TEST_CASE("Wind Stalker: Stalker at max, Cat's Vision, Scratch, Punches and Dive
     const double two = 2.0 / 1.2;
     const double three = 3.0 / 1.2;
     auto chain = [&](std::initializer_list<const char*> lines) { return withLines(lines).hitDps / plain.hitDps; };
-    // 100%, 50% increment: 1 + 1.5. Stalker's 3 stacks: +39% additional damage on the Multistrike attack.
+    // 100%, 50% increment: 1 + 1.5. Stalker's 3 stacks: +39% additional damage on the Multistrike attacks, and at 100%
+    // chance or more on the chain's first attack too (owner, 2026-12-09: during Stalker the chain does not break and the
+    // first hit is part of the Multistrike), its count still 0.
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage"}) == Approx(2.5 / two));
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
-          Approx((1.0 + 1.5 * 1.39) / two));
+          Approx(1.39 * (1.0 + 1.5) / two));
+    // Below 100% the first attack takes none of it: 50% chance, half the chains have a second attack.
+    CHECK(chain({"+50% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
+          Approx(chain({"+50% Multistrike Chance", "Multistrikes deal 50% increasing damage"}) * (1.0 + 0.5 * 1.5 * 1.39) /
+                 (1.0 + 0.5 * 1.5)));
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
-                 "Your Multistrike Count will not be interrupted during Stalker"}) == Approx((1.0 + 1.5 * 1.39) / two));
+                 "Your Multistrike Count will not be interrupted during Stalker"}) == Approx(1.39 * (1.0 + 1.5) / two));
     // Cat's Vision: +3 max stacks, 6 in all (+78%).
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
                  "At Max Multistrike Count, +1 to Max Stalker Stacks, up to +3 , until Stalker ends"}) ==
-          Approx((1.0 + 1.5 * 1.78) / two));
+          Approx(1.78 * (1.0 + 1.5) / two));
     // Cat's Scratch: +55% additional increment, always (a chain ends every few seconds).
     CHECK(chain({"+100% Multistrike Chance", "Multistrikes deal 50% increasing damage",
                  "+55% additional Multistrike damage increment for 4 s when the Max Multistrike Count is reached"}) ==
@@ -490,7 +496,7 @@ TEST_CASE("Wind Stalker: Stalker at max, Cat's Vision, Scratch, Punches and Dive
     // Cat's Punches at 3 stacks: +1 initial count; at 200% the counts go 1, 2, 2 (owner) instead of 0, 1, 2, every one a
     // Multistrike attack.
     CHECK(chain({"+200% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker}) ==
-          Approx((1.0 + 1.39 * (1.5 + 2.0)) / three));
+          Approx(1.39 * (1.0 + 1.5 + 2.0) / three));
     CHECK(chain({"+200% Multistrike Chance", "Multistrikes deal 50% increasing damage", kStalker,
                  "+1 to the initial Multistrike Count for every 3 stack(s) of Stalker"}) ==
           Approx(1.39 * (1.5 + 2.0 + 2.0) / three));

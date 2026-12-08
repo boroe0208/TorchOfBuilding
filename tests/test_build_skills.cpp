@@ -627,14 +627,15 @@ TEST_CASE("Sentry supports: Lone Vanguard, Ghost Blade's Heroes, Arrow Einherjar
               .hitDps == Approx(ghost.hitDps * (93.0 * 2.168 + 185.0 * 1.168) / (93.0 * 2.15 + 185.0 * 1.15)));
     // With Erika's Stalker at 6 stacks (+78% on Multistrike attacks) and Cat's Punches' +2 initial count, the card's 2
     // attacks are both at the max count (1): both deal x1.15 x 1.78 and both explode (owner, 2026-10-30, ASSUMED until
-    // tested), where without the initial count only the second does.
+    // tested), where without the initial count only the second does; Stalker's x1.78 reaches the first too (owner,
+    // 2026-12-09: at 100% chance or more the first hit is part of the Multistrike during Stalker).
     constexpr const char* kStalker = "Gains 1 stack of Stalker for every 1 m of movement";
     constexpr const char* kVision = "At Max Multistrike Count, +1 to Max Stalker Stacks, up to +3 , until Stalker ends";
     const double stalkerOnly = with("Ghost Blade Einherjar", true, {kStalker, kVision}).hitDps;
     const double atMax = 1.15 * 1.78;
     CHECK(with("Ghost Blade Einherjar", true,
                {kStalker, kVision, "+1 to the initial Multistrike Count for every 3 stack(s) of Stalker"})
-              .hitDps == Approx(stalkerOnly * (93.0 + 185.0) * 2.0 * atMax / (93.0 * (1.0 + atMax) + 185.0 * atMax)));
+              .hitDps == Approx(stalkerOnly * (93.0 + 185.0) * 2.0 * atMax / (93.0 * (1.78 + atMax) + 185.0 * atMax)));
     // Unbroken: no Explosion (and no wait after a chain, which this one does not reach: 1.02 s a chain).
     const double ghostChain = 93.0 * 2.15 + 185.0 * 1.15;
     CHECK(with("Ghost Blade Einherjar", true,
