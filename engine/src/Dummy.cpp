@@ -126,7 +126,7 @@ ComboAttack nextComboAttack(const SkillDpsResult::ComboPlan& plan, ComboCursor& 
     const int count = std::min(c.chainAt + plan.initialCount, c.chainLength - 1);
     const std::size_t at = std::min<std::size_t>(static_cast<std::size_t>(count), plan.countMultiplier.size() - 1);
     const double multiple = st.tripled * 3.0 + (1.0 - st.tripled) * (1.0 + st.doubled * (1.0 + 2.0 * st.quadShare));
-    a.hitSize = st.damage * plan.countMultiplier[at] * (count >= 1 ? st.gained : 1.0) / st.hits / (critAverage * multiple);
+    a.hitSize = st.damage * plan.countMultiplier[at] * (count >= 1 || plan.firstGains ? st.gained : 1.0) / st.hits / (critAverage * multiple);
     a.time = st.time * (c.chainAt == 0 ? 1.0 : st.extraTime);
     ++c.chainAt;
     return a;

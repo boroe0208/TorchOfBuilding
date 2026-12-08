@@ -1418,6 +1418,20 @@ TEST_CASE("Dummy: Numbed's dips on a trigger's beat are stepped along their cycl
     CHECK(calculateMainSkillDps(loadBuild(attackData(), build)).numbedCycle.steps.empty());
 }
 
+TEST_CASE("Stalker reaches a Combo chain's first attack at 100% Multistrike, in the calculation and the Dummy") {
+    // Owner, 2026-12-09: during Stalker at 100% chance or more the first hit is part of the Multistrike, for every skill
+    // that Multistrikes: Stalker's 3 stacks multiply every attack of the chain by 1.39.
+    const char* stalker = "Gains 1 stack of Stalker for every 1 m of movement";
+    const SkillDpsResult plain = skillWith("Test Combo", {"+100% Multistrike Chance"});
+    const SkillDpsResult with = skillWith("Test Combo", {"+100% Multistrike Chance", stalker});
+    REQUIRE(plain.hitDps > 0.0);
+    CHECK(with.combo.firstGains);
+    CHECK(with.hitDps == Approx(plain.hitDps * 1.39));
+    CHECK(longRunMean(with, 60.0, 20) == Approx(with.dps).epsilon(0.01));
+    // Below 100% the first attack takes none of it.
+    CHECK_FALSE(skillWith("Test Combo", {"+50% Multistrike Chance", stalker}).combo.firstGains);
+}
+
 TEST_CASE("Dummy: a Combo skill's attacks come stage by stage at their own sizes (owner, 2026-11-23)") {
     // Test Combo: Starters of 2.0 per100, a Finisher of 4.8, one attack every 0.56 s.
     const SkillDpsResult plain = skillWith("Test Combo", {});

@@ -594,7 +594,9 @@ SkillDpsResult CalcContext::comboAttack() {
         cfg.flags["spectral slash mark"] = i >= markedFrom;
         cfg.flags["marked"] = markedAnyway || i >= markedFrom;
         const Strike one = strike(false);
-        gained[i] = multistrikeGain(one.damage);
+        // "During Multistrike" damage (Stalker) as well as the gains, as in multistrike() (it was left out here until
+        // 2026-12-09).
+        gained[i] = db.more({"MultistrikeExtraDamage"}, ctx) * multistrikeGain(one.damage);
         plan[i].tripled = std::clamp(base("TripleDamageChance") / 100.0, 0.0, 1.0);
         plan[i].doubled = std::min(1.0, base("DoubleDamageChance") / 100.0);
         plan[i].quadShare = flagSet("QuadrupleFromOverflow") ? std::clamp(base("DoubleDamageChance") / 100.0 - 1.0, 0.0, 1.0) : 0.0;
@@ -692,6 +694,9 @@ SkillDpsResult CalcContext::comboAttack() {
     // Unstoppable Force (a prism's core, owner 2026-12-04): "When a Combo Finisher is in Multistrike, it is guaranteed to
     // deal damage equal to the Max Multistrike Count": a Finisher at count 1 or more deals the chain's last count's damage.
     const bool finisherAtMax = flagSet("FinisherMaxMultistrike");
+    // During Stalker at 100% chance or more the chain's first attack takes the "during Multistrike" gains too (owner,
+    // 2026-12-09: every skill that Multistrikes, as in multistrike()).
+    const bool firstGains = stalker && msChance >= 1.0;
     std::vector<double> stageDamage(stageCount, 0.0);
     for (std::size_t i = 0; i < len; ++i) {
         for (auto [chain, p] : lengths) {
@@ -703,7 +708,7 @@ SkillDpsResult CalcContext::comboAttack() {
                 // BMlegolas 2026-11-21, raised only the "during Multistrike" gains here).
                 int count = std::min(k + initialCount, chain - 1);
                 if (finisherAtMax && count >= 1 && !stages[j].name.starts_with("combo starter")) count = chain - 1;
-                stageDamage[j] += w * damage[j] * multistrikeMultiplier(increment, count) * (count >= 1 ? gained[j] : 1.0);
+                stageDamage[j] += w * damage[j] * multistrikeMultiplier(increment, count) * (count >= 1 || firstGains ? gained[j] : 1.0);
                 chainTime += w * (early[step] ? earlyTime[j] * (k == 0 ? 1.0 : earlyExtra[j]) : time[j] * (k == 0 ? 1.0 : extra[j]));
                 chainHits += w * hits[j];
                 chainAttacks += w;
@@ -742,6 +747,7 @@ SkillDpsResult CalcContext::comboAttack() {
     r.combo.stages = std::move(plan);
     r.combo.chains = lengths;
     r.combo.initialCount = initialCount;
+    r.combo.firstGains = firstGains;
     r.combo.countMultiplier.clear();
     for (int c = 0; c <= lengths.back().first; ++c) r.combo.countMultiplier.push_back(multistrikeMultiplier(increment, c));
     r.averageHit = chainAttacks > 0 ? chainDamage / chainAttacks / (r.hitsPerCast * r.tangles) : 0.0;
