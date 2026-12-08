@@ -267,6 +267,10 @@ double HeroEditor::baseStatValue(const std::string& statText, int rarity, int le
 
 HeroEditor::HeroEditor(const nlohmann::json& traitData, const nlohmann::json& crafting, QWidget* parent)
     : QWidget(parent), traitData_(traitData), crafting_(crafting) {
+    dpsAsker_ = new DpsAsker(this);
+    dpsAsker_->done = [this] {
+        if (!cardTrait_.isEmpty() && card_->isVisible()) showTraitCard(cardTrait_);
+    };
     setBaseStatTable(crafting_.value("memory_base_stats", nlohmann::json::object()));
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -1477,7 +1481,13 @@ void HeroEditor::resetEnhancingUndo(int slot) {
         if (enhanceUndo_[i] && (slot < 0 || slot == i)) enhanceUndo_[i]->reset();
 }
 
+HeroEditor::~HeroEditor() { waitForDps(); }
+
+void HeroEditor::waitForDps() { dpsAsker_->wait(); }
+
 void HeroEditor::setDpsFunction(std::function<double(const nlohmann::json&)> dps) {
+    dpsOf_ = dps;
+    dpsAsker_->setDps(dps);
     for (DpsStrip* strip : enhanceDps_)
         if (strip)
             strip->setFunctions(dps, [this] { return build_ ? *build_ : nlohmann::json::object(); });
@@ -2080,7 +2090,62 @@ HeroEditor::MemoryView HeroEditor::viewOf(const nlohmann::json& entry, int slot)
 }
 
 void HeroEditor::clearCard() {
+    cardTrait_.clear();
     clearBox(card_->layout());
+}
+
+// The build, then the build as if it did not have this trait (owner, 2026-12-09): what needs it goes with it. The base
+// trait: switched off (every pick and the tree's effects go too). A pick: in a linked tree, the picks no longer reached
+// from the base trait; a pick of the three, the revival's fourth trait (it needs all three). Nothing for a trait not
+// picked, or while the base trait is switched off (no trait counts then).
+DpsAsk HeroEditor::traitAsk(const QString& name) const {
+    DpsAsk ask;
+    const nlohmann::json* t = tree();
+    const nlohmann::json* node = t ? nodeNamed(*t, name.toStdString()) : nullptr;
+    if (!dpsOf_ || !build_ || !node || baseTraitOff()) return ask;
+    nlohmann::json without = *build_;
+    nlohmann::json& traits = without["traits"];
+    if (node->value("required_level", 0) <= 1) {
+        traits["base_off"] = true;
+        ask.labels << "Switching off this trait: %1 DPS";
+        ask.builds = {*build_, without};
+        return ask;
+    }
+    const nlohmann::json nodes = traits.value("nodes", nlohmann::json::array());
+    std::set<std::string> picked;
+    for (const auto& n : nodes) picked.insert(n.value("name", ""));
+    if (!picked.erase(name.toStdString())) return ask;   // not picked
+    std::string base;
+    std::map<long long, std::string> names;
+    for (const auto& n : (*t)["nodes"]) {
+        names[n.value("id", 0LL)] = n.value("name", "");
+        if (n.value("required_level", 0) <= 1) base = n.value("name", "");
+    }
+    if (const auto& links = t->value("tree_links", nlohmann::json::array()); !links.empty()) {
+        std::set<std::string> reached = {base};
+        for (bool grew = true; grew;) {
+            grew = false;
+            for (const auto& l : links) {
+                const std::string& child = names[l.value("child", 0LL)];
+                if (reached.contains(names[l.value("parent", 0LL)]) && picked.contains(child) && reached.insert(child).second) grew = true;
+            }
+        }
+        std::erase_if(picked, [&](const std::string& n) { return !reached.contains(n); });
+    }
+    const nlohmann::json three = traits.value("picks", nlohmann::json::array());
+    if (std::find(three.begin(), three.end(), name.toStdString()) != three.end()) picked.erase(traits.value("extra_pick", ""));
+    nlohmann::json kept = nlohmann::json::array();
+    for (const auto& n : nodes)
+        if (picked.contains(n.value("name", ""))) kept.push_back(n);
+    traits["nodes"] = kept;
+    ask.labels << "Removing this trait: %1 DPS";
+    ask.builds = {*build_, without};
+    return ask;
+}
+
+QString HeroEditor::traitDpsText(const QString& name) const {
+    const DpsAsk ask = traitAsk(name);
+    return dpsOf_ ? dpsLinesText(dpsLines(ask, dpsOfAll(ask, dpsOf_))) : QString();
 }
 
 // A memory's card as the game's: the name on a header of its rarity's colour, Revived, the slot it goes in, its
@@ -2258,6 +2323,14 @@ void HeroEditor::showTraitCard(const QString& name) {
         row->addWidget(cardText(text, "color: #ecebf2;", 1.1), 1);
         layout->addLayout(row);
     }
+    if (dpsOf_) {
+        const std::optional<DpsLines> lines = dpsAsker_->ask(*build_, "trait:" + name, [&] { return traitAsk(name); });
+        if (lines && !lines->empty()) {
+            layout->addWidget(cardRule());
+            layout->addWidget(cardText(dpsLinesHtml(*lines), "color: #ecebf2;", 1.08));
+        }
+    }
+    cardTrait_ = name;
     showCardAt(anchor_);
 }
 

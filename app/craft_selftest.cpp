@@ -2542,8 +2542,20 @@ void checkMiaEditors(const tob::GameData& game, const CraftData& data, const nlo
 // Reset All leaves the base trait; a click on the base trait switches it off (its lines stop counting) and back on (the
 // field goes), each one change (one Undo step).
 static void checkResetAndBaseTrait(HeroEditor& page, nlohmann::json& youga, const std::function<double(const nlohmann::json&)>& dpsOf) {
+    page.setDpsFunction(dpsOf);
+    {   // A pick's hover: the DPS as if the build did not have it, as unpicking it on the board (its branch goes too).
+        const QString pick = QString::fromStdString(youga["traits"]["picks"][0].get<std::string>());
+        const QString hover = page.traitDpsText(pick);
+        const nlohmann::json before = youga;
+        page.clickTrait(pick);
+        const QString want = "Removing this trait: " + dpsPercent(dpsOf(youga) / dpsOf(before) - 1.0) + " DPS";
+        youga = before;
+        page.setBuild(&youga);
+        check(hover == want, "a picked trait's hover shows the build as if it did not have it: " + hover.toStdString());
+    }
     page.resetTraits();
     check(youga["traits"]["nodes"].size() == 1 && page.boardTraits().filter("|picked").size() == 1, "Reset All leaves the base trait");
+    const QString baseHover = page.traitDpsText(QString::fromStdString(youga["traits"]["nodes"][0].value("name", "")));
     const double on = dpsOf(youga);
     int changes = 0;
     auto counter = QObject::connect(&page, &HeroEditor::changed, [&changes] { ++changes; });
@@ -2552,6 +2564,11 @@ static void checkResetAndBaseTrait(HeroEditor& page, nlohmann::json& youga, cons
     check(youga["traits"].value("base_off", false) && page.baseTraitOff() && page.boardTraits().filter("|picked").isEmpty() && off < on &&
               changes == 1,
           "switching the base trait off drops its part of the DPS, in one change");
+    // The base trait's hover is the same change as switching it off.
+    check(baseHover == "Switching off this trait: " + dpsPercent(off / on - 1.0) + " DPS",
+          "the base trait's hover shows what switching it off changes: " + baseHover.toStdString());
+    check(page.traitDpsText(QString::fromStdString(youga["traits"]["nodes"][0].value("name", ""))).isEmpty(),
+          "no DPS hover while the base trait is off");
     page.toggleBaseTrait();
     QObject::disconnect(counter);
     check(!youga["traits"].contains("base_off") && std::abs(dpsOf(youga) - on) <= on * 1e-9 && changes == 2,

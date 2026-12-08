@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CraftDialog.h"
+#include "DpsAsk.h"
 
 #include <QColor>
 #include <QPixmap>
@@ -71,10 +72,15 @@ class HeroEditor : public QWidget {
 
 public:
     HeroEditor(const nlohmann::json& traitData, const nlohmann::json& crafting, QWidget* parent = nullptr);
+    ~HeroEditor() override;
     void setBuild(nlohmann::json* build);
     // Main-skill DPS of a build (Full DPS when ticked); when set, each Memory Enhancing window shows the DPS with its
     // memory as edited against the build as it was when the window opened.
     void setDpsFunction(std::function<double(const nlohmann::json&)> dps);
+    // A trait's hover: the DPS change of the build as if it did not have that trait (what needs it goes too; traitAsk).
+    // Worked out off the UI thread, kept until the build changes.
+    QString traitDpsText(const QString& name) const;   // the same, worked out at once (checks)
+    void waitForDps();
     DpsStrip* enhancingDps(int slot) const { return enhanceDps_[slot]; }   // self-test
     CraftUndo* enhancingUndo(int slot) const { return enhanceUndo_[slot]; }   // the Enhancing window's Undo / Redo
     // Rewrites the lines and trait levels of the memories built from pools (after an import set only their
@@ -306,6 +312,10 @@ private:
     TraitBoard* board_;
     QPushButton* reset_;
     QWidget* card_;
+    DpsAsk traitAsk(const QString& name) const;
+    class DpsAsker* dpsAsker_ = nullptr;
+    std::function<double(const nlohmann::json&)> dpsOf_;
+    QString cardTrait_;   // the trait whose card is shown, to show again when its DPS comes
     QRect anchor_;   // the hovered node or tile, in screen coordinates
     QColor accent_;
     int openGroup_ = -1;   // Creative Genius: the column * 2 + group whose orbs are open, -1 none
