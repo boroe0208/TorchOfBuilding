@@ -518,7 +518,7 @@ struct CalcContext {
     void warcry();
     void fervor();
     void tranquility();
-    void fervorDistance();
+    void fervorDistance(bool fervorOn);
     void blur();
     void blurDefences();
     void followerReaps(double dotDps);
@@ -571,6 +571,8 @@ struct CalcContext {
     void explosionBonuses();
     void houndsFangs();
     void frostTerraOnEnemy();
+    void winterBite();      // Frost Terra: Winter's Bite's debuff, after terra() counts the Charges consumed
+    void stormCurrents();   // Storm Field: Conduction's Currents bonus
     double returnInstances = 0.0;   // a cast's returning and Recalled passes of its projectiles (projectileHits)
     void castsRecently();
 
@@ -639,7 +641,8 @@ struct CalcContext {
     double worldWithin = 0.0;
     double enhancedChance{};
     double magusCastings = 1.0;   // the Fire Magus' castings an Enhanced cast makes, on average (Double/Triple Casting)
-    void sweepingFury();   // Projectiles.cpp
+    void sweepingFury();
+    void starfall();   // Projectiles.cpp: Fallen Star: Starfall's giant Comets
     double miraculousGains();   // Blessings.cpp: Miraculous Gain's triggers a second
     void miraculousSkills();   // Blessings.cpp: its Empower and Defensive skills' lines, by the Gains a second
     void miraculousStates(double gains);   // Blessings.cpp: its picks, rolled per Gain in the Dummy

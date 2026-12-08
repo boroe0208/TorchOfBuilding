@@ -273,6 +273,18 @@ TEST_CASE("Slash-Strike: a cast is a Sweep Slash, or a Steep Strike at the Steep
     CHECK(rainbow.mods.at(0).per->limit == Approx(44.0));
 }
 
+TEST_CASE("Thunder Slash: Flurry, every attack at the max count, capped at 3 (owner, 2026-12-08)") {
+    const SkillDpsResult plain = withLines({});
+    const char* flurry = "Multistrikes of the supported skill are always deemed to have the Max Multistrike Count, but the Max "
+                         "Multistrike Count for the supported skill is 3";
+    // Five attacks a chain, each at count 3 (1 + 3 x 10%), not 0 to 4.
+    CHECK(withLines({"+400% chance to Multistrike", "Multistrikes deal 10% increasing damage", flurry}).hitDps ==
+          Approx(plain.hitDps * 5.0 * 1.3 / (5.0 / 1.2)));
+    // A shorter chain is at count 3 too.
+    CHECK(withLines({"+100% chance to Multistrike", "Multistrikes deal 10% increasing damage", flurry}).hitDps ==
+          Approx(plain.hitDps * 2.0 * 1.3 / (2.0 / 1.2)));
+}
+
 TEST_CASE("Multistrike: extra attacks with adding increment and faster follow-ups") {
     const SkillDpsResult plain = withLines({});
     CHECK(plain.multistrikeAttacks == 1.0);

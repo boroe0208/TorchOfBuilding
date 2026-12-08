@@ -75,9 +75,11 @@ void CalcContext::troopMods() {
             troopDb.add(m);
         else if (m.effectStat == "AuraEffect" && m.stat != "AuraEffect") {
             // Your auras reach every Magus and Synthetic Troop (owner, 2026-11-07: Rejuvenation; Weapon Amplification's
-            // "you and allies"), at your Aura Effect.
+            // "you and allies"), at your Aura Effect; in full where you take less (Precise: Selfless, owner 2026-12-08).
             Mod own = m;
-            own.value = db.effectiveValue(m, EvalContext{0, 0, &cfg, "", nullptr});
+            const EvalContext you{0, 0, &cfg, "", nullptr};
+            const double received = db.auraReceivedScale(m, you);
+            own.value = received > 0.0 ? db.effectiveValue(m, you) / received : 0.0;
             own.effectStat.clear();
             own.per = {};
             troopDb.add(std::move(own));

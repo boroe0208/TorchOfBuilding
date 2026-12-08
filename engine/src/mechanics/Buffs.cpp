@@ -42,13 +42,16 @@ void CalcContext::tranquility() {
 }
 
 // Focused Shot's distance bonus (owner, 2026-12-07): full at 4 m from the dummy or more, evenly less to none at 0 m.
-void CalcContext::fervorDistance() {
+// Focused Shot: Snipe's Critical Strike Rating "against distant enemies" the same, with or without Fervor (owner,
+// 2026-12-08); `fervorOn` adds the Fervor lines too.
+void CalcContext::fervorDistance(bool fervorOn) {
     const double share = std::clamp(cfg.varOr("metres from the dummy", 4.0) / 4.0, 0.0, 1.0);
     std::vector<Mod> add;
     for (const Mod& m : db.mods())
-        if (m.stat == "FervorDistanceDamage") {
+        if ((fervorOn && m.stat == "FervorDistanceDamage") || (!fervorOn && m.stat == "DistanceCritRating")) {
             Mod d = m;
-            d.stat = "Damage";
+            d.stat = fervorOn ? "Damage" : "CritRating";
+            if (!fervorOn) d.type = ModType::Increased;
             d.value = m.value * share;
             add.push_back(std::move(d));
         }
@@ -62,6 +65,7 @@ void CalcContext::fervorDistance() {
 // has Fervor or a way to gain it; on its own it gives none (owner, 2026-10-30). ASSUMED: with two such lines the
 // highest holds.
 void CalcContext::fervor() {
+    fervorDistance(false);
     std::optional<double> fixedFervor;
     for (const Mod& m : db.mods())
         if (m.stat == "FixedFervorRating" && db.applies(m, ctx)) fixedFervor = std::max(fixedFervor.value_or(0.0), m.value);
@@ -83,7 +87,7 @@ void CalcContext::fervor() {
             r.coldRamps.push_back({"fervor rating", "Fervor Rating", rating, 100.0, perHit * hits, 10.0});
         }
         tranquility();
-        fervorDistance();
+        fervorDistance(true);
         Mod m = builtin("CritRating", ModType::Increased, 2.0, "Fervor");
         m.per = perVar("fervor rating");
         m.effectStat = "FervorBaseEffect";

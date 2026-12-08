@@ -105,6 +105,9 @@ public:
     double effectiveValue(const Mod& mod, const EvalContext& ctx) const;
     bool applies(const Mod& mod, const EvalContext& ctx) const;
     double varValue(const std::string& name, const EvalContext& ctx, const PerStat* per = nullptr) const;
+    // The part of an aura's line you take yourself (Precise: Selfless, "additional Aura Effect received"), already in
+    // effectiveValue; Minions take the aura in full, so their lines divide it back out. 1 for any other line.
+    double auraReceivedScale(const Mod& mod, const EvalContext& ctx) const;
 
 private:
     double perSteps(const Mod& mod, const EvalContext& ctx) const;

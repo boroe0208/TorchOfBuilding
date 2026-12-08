@@ -236,6 +236,9 @@ TEST_CASE("Synthetic Troops, set 2: shotguns, cast buffs, Blitz Strike, resistan
     nlohmann::json amplified = troopBuild("Summon Machine Guard");
     amplified["skills"]["passive"] = {{{"name", "Weapon Amplification"}, {"level", 20}, {"supports", nlohmann::json::array()}}};
     CHECK(dps(amplified) == Approx(dps(troopBuild("Summon Machine Guard")) * 1.35));
+    // Precise: Selfless cuts the aura only for you (owner, 2026-12-08): the troops take it in full, with its +26% Aura effect.
+    amplified["skills"]["passive"][0]["supports"] = {{{"name", "Precise: Selfless"}, {"level", 20}}};
+    CHECK(dps(amplified) == Approx(dps(troopBuild("Summon Machine Guard")) * (1.0 + 0.35 * 1.26)));
 
     // Ratlin Stormer Captain (all Fire): Blitz Strike every 8 s; Burst Hammer in between, its 3 waves hitting with the
     // Shotgun Effect (later ones at 36%), and the Burst Hammer after each Blitz Strike at +100%.

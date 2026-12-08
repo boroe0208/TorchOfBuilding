@@ -155,6 +155,8 @@ const std::vector<Re>& inertPatterns() {
            R"(^(?:the supported skill )?is supported by lv\. \d+ willpower$|)"
            // Activation Medium: Tangle casts the skill as a Spell Tangle (the flag); its extra Tangle is read below.
            R"(^when the number of tangles within [\d.]+ ?m is below the upper limit, triggers the supported skill, creating it in the form of a tangle$|)"
+           // Its Tangle Attach Range only matters with many enemies about (owner, 2026-12-08).
+           R"(^\+?[\d.]+% tangle attach range$|)"
            // Combo stage facts the loader reads from the card, and Moon Halo / Wind Wake, which only matter
            // when another effect turns them into damage (owner).
            R"(deals \d+ hits? of damage in total|deals an additional hit of damage|)"

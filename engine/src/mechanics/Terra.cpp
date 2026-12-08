@@ -242,4 +242,42 @@ void CalcContext::eruptions() {
     }
 }
 
+
+// Frost Terra: Winter's Bite (owner, 2026-12-08): the dummy on the Terra takes +13% additional Cold Damage, that effect
+// additionally +85% for each Terra Charge the cast consumed (13 x 1.85 at 1), up to 4; all your Cold Damage takes it, and
+// Frost Terra loses its own per-Charge damage. ASSUMED: worked out from another main skill, Frost Terra consumes its 1
+// Charge each cast.
+void CalcContext::winterBite() {
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "WinterBiteTaken" || m.value <= 0.0) continue;
+        const size_t bar = m.group.find('|');
+        const double perCharge = std::stod(m.group.substr(0, bar));
+        const double maxStacks = std::stod(m.group.substr(bar + 1));
+        const bool own = m.skillScope == s.name;
+        const double consumed = std::clamp(own ? cfg.varOr("terra charges consumed", 1.0) : 1.0, 0.0, maxStacks);
+        Mod taken = builtin("DamageTaken", ModType::Additional, m.value * (1.0 + perCharge / 100.0 * consumed), "Winter's Bite");
+        taken.damageTypes = bit(DamageType::Cold);
+        if (own)
+            for (Mod& d : db.mutableMods())
+                if (d.per && d.per->var == "terra charges consumed" && d.source == "Skill: " + s.name) d.value = 0.0;
+        const double value = taken.value;
+        db.add(std::move(taken));   // `m` may point into moved storage from here
+        r.breakdown.add("Enemy debuffs", std::format("Winter's Bite: {:g} Terra Charge consumed, +{:.2f}% additional Cold Damage taken",
+                                                     consumed, value));
+        break;
+    }
+}
+
+// Storm Field: Conduction (owner, 2026-12-08): "+4 to the max targets" raises the Currents' cap (8 to 12) and each target
+// is worth the line's bonus instead of 3% (6.2%: +12.4% with the dummy and you).
+void CalcContext::stormCurrents() {
+    const double boost = base("CurrentsTargetBoost"), more = base("CurrentsMaxTargets");
+    if (boost <= 0.0 && more <= 0.0) return;
+    for (Mod& m : db.mutableMods()) {
+        if (!m.per || m.per->var != "currents targets" || m.stat != "HitDamage") continue;
+        if (boost > 0.0) m.value = boost;
+        if (more > 0.0 && m.per->maxSteps) m.per->maxSteps = *m.per->maxSteps + more;
+    }
+}
+
 } // namespace tob::calc

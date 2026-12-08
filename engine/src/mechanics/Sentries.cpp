@@ -36,10 +36,14 @@ double demolisherShare(double restore, double cycle, bool checkAtRelease, double
 }
 
 // "Demolisher Charge's Restoration Speed is set to 150% of the default value" replaces every other line (owner, 2026-11-06).
+// Savage Charge: Infuriate (owner, 2026-12-08, his sheet: 200% of +52% Attack Speed read +104% Restoration Speed, the
+// skill's own +100% additional Attack Speed left out): that share of the increased Attack Speed, as increased Restoration.
 double CalcContext::demolisherSpeed() {
     const double fixed = base("DemolisherRestoreFixed");
+    const double fromSpeed = base("AttackSpeedToDemolisher") / 100.0 * db.sum(ModType::Increased, {"AttackSpeed", "Speed"}, ctx);
     return fixed > 0.0 ? fixed / 100.0
-                       : (1.0 + db.sum(ModType::Increased, {"DemolisherRestorationSpeed"}, ctx) / 100.0) * db.more({"DemolisherRestorationSpeed"}, ctx);
+                       : (1.0 + (db.sum(ModType::Increased, {"DemolisherRestorationSpeed"}, ctx) + fromSpeed) / 100.0) *
+                             db.more({"DemolisherRestorationSpeed"}, ctx);
 }
 
 // Sentries (tlidb Sentry manual, owner 2026-10-30): the main skill's Sentries cast on their own, all of them up on

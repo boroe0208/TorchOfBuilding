@@ -316,7 +316,16 @@ void CalcContext::multistrike() {
         // Devouring Tide (owner, 2026-11-05): "Adds 30% of Physical Damage as Fire Damage during Multistrike" counts on
         // the same attacks: only the extra ones, or every one when an initial count moves the chain up.
         const double during = db.more({"MultistrikeExtraDamage"}, ctx) * multistrikeGain(plain.damage);
+        // Thunder Slash: Flurry (owner, 2026-12-08): "Max Multistrike Count is 3" caps the count the increments read, however
+        // long the chain; "always deemed to have the Max Multistrike Count" puts every attack at it. ASSUMED: the chain's
+        // first attack too.
+        const double maxCount = std::floor(base("MultistrikeMaxCount"));
+        const bool alwaysMax = maxCount > 0.0 && flagSet("MultistrikeAlwaysMax");
         auto attack = [&](double count, double last) {
+            if (maxCount > 0.0) {
+                last = std::min(last, maxCount);
+                count = alwaysMax ? maxCount : std::min(count, maxCount);
+            }
             const double at = multistrikeMultiplier(increment, count) * (count >= 1 ? during : 1.0) * multistrikeCountShot(count);
             if (count < 1 || count >= last) return at;
             return (1.0 - dive) * at + dive * multistrikeMultiplier(increment, last) * during;

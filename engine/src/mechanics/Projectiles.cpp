@@ -216,10 +216,25 @@ void CalcContext::sweepingFury() {
                                          ring, hits));
 }
 
+// Fallen Star: Starfall (owner, 2026-12-08, its card and hover): every Comet that hits gives a Charge, the giant Comet's
+// two hits too; at N Charges it drops a giant Comet that hits twice over 0.4 s at the line's additional Hit Damage. So
+// a wave's Comets bring projectiles / (N - 2) giant Comets. ASSUMED: both its hits in full (one Comet, no Shotgun
+// falloff), and the Comets' other bonuses (barrage waves) reach it as they reach the Comets.
+void CalcContext::starfall() {
+    const double charges = base("StarfallCharges");
+    if (charges <= 2.0) return;
+    const double giants = projectiles / (charges - 2.0);
+    const double worth = giants * 2.0 * (1.0 + base("StarfallDamage") / 100.0);
+    r.hitsPerCast += worth;
+    r.breakdown.add("Speed", std::format("Starfall: {:g} Comet hits a wave, a giant Comet (2 hits) every {:g} Charges: +{:.3f} hits' worth",
+                                         projectiles, charges, worth));
+}
+
 void CalcContext::projectileHits() {
     r.hitsPerCast = 1.0 + (projectiles - 1.0) * laterHit;
     explosionBonuses();
     sweepingFury();
+    starfall();
     // Thunder Core (owner, 2026-10-30): with the player by its Sentry each Jump hits the dummy again, at the card's
     // Shotgun falloff; Lightning Lasso fires its bolts instead (2, +1 at the dummy while it is Numbed, up to its cap),
     // all on the dummy.

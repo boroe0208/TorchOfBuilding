@@ -416,7 +416,9 @@ double magusRegeneration(const BuildState& build) {
         const EvalContext& ctx = minion ? magus : you;
         if (!build.mods.applies(m, ctx)) continue;
         const double weight = minion || m.effectStat == "AuraEffect" ? 1.0 : share;
-        const double v = build.mods.effectiveValue(m, ctx) * weight;
+        // A Magus takes your auras in full, also where you take less (Precise: Selfless).
+        const double received = m.effectStat == "AuraEffect" ? build.mods.auraReceivedScale(m, ctx) : 1.0;
+        const double v = received > 0.0 ? build.mods.effectiveValue(m, ctx) * weight / received : 0.0;
         if (m.stat == "LifeRegenPct") pct += v;
         else if (m.stat == "LifeRegenFlat") flat += v;
         else if (m.type == ModType::Increased) inc += v;

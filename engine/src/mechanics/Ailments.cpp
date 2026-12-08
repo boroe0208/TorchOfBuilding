@@ -877,8 +877,13 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         const double more = db.more({"Damage", "DotDamage", "SkillDotDamage"}, dotCtx);
         double v = s.dotPerSecond * skillFactor * (1.0 + dotIncreased / 100.0) * more * db.more({"DamageTaken", "DotDamageTaken"}, dotCtx) *
                    afflictionFactor;
-        // Voltaic Ripple rolls 50%-150%: 100% on average, 116.7% Lucky (the better of two rolls, owner).
-        if (s.dotRandomRoll) v *= 0.5 + rollShare(ctx);
+        // Voltaic Ripple rolls 50%-150%: 100% on average, 116.7% Lucky (the better of two rolls, owner). Turmoil: 30%-300%
+        // instead (owner, 2026-12-08: 165% on average, 210% Lucky).
+        if (s.dotRandomRoll || base("DotRollMax") > 0.0) {
+            const double lo = base("DotRollMax") > 0.0 ? base("DotRollMin") / 100.0 : 0.5;
+            const double hi = base("DotRollMax") > 0.0 ? base("DotRollMax") / 100.0 : 1.5;
+            v *= lo + (hi - lo) * rollShare(ctx);
+        }
         // Damage over time that lasts a while after each cast (Melting Strike's 1 s): up that share of the time.
         if (s.dotDuration > 0.0) v *= std::min(1.0, r.castsPerSecond * s.dotDuration);
         if (s.damageType != DamageType::Physical)

@@ -236,7 +236,16 @@ double ModDB::effectScale(const Mod& mod, const EvalContext& ctx) const {
                          : mod.effectStat == "NoGuardEffect" ? more({"NoGuardEffect"}, ectx)
                          : mod.effectStat == "NoGuardEffectSelf" ? more({"NoGuardEffectSelf"}, ectx)
                                                              : 1.0;
-    return (1.0 + (sum(ModType::Increased, {mod.effectStat}, ectx) + crowdControl + named) / 100.0) * extra * namedMore;
+    return (1.0 + (sum(ModType::Increased, {mod.effectStat}, ectx) + crowdControl + named) / 100.0) * extra * namedMore *
+           auraReceivedScale(mod, ctx);
+}
+
+double ModDB::auraReceivedScale(const Mod& mod, const EvalContext& ctx) const {
+    if (mod.effectStat != "AuraEffect" || mod.stat == mod.effectStat) return 1.0;
+    EvalContext ectx = ctx;
+    if (!mod.effectScope.empty()) ectx.skillName = mod.effectScope;
+    ectx.damageTypes = 0;
+    return more({"AuraEffectReceived"}, ectx);
 }
 
 double ModDB::sum(ModType type, std::initializer_list<std::string_view> stats, const EvalContext& ctx) const {

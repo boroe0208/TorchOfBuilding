@@ -1067,6 +1067,91 @@ TOB_NOINLINE void addQuickSupportRules(std::vector<Rule>& r) {
     flag(R"(^(?:the supported skill's )?explosions can hit enemies hit by projectiles$)", "ExplosionsHitProjectileTargets");
 }
 
+// Second batch of quick canvas supports (owner, 2026-12-08).
+TOB_NOINLINE void addQuickSupportRules2(std::vector<Rule>& r) {
+    // Precise: Selfless: you take the aura at 10%; allies and Minions take it in full (ModDB::effectScale, Troops.cpp).
+    r.push_back(Rule{re(R"(^([+-]?[\d.]+)% additional aura effect received from the supported skill\.?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("AuraEffectReceived", ModType::Additional, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Focused Shot: Snipe: Focused Shot is itself an Aiming skill; the distance scales it as Fervor's distance bonus does
+    // (CalcContext::fervorDistance).
+    r.push_back(Rule{re(R"(^(?:while an aiming skill is active, )?increases the critical strike rating(?: of the supported skill)? based on the distance between the character and the enemy, up to \+?([\d.]+)% critical strike rating(?: against distant enemies)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("DistanceCritRating", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Thunder Slash: Flurry: every attack of a chain deals the max count's damage, the count capped at 3 (Attacks.cpp).
+    r.push_back(Rule{re(R"(^multistrikes(?: of the supported skill)? are always deemed to have the max multistrike count, but the max multistrike count(?: for the supported skill)? is (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("MultistrikeAlwaysMax", ModType::Flag, 1.0));
+                         out.push_back(make("MultistrikeMaxCount", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Acuteness Focus: Dull Pain (owner, 2026-12-08, in game): Acute Smash is Acute Strike's damage at the line's
+    // additional Hit Damage, in a bigger area; "up to 1 enemy" changes nothing on one dummy.
+    r.push_back(Rule{re(R"(^(?:the supported skill )?no longer casts acute strike\. instead it casts acute smash on up to \d+ enem(?:y|ies)\. \+?([\d.]+)% additional hit damage dealt by smash\.?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("HitDamage", ModType::Additional, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Savage Charge: Infuriate: a share of the increased Attack Speed also restores Demolisher Charge faster (Sentries.cpp).
+    r.push_back(Rule{re(R"(^([\d.]+)% of the bonus(?: to the supported skill)?'s attack speed is also applied to demolisher charge restoration speed$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("AttackSpeedToDemolisher", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Fallen Star: Starfall (owner, 2026-12-08): a Charge for every Comet hit; at N a giant Comet that hits twice at the
+    // line's additional Hit Damage (CalcContext::starfall).
+    r.push_back(Rule{re(R"(^gains 1 stack of charge when the supported skill hits\. at (\d+) charge stacks?(?:\(s\))?, the supported skill casts an additional wave of starfall$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("StarfallCharges", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional hit damage(?: for this skill)? when casting starfall$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("StarfallDamage", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Voltaic Ripple: Turmoil: its damage over time rolls 30%-300% instead of 50%-150% (Ailments.cpp).
+    r.push_back(Rule{re(R"(^damage over time dealt by the supported skill changes randomly between ([\d.]+)% and ([\d.]+)% instead$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("DotRollMin", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("DotRollMax", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+    // Storm Field: Conduction: more Currents targets counted, each worth the line's bonus instead of 3% (stormCurrents,
+    // Terra.cpp).
+    r.push_back(Rule{re(R"(^\+(\d+) to the max targets hit by(?: the supported skill's)? electric current$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("CurrentsMaxTargets", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^changes(?: the supported skill's)? currents to \+?([\d.]+)% additional hit damage(?: for each enemy hit)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("CurrentsTargetBoost", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Frost Terra: Winter's Bite: the Terra's debuff, raised for each Terra Charge consumed, in place of the skill's own
+    // per-Charge damage (winterBite, Terra.cpp).
+    r.push_back(Rule{re(R"(^the terra spawned by the supported skill inflicts a debuff on enemies on it, making them take \+?([\d.]+)% additional cold damage\. when casting this skill, each stack of terra charge makes the debuff effect additionally \+?([\d.]+)% ?, stacking up to (\d+) stacks?, but no longer additionally increases this skill's damage$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod taken = make("WinterBiteTaken", ModType::Base, std::stod(m[1].str()));
+                         taken.group = m[2].str() + "|" + m[3].str();
+                         out.push_back(std::move(taken));
+                         return true;
+                     }});
+    // Wilting Beam: Rapid Completion: its max-stack Reaping recovers faster for each extra Beam (the base one not counted).
+    r.push_back(Rule{re(R"(^for every \+1 beam(?: the supported skill has)?, \+?([\d.]+)% additional reaping recovery speed for reaping that is triggered when this skill reaches max channeled stacks$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("ReapingRecoverySpeed", ModType::Additional, std::stod(m[1].str()));
+                         mod.per = PerStat{"additional beams", 1.0};
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+}
+
 // Marked Rain of Arrows' supports (owner, 2026-12-07; CalcContext::markTrigger, attackParts).
 TOB_NOINLINE void addMarkedRainRules(std::vector<Rule>& r) {
     auto flag = [&r](const std::string& pattern, const char* stat) {
@@ -1102,6 +1187,7 @@ void addMinionLineRules(std::vector<Rule>& r) {
     addSplitRules(r);
     addMarkedRainRules(r);
     addQuickSupportRules(r);
+    addQuickSupportRules2(r);
     addTriggerAndTroopRules(r);
     addSkillMechanicRules(r);
     addMagusAndFocusRules(r);

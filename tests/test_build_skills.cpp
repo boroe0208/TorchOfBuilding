@@ -2453,3 +2453,134 @@ TEST_CASE("Shadow Shot: Eradicate, its debuff makes the dummy take more Erosion 
     const SkillDpsResult debuffed = quickSupport("Corrosive Throw", nullptr, 0, {}, {}, nlohmann::json::object(), shadow);
     CHECK(debuffed.hitDps == Approx(plain.hitDps * 1.1));
 }
+
+TEST_CASE("Precise: Selfless, you take the aura at 10% (owner, 2026-12-08)") {
+    // Lv. 20: "-90% additional Aura Effect received from the supported skill" and "+26% Aura effect".
+    auto run = [](int auraOn, bool selfless) {
+        nlohmann::json build = attackBuild(false, false);
+        if (auraOn) {
+            nlohmann::json supports = nlohmann::json::array();
+            if (selfless) supports.push_back({{"name", "Precise: Selfless"}, {"level", 20}});
+            build["skills"]["passive"] = {{{"name", "Weapon Amplification"}, {"level", 20}, {"supports", supports}}};
+        }
+        GameData data = attackData();
+        for (const char* n : {"Weapon Amplification", "Precise: Selfless"}) data.skills[n] = *gameData().skill(n);
+        return calculateMainSkillDps(loadBuild(data, build)).hitDps;
+    };
+    const double plain = run(false, false);
+    // Weapon Amplification Lv. 20: +35% additional Physical Damage.
+    CHECK(run(true, false) == Approx(plain * 1.35));
+    CHECK(run(true, true) == Approx(plain * (1.0 + 0.35 * 1.26 * 0.1)));
+}
+
+TEST_CASE("Focused Shot: Snipe, Critical Strike Rating by distance as Fervor's (owner, 2026-12-08)") {
+    const char* snipe = "While an Aiming Skill is active, increases the Critical Strike Rating of the supported skill based on "
+                        "the distance between the character and the enemy, up to +390% Critical Strike Rating against distant enemies";
+    auto at = [&](double metres, bool support) {
+        const nlohmann::json config = {{"vars", {{"metres from the dummy", metres}}}};
+        return quickSupport("Focused Shot", support ? "Focused Shot: Snipe (Noble)" : nullptr, 4, {snipe}, {}, config)
+            .critChanceUncapped;
+    };
+    // Full at 4 m or more, none at 0 m, evenly between.
+    CHECK(at(0.0, true) == Approx(at(0.0, false)));
+    CHECK(at(4.0, true) > at(4.0, false));
+    CHECK(at(8.0, true) == Approx(at(4.0, true)));
+    CHECK(at(2.0, true) - at(0.0, true) == Approx((at(4.0, true) - at(0.0, true)) / 2.0));
+}
+
+TEST_CASE("Wilting Beam: Rapid Completion, faster max-stack Reaping per extra Beam (owner, 2026-12-08)") {
+    const char* rapid = "For every +1 Beam the supported skill has, +26.0% additional Reaping Recovery Speed for Reaping that "
+                        "is triggered when this skill reaches max channeled stacks";
+    auto reaps = [&](const char* beams) {
+        return quickSupport("Wilting Beam", "Wilting Beam: Rapid Completion (Noble)", 4, {rapid}, {"+200% Cast Speed", beams})
+            .reapsPerSecond;
+    };
+    // Channelled this fast its Reaping waits on its 1.25 s cooldown; the base Beam is not counted.
+    CHECK(reaps("+0% Cast Speed") == Approx(0.8));
+    CHECK(reaps("+2 Beams") == Approx(0.8 * 1.52));
+}
+
+TEST_CASE("Acuteness Focus: Dull Pain, Acute Strike's damage at +44% Hit Damage (owner, 2026-12-08)") {
+    auto girth = [](const char* smash) {
+        std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Girth_Rosa.json");
+        nlohmann::json build = nlohmann::json::parse(in);
+        build["skills"]["main"] = "Berserking Blade";
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr,
+                                   {{"name", "Acuteness Focus: Dull Pain (Noble)"}, {"stars", 1},
+                                    {"lines", {std::string("The supported skill no longer casts Acute Strike. Instead it casts "
+                                                           "Acute Smash on up to 1 enemy. ") + smash}}}};
+        build["skills"]["passive"][3] = {{"name", "Acuteness Focus"}, {"supports", supports}};
+        return calculateMainSkillDps(loadBuild(gameData(), build));
+    };
+    // In game Acute Smash is Acute Strike's damage with the line's multiplier, in a bigger area.
+    const SkillDpsResult none = girth("+0% additional Hit Damage dealt by Smash.");
+    const SkillDpsResult dull = girth("+44% additional Hit Damage dealt by Smash.");
+    REQUIRE(none.focusDps > 0.0);
+    // (Its strikes' small share of non-Hit damage keeps it a hair under x1.44.)
+    CHECK(dull.focusDps == Approx(none.focusDps * 1.44).epsilon(1e-3));
+    CHECK(dull.hitDps == Approx(none.hitDps));
+}
+
+TEST_CASE("Savage Charge: Infuriate, 200% of the Attack Speed bonus restores Demolisher Charge (owner, 2026-12-08)") {
+    // The owner's sheet: +52% Attack Speed read +104% Demolisher Charge Restoration Speed; the skill's own +100% additional
+    // Attack Speed is left out.
+    const SkillDpsResult plain = quickSupport("Savage Charge", nullptr, 0, {}, {"+52% Attack Speed"});
+    CHECK(plain.demolisherEvery == Approx(3.0));
+    const SkillDpsResult infuriate = quickSupport("Savage Charge", "Savage Charge: Infuriate (Magnificent)", 2,
+                                                  {"+28% additional damage for the supported skill"}, {"+52% Attack Speed"});
+    CHECK(infuriate.demolisherEvery == Approx(3.0 / 2.04));
+}
+
+TEST_CASE("Fallen Star: Starfall, a giant Comet hitting twice every 50 Comet hits (owner, 2026-12-08)") {
+    const SkillDpsResult plain = quickSupport("Fallen Star", nullptr, 0, {});
+    CHECK(plain.hitsPerCast == Approx(1.0 + 2.0 * 0.3));
+    // Every Comet that hits gives a Charge (owner), the giant Comet's 2 hits too: 3 a wave bring 3/48 giant Comets, each
+    // 2 hits at +124% additional Hit Damage.
+    const SkillDpsResult starfall = quickSupport(
+        "Fallen Star", "Fallen Star: Starfall (Noble)", 4,
+        {"Gains 1 stack of Charge when the supported skill hits. At 50 Charge stack(s), the supported skill casts an additional wave of Starfall",
+         "+124% additional Hit Damage for this skill when casting Starfall"});
+    CHECK(starfall.hitsPerCast == Approx(1.6 + 3.0 / 48.0 * 2.0 * 2.24));
+}
+
+TEST_CASE("Voltaic Ripple: Turmoil, its damage over time rolls 30%-300% (owner, 2026-12-08)") {
+    const char* turmoil = "Damage Over Time dealt by the supported skill changes randomly between 30% and 300% instead";
+    const char* tier = "-20% additional damage for the supported skill";
+    const SkillDpsResult none = quickSupport("Voltaic Ripple", "Voltaic Ripple: Turmoil (Noble)", 4, {tier});
+    const SkillDpsResult rolled = quickSupport("Voltaic Ripple", "Voltaic Ripple: Turmoil (Noble)", 4, {tier, turmoil});
+    REQUIRE(ailmentDps(none, "Voltaic Ripple") > 0.0);
+    // The card's line is in both (a fixed line); written twice it changes nothing. Against the 50%-150% roll: x1.65.
+    CHECK(ailmentDps(rolled, "Voltaic Ripple") == Approx(ailmentDps(none, "Voltaic Ripple")));
+    const SkillDpsResult plain = quickSupport("Voltaic Ripple", nullptr, 0, {});
+    CHECK(ailmentDps(none, "Voltaic Ripple") == Approx(ailmentDps(plain, "Voltaic Ripple") * 0.8 * 1.65));
+    // Lucky Damage: the better of two rolls, 30% + 270% x 2/3 = 210% (116.7% without Turmoil).
+    const SkillDpsResult lucky = quickSupport("Voltaic Ripple", "Voltaic Ripple: Turmoil (Noble)", 4, {tier}, {"Lucky Damage"});
+    const SkillDpsResult plainLucky = quickSupport("Voltaic Ripple", nullptr, 0, {}, {"Lucky Damage"});
+    CHECK(ailmentDps(lucky, "Voltaic Ripple") == Approx(ailmentDps(plainLucky, "Voltaic Ripple") * 0.8 * 2.1 / (0.5 + 2.0 / 3.0)));
+}
+
+TEST_CASE("Storm Field: Conduction, +6.2% a Currents target, up to 12 (owner, 2026-12-08)") {
+    const char* targets = "+4 to the max targets hit by the supported skill's electric current";
+    const char* boost = "Changes the supported skill's Currents to +6.2% additional Hit Damage for each enemy hit";
+    auto run = [&](bool conduction, double count) {
+        const nlohmann::json config = {{"vars", {{"currents targets", count}}}};
+        return quickSupport("Storm Field", conduction ? "Storm Field: Conduction (Noble)" : nullptr, 4, {targets, boost}, {}, config)
+            .hitDps;
+    };
+    // The dummy and you: 1.124 against 1.06. At 12 targets 1.744; 8 targets cap the plain skill at 1.24.
+    CHECK(run(true, 2) == Approx(run(false, 2) / 1.06 * 1.124));
+    CHECK(run(true, 12) == Approx(run(false, 12) / 1.24 * 1.744));
+    CHECK(run(true, 20) == Approx(run(true, 12)));
+}
+
+TEST_CASE("Frost Terra: Winter's Bite, +13% Cold Damage taken, +85% a Terra Charge (owner, 2026-12-08)") {
+    const char* bite = "The Terra spawned by the supported skill inflicts a debuff on enemies on it, making them take +13% "
+                       "additional Cold Damage. When casting this skill, each stack of Terra Charge makes the debuff effect "
+                       "additionally +85% , stacking up to 4 stacks, but no longer additionally increases this skill's damage";
+    const SkillDpsResult plain = quickSupport("Frost Terra", nullptr, 0, {});
+    const SkillDpsResult bitten = quickSupport("Frost Terra", "Frost Terra: Winter's Bite (Noble)", 4, {bite});
+    REQUIRE(ailmentDps(plain, "Frost Terra") > 0.0);
+    // 1 Charge a cast: its own +26% goes, the debuff gives 13 x 1.85 = 24.05%.
+    CHECK(ailmentDps(bitten, "Frost Terra") == Approx(ailmentDps(plain, "Frost Terra") / 1.26 * 1.2405));
+    CHECK(breakdownHas(bitten, "Enemy debuffs", "+24.05% additional Cold Damage taken"));
+}
