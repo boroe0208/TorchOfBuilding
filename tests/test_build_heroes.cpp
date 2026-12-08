@@ -258,6 +258,13 @@ TEST_CASE("Vendetta's Sting: Vendetta triggers the main skill, Incisive (owner, 
     // time. Incisive (+20%, 3 s) is always up and reaches every attack; triggered casts also get +30% and the trait's +5%.
     const SkillDpsResult base = erika({"Vendetta's Sting"});
     CHECK(base.castsPerSecond == Approx(1.8 * 2.0 / 3.0 + 1.0 / 3.0));
+    {   // The base trait switched off: no Vendetta, no triggered casts (owner, 2026-12-08).
+        nlohmann::json build = attackBuild(false, false);
+        build["traits"] = {{"tree", "Vendettas_Sting"}, {"nodes", {{{"name", "Vendetta's Sting"}, {"level", 1}}}}, {"base_off", true}};
+        const BuildState off = loadBuild(data, build);
+        CHECK(off.vendetta.cooldown == 0.0);
+        CHECK(calculateMainSkillDps(off).castsPerSecond == Approx(1.8));
+    }
     CHECK(base.hitDps == Approx(hit * (1.2 * 1.8 * 2.0 / 3.0 + 1.2 * 1.3 * 1.05 / 3.0)));
     // "for Triggered Skills" lines reach only Vendetta's casts (owner, ruling 2).
     CHECK(erika({"Vendetta's Sting"}, {"+10% additional damage for Triggered Skills"}).hitDps ==
@@ -2626,4 +2633,28 @@ TEST_CASE("Repent to the Light: +15% Block Ratio and its upper limit in the Holy
     CHECK(calculateDefences(load({repent})).blockRatio == Approx(30.0));   // no Holy Domain, no stacks
     // Invulnerability reads the raised Block Ratio: 45% gives +90% restoration, 7.6 a second.
     CHECK(ramp(calculateMainSkillDps(load({domain, regen, invuln, repent}))) == Approx(7.6 / 15.0));
+}
+
+TEST_CASE("The base trait switched off: its lines and the picks' stop counting, listed inactive (owner, 2026-12-08)") {
+    GameData data = attackData();
+    auto node = [](const char* name, int required, const char* line) {
+        return nlohmann::json{{"name", name}, {"required_level", required},
+                              {"levels", {{{"level", 1}, {"affix", {line}}, {"server_affix", nlohmann::json::array()}}}}};
+    };
+    data.traits.push_back({{"slug", "Test_Tree"},
+                           {"nodes", {node("Test Base", 1, "+100% additional damage"), node("Test Pick", 45, "+50% additional damage")}}});
+    auto build = [&](std::optional<bool> off) {
+        nlohmann::json b = attackBuild(false, false);
+        b["traits"] = {{"tree", "Test_Tree"}, {"nodes", {{{"name", "Test Base"}, {"level", 1}}, {{"name", "Test Pick"}, {"level", 1}}}}};
+        if (off) b["traits"]["base_off"] = *off;
+        return loadBuild(data, b);
+    };
+    const double on = calculateMainSkillDps(build(std::nullopt)).dps;
+    CHECK(calculateMainSkillDps(build(false)).dps == Approx(on));   // absent = on: builds read as before
+    const BuildState offBuild = build(true);
+    CHECK(calculateMainSkillDps(offBuild).dps == Approx(on / 3.0));   // the pick goes with it (x2 and x1.5)
+    int listed = 0;
+    for (const LineReport& l : offBuild.lines)
+        if (l.source == "Trait: Test Base" || l.source == "Trait: Test Pick") listed += l.inert && l.error.starts_with("inactive") ? 1 : 0;
+    CHECK(listed == 2);
 }

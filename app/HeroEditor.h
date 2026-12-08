@@ -123,6 +123,10 @@ public:
     QStringList boardTraits() const;
     bool clickTrait(const QString& name);   // as clicking it on the board (picks or unpicks); false when it cannot
     void resetTraits();                     // Reset All
+    // The base trait switched off (`traits.base_off`; absent = on): its lines and the picked traits' stop counting (the
+    // picks stay saved). A click on it toggles it.
+    bool baseTraitOff() const;
+    void toggleBaseTrait();
     void chooseTree(const QString& slug);   // as Change Hero
     QDialog* changeHeroDialog();            // built, not shown
     // A trait tree's name as the page shows it, after the shorthand players use for it when it has one

@@ -53,6 +53,9 @@ const nlohmann::json& arr(const nlohmann::json& j, const char* key);
 const nlohmann::json& obj(const nlohmann::json& j, const char* key);   // the same, an empty object when missing
 TagMask cardTags(const nlohmann::json& card);
 nlohmann::json levelText(const nlohmann::json& card, int level);
+// The build as read with the base trait switched off: its picks moved out of `traits.nodes` (Hero.cpp). `build` itself
+// when it is on; else `copy`, filled.
+const nlohmann::json* withPicksOff(const GameData& data, const nlohmann::json& build, nlohmann::json& copy);
 bool firstCore(BuildState& b, const std::string& name, const std::string& source, bool report = true);
 // "<Aura> gains an additional (base) effect: <line>": kept for the Aura's own lines; false for any other line.
 bool auraExtra(BuildState& b, const GameData& data, const std::string& line, const std::string& source);

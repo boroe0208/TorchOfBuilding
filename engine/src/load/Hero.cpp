@@ -8,6 +8,45 @@ namespace tob::load {
 
 namespace {
 
+const nlohmann::json* nodeNamed(const nlohmann::json& tree, const std::string& name) {
+    for (const auto& n : tree["nodes"])
+        if (n.value("name", "") == name) return &n;
+    return nullptr;
+}
+
+// A trait's lines at a level, listed with a reason and counting for nothing.
+void listInactive(BuildState& b, const nlohmann::json& node, int level, const std::string& why) {
+    for (const auto& lv : node["levels"]) {
+        if (lv.value("level", 0) != level) continue;
+        for (const char* key : {"affix", "server_affix"})
+            for (const auto& line : lv.value(key, nlohmann::json::array()))
+                if (line.is_string()) b.lines.push_back({"Trait: " + node.value("name", ""), line.get<std::string>(), true, true, why});
+    }
+}
+
+} // namespace
+
+// With the base trait switched off, the picked traits go with it (owner, 2026-12-08): the build is read with only the
+// base trait in `traits.nodes`, the picks moved to `nodes_off`, so nothing that looks a pick up by name (Special Ammo
+// slots, Prophecy of Revelation, Swift Stalk, Elixir Ingredients) finds it. Builds without `base_off` are not copied.
+const nlohmann::json* withPicksOff(const GameData& data, const nlohmann::json& build, nlohmann::json& copy) {
+    if (!build.is_object() || !build.contains("traits") || !build["traits"].is_object() || !build["traits"].value("base_off", false))
+        return &build;
+    const nlohmann::json* tree = data.traitTree(build["traits"].value("tree", ""));
+    if (!tree) return &build;
+    copy = build;
+    nlohmann::json kept = nlohmann::json::array(), off = nlohmann::json::array();
+    for (const auto& n : build["traits"].value("nodes", nlohmann::json::array())) {
+        const nlohmann::json* node = n.is_object() ? nodeNamed(*tree, n.value("name", "")) : nullptr;
+        (node && node->value("required_level", 0) > 1 ? off : kept).push_back(n);
+    }
+    copy["traits"]["nodes"] = kept;
+    copy["traits"]["nodes_off"] = off;
+    return &copy;
+}
+
+namespace {
+
 void loadTraits(BuildState& b, const GameData& data, const nlohmann::json& traits) {
     const std::string slug = traits.value("tree", "");
     const nlohmann::json* tree = data.traitTree(slug);
@@ -15,6 +54,11 @@ void loadTraits(BuildState& b, const GameData& data, const nlohmann::json& trait
         b.lines.push_back({"Hero trait", slug, false, false, "unknown trait tree"});
         return;
     }
+    const bool switchedOff = traits.value("base_off", false);
+    // The picks it took out (withPicksOff): listed, inactive.
+    for (const auto& want : traits.value("nodes_off", nlohmann::json::array()))
+        if (const nlohmann::json* node = nodeNamed(*tree, want.value("name", "")))
+            listInactive(b, *node, want.value("level", 1), "inactive: the base trait is switched off");
     for (const auto& want : traits.value("nodes", nlohmann::json::array())) {
         const std::string name = want.value("name", "");
         const int level = want.value("level", 1);
@@ -22,6 +66,11 @@ void loadTraits(BuildState& b, const GameData& data, const nlohmann::json& trait
                                  [&](const nlohmann::json& n) { return n.value("name", "") == name; });
         if (node == (*tree)["nodes"].end()) {
             b.lines.push_back({"Hero trait", name, false, false, "unknown trait"});
+            continue;
+        }
+        // The base trait switched off in the Hero tab (`traits.base_off`; absent = on): its lines are listed, inactive.
+        if (switchedOff && node->value("required_level", 0) <= 1) {
+            listInactive(b, *node, level, "inactive: base trait switched off");
             continue;
         }
         for (const auto& lv : (*node)["levels"]) {
@@ -39,7 +88,8 @@ void loadTraits(BuildState& b, const GameData& data, const nlohmann::json& trait
     // Attack Speed, +5% additional Attack Speed per repeat cast. Repeat limit: 30 times" (the casts in all; owner).
     bool swiftStalk = false;
     for (const auto& want : traits.value("nodes", nlohmann::json::array())) swiftStalk = swiftStalk || want.value("name", "") == "Swift Stalk";
-    if (slug == "Vendettas_Sting" && swiftStalk)
+    // Vendetta and Endless Vendetta go with the base trait when it is switched off (owner, 2026-12-08).
+    if (slug == "Vendettas_Sting" && swiftStalk && !switchedOff)
         if (const nlohmann::json* card = data.skill("Endless Vendetta")) {
             static const std::regex kSeconds(R"(([\d.]+) ?s)");
             static const std::regex kRamp(
@@ -58,7 +108,7 @@ void loadTraits(BuildState& b, const GameData& data, const nlohmann::json& trait
                         }
                     }
         }
-    if (slug == "Vendettas_Sting")
+    if (slug == "Vendettas_Sting" && !switchedOff)
         if (const nlohmann::json* card = data.skill("Vendetta")) {
             static const std::regex kSeconds(R"(([\d.]+) ?s)");
             std::smatch m;
@@ -91,8 +141,9 @@ void LoadContext::heroMemories() {
 // Alternate Spacetime Youga: per-skill bonuses while Selves of All Realms is active, scaled by
 // Selves effect (evaluated with Selves' own supports).
 void LoadContext::alternateSpacetime() {
+    // Not with the base trait switched off (owner, 2026-12-08).
     if (build.contains("traits") && build["traits"].value("tree", "") == "The_Ultimate_One" &&
-        data.alternateYouga.contains(b.main.name)) {
+        !build["traits"].value("base_off", false) && data.alternateYouga.contains(b.main.name)) {
         // tlidb runs some entries together ("...(unaffected by effects)While Selves of All Realms is active, ...",
         // "...up to 200%While Selves ..."): one line per "While Selves".
         // Lines marked "(unaffected by effects)" are not scaled by Selves effect.

@@ -15,6 +15,7 @@
 #include "Theme.h"
 
 #include <QFrame>
+#include <QGraphicsOpacityEffect>
 #include <QGridLayout>
 #include <QCheckBox>
 #include <QContextMenuEvent>
@@ -753,9 +754,16 @@ void SummaryPage::addHero(QVBoxLayout* column) {
     for (const auto& n : traits.value("nodes", nlohmann::json::array())) {
         const QString name = qs(n.value("name", ""));
         if (name.isEmpty()) continue;
-        grid->addWidget(chip(heroTraitImage(tree, name.toStdString()), 32, QString("Lv. %1").arg(n.value("level", 1)),
-                             [editor, name](QWidget* w) { editor->showTraitCardAt(name, globalRect(w)); }, hide),
-                        r, 0);
+        // A switched-off base trait and the picks that go with it: dimmed, as on the Hero tab's board.
+        const bool off = editor->baseTraitOff();
+        QWidget* traitChip = chip(heroTraitImage(tree, name.toStdString()), 32, off ? QString("Off") : QString("Lv. %1").arg(n.value("level", 1)),
+                                  [editor, name](QWidget* w) { editor->showTraitCardAt(name, globalRect(w)); }, hide);
+        if (off) {
+            auto* fade = new QGraphicsOpacityEffect(traitChip);
+            fade->setOpacity(0.45);
+            traitChip->setGraphicsEffect(fade);
+        }
+        grid->addWidget(traitChip, r, 0);
         const auto m = memories.find(editor->memorySlotFor(name));
         if (m != memories.end()) {
             grid->addWidget(small(QString::fromUtf8("→")), r, 1);

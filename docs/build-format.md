@@ -122,6 +122,11 @@ Any other top-level field is carried along untouched (§14).
 - **`picks`:** the traits chosen at levels 45, 60 and 75, tied to the Origin, Discipline and Progress memories
   in that order. `""` for none. In linked trees, a pick must follow on from the base trait or an earlier pick.
 - **`picks_b`:** the second trait picked at the same level. Only Creative Genius (Escapist) has one.
+- **`base_off`:** `true` when the base trait is switched off in the Hero tab (a click on it). Its lines and the
+  picked traits' (`picks`, `picks_b`, `extra_pick`: they stay saved) are then listed as inactive and count for
+  nothing, and so do the effects of the tree itself: Vendetta's Sting's Vendetta and Alternate Spacetime Youga's
+  bonuses while Selves of All Realms is active (owner, 2026-12-08). Absent (the default) means on; the app removes the field when it is
+  switched back on. Kept per loadout, with the rest of `traits`.
 - **`nodes`:** what the engine reads, in the order base, `picks_b`, `picks`, extra. `level` is the effective
   trait level. The engine looks that exact level up in the trait's table; a level outside it adds nothing.
   - **Base trait:** level 1, unless a revival opens the Base slot.

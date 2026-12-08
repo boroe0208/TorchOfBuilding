@@ -704,6 +704,9 @@ TEST_CASE("Forking Thunder: forked projectiles miss the dummy but feed the lines
             CHECK(m.effectStat.empty());
         }
     CHECK(speed);
+    // Not with the base trait switched off (owner, 2026-12-08).
+    for (const LineReport& l : thunder({}, {{"tree", "The_Ultimate_One"}, {"base_off", true}}).lines)
+        CHECK(l.source != "Alternate Spacetime Youga");
 }
 
 TEST_CASE("Terra: a cast consumes the charges restored during one Terra, +26% each, added together") {

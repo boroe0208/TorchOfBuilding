@@ -2519,6 +2519,25 @@ void checkMiaEditors(const tob::GameData& game, const CraftData& data, const nlo
     checkLoadoutBar(game, data, mia);
 }
 
+// Reset All leaves the base trait; a click on the base trait switches it off (its lines stop counting) and back on (the
+// field goes), each one change (one Undo step).
+static void checkResetAndBaseTrait(HeroEditor& page, nlohmann::json& youga, const std::function<double(const nlohmann::json&)>& dpsOf) {
+    page.resetTraits();
+    check(youga["traits"]["nodes"].size() == 1 && page.boardTraits().filter("|picked").size() == 1, "Reset All leaves the base trait");
+    const double on = dpsOf(youga);
+    int changes = 0;
+    auto counter = QObject::connect(&page, &HeroEditor::changed, [&changes] { ++changes; });
+    page.toggleBaseTrait();
+    const double off = dpsOf(youga);
+    check(youga["traits"].value("base_off", false) && page.baseTraitOff() && page.boardTraits().filter("|picked").isEmpty() && off < on &&
+              changes == 1,
+          "switching the base trait off drops its part of the DPS, in one change");
+    page.toggleBaseTrait();
+    QObject::disconnect(counter);
+    check(!youga["traits"].contains("base_off") && std::abs(dpsOf(youga) - on) <= on * 1e-9 && changes == 2,
+          "switching it back on restores the DPS and drops the field");
+}
+
 // An active slot's picker (`all`: what it lists) lists actives only. The base gem level (2026-12-08): it offers slot 1's, 1 to 21; picking the same skill at another level
 // changes only "level", in one change (one Undo step), and 20 leaves it unwritten.
 static void checkPickerLevel(SkillsEditor& cards, nlohmann::json& build, const SkillPicker& picker, const QStringList& all) {
@@ -4582,8 +4601,7 @@ int main(int argc, char* argv[]) {
               "wearing the old memory again gives the same DPS");
         page.deleteMemory(made);
         check(page.memoryInventoryLabels().size() == 3, "Delete removes a memory from the inventory");
-        page.resetTraits();
-        check(youga["traits"]["nodes"].size() == 1 && page.boardTraits().filter("|picked").size() == 1, "Reset All leaves the base trait");
+        checkResetAndBaseTrait(page, youga, dpsOf);
 
         // Columns: Mia's Sage, with her Special slot and her Scent Bottle; her DPS stays pinned.
         nlohmann::json mia2 = readJson(dataDir / "builds" / "Mia_Sage_2.json");

@@ -1103,7 +1103,8 @@ void HeroEditor::refreshPicks() {
             idByName[n.value("name", "")] = n.value("id", 0LL);
             if (n.value("required_level", 0) <= 1) base = n.value("name", "");
         }
-    baseTrait_->setText(t ? qs(base) + QString("  (level %1)").arg(baseTraitLevel()) : QString());
+    baseTrait_->setText(t ? qs(base) + (baseTraitOff() ? QString("  (switched off)") : QString("  (level %1)").arg(baseTraitLevel()))
+                          : QString());
     const bool linked = t && !t->value("tree_links", nlohmann::json::array()).empty();
     std::set<std::string> taken = {base};
     for (int i = 0; i < 3; ++i) {
@@ -2203,9 +2204,12 @@ void HeroEditor::showTraitCard(const QString& name) {
     auto* title = cardText(name, "color: #f2eef8; font-weight: bold;", 1.45);
     title->setAlignment(Qt::AlignCenter);
     layout->addWidget(title);
-    auto* sub = cardText(level > 0 ? QString("Trait Level %1").arg(level)
-                                   : QString("Not picked  |  needs level %1").arg(node->value("required_level", 0)),
-                         "color: #a8a6b8;", 1.1);
+    const bool off = (base || level > 0) && baseTraitOff();
+    auto* sub = cardText(off && base   ? QString("Switched off  |  click to switch it on")
+                         : off         ? QString("Off with the base trait  |  Trait Level %1").arg(level)
+                         : level > 0   ? QString("Trait Level %1").arg(level)
+                                       : QString("Not picked  |  needs level %1").arg(node->value("required_level", 0)),
+                         off ? "color: #e0a050;" : "color: #a8a6b8;", 1.1);
     sub->setAlignment(Qt::AlignCenter);
     layout->addWidget(sub);
     layout->addWidget(cardRule());
@@ -2224,6 +2228,8 @@ void HeroEditor::showTraitCard(const QString& name) {
             layout->addWidget(cardText("Ingredients: " + ingredients.join(", "), "color: #8ee08a;"));
     }
     if (level == 0) layout->addWidget(cardText(QString("Shown at level 1. Click to pick it."), "color: #8a88a0;"));
+    if (off) layout->addWidget(cardText(QString("These lines do not count while the base trait is switched off."), "color: #8a88a0;"));
+    else if (base) layout->addWidget(cardText(QString("Click to switch it off."), "color: #8a88a0;"));
     // The memory that levels it.
     int memorySlot = -1;
     if (base) memorySlot = baseSlot().open && (*build_)["hero_memories"].size() > 3 ? 3 : -1;
@@ -2381,6 +2387,21 @@ void HeroEditor::resetTraits() {
     (*build_)["traits"].erase("extra_pick");
     openGroup_ = -1;
     writeTraits();
+    refreshPicks();
+    emit changed();
+}
+
+bool HeroEditor::baseTraitOff() const {
+    return build_ && build_->contains("traits") && (*build_)["traits"].is_object() && (*build_)["traits"].value("base_off", false);
+}
+
+// One Undo step. Switched back on, the field goes: a build with the base trait on reads as before.
+void HeroEditor::toggleBaseTrait() {
+    if (!build_ || !tree()) return;
+    nlohmann::json& traits = (*build_)["traits"];
+    if (baseTraitOff()) traits.erase("base_off");
+    else traits["base_off"] = true;
+    card_->hide();
     refreshPicks();
     emit changed();
 }
@@ -2652,7 +2673,7 @@ void HeroEditor::refreshBoard() {
         n.icon = heroTraitImage(slug, name);
         n.at = at;
         n.radius = radius;
-        n.picked = levels.contains(name);
+        n.picked = levels.contains(name) && !baseTraitOff();   // the picks go off with the base trait (owner, 2026-12-08)
         n.level = n.picked ? levels[name] : 0;
         n.dim = !n.picked;
         return n;
@@ -2699,8 +2720,8 @@ void HeroEditor::refreshBoard() {
             layout.place(names[id], at);
             BoardNode n = traitNode(names[id], at, layout ? (d == 0 ? 48 : 34) : d == 0 ? 56 : 38);
             if (d == 0) {
-                n.picked = true;
-                n.dim = false;
+                n.picked = !baseTraitOff();
+                n.dim = baseTraitOff();
                 n.level = levels.contains(names[id]) ? levels[names[id]] : 1;
                 if (special) n.badge = memoryImage(kMemoryNames[baseSlot().type]);
             } else {
@@ -2715,7 +2736,7 @@ void HeroEditor::refreshBoard() {
         }
         for (const auto& [child, par] : parent) {
             if (!index.contains(child) || !index.contains(par)) continue;
-            links.push_back({index[par], index[child], levels.contains(names[par]) && levels.contains(names[child])});
+            links.push_back({index[par], index[child], !baseTraitOff() && levels.contains(names[par]) && levels.contains(names[child])});
             links.back().bent = layout.bend(names[par], names[child], links.back().via);
         }
         const double y = 548;
@@ -2728,8 +2749,8 @@ void HeroEditor::refreshBoard() {
     } else {
         const QPointF basePoint(190, 300);
         BoardNode base = traitNode(baseName, basePoint, 58);
-        base.picked = true;
-        base.dim = false;
+        base.picked = !baseTraitOff();
+        base.dim = baseTraitOff();
         base.level = levels.contains(baseName) ? levels[baseName] : 1;
         nodes.push_back(base);
         if (special) nodes.push_back(memoryNode(3, QPointF(190, 500), "Special"));
@@ -2843,8 +2864,10 @@ void HeroEditor::boardClicked(int index) {
     }
     if (n.kind == BoardNode::Option) openGroup_ = -1;
     if (const nlohmann::json* node = tree() ? nodeNamed(*tree(), n.name.toStdString()) : nullptr;
-        node && node->value("required_level", 0) <= 1)
-        return;   // the base trait is always on
+        node && node->value("required_level", 0) <= 1) {
+        toggleBaseTrait();   // on by default; a click switches it off or back on
+        return;
+    }
     if (!clickTrait(n.name)) refreshBoard();
 }
 
