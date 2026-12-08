@@ -135,7 +135,8 @@ public:
     void setCanvasStarsForTest(int stars);
     bool skillLocked(const std::string& kind, int index) const;   // given by an item or a trait: not replaced here
     int applySupports(const std::vector<SkillPicker::Placement>& places, int level = 0);   // level > 0: their base gem level
-    SkillPicker::RankJob supportRankJob(int slot, const std::vector<SkillPicker::Placement>& pending, const QStringList& names);
+    SkillPicker::RankJob supportRankJob(int slot, const std::vector<SkillPicker::Placement>& pending, const QStringList& names,
+                                        int level = 20);
     QComboBox* rankSupportsForTest(int slot) {
         rankSupports(slot);
         return supportSlots_[slot];
@@ -164,7 +165,8 @@ private:
     void showModuleAffixes();
     void rankSupports(int slot);
     void openSkillPicker(const std::string& kind, int index);
-    void putPassive(int i, const QString& name);   // passive slot i's dropdown handler
+    void putPassive(int i, const QString& name);
+    void setPickedLevel(nlohmann::json& sup, int level) const;   // a picked support's base gem level   // passive slot i's dropdown handler
     void openSupportPicker(int slot);
     void refreshAmmo();
     void addSlotChecks(int i, QGridLayout* activeGrid);   // slot i's Full DPS and Hand Cast boxes

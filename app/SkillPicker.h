@@ -62,15 +62,17 @@ public:
     // DPS changes for the picker's tiles, worked out away from the window: a job made on the GUI thread (it copies
     // what it needs), run on another, stopping early when `cancel` is set. Each name's change as a fraction.
     using RankJob = std::function<std::map<QString, double>(const std::atomic<bool>& cancel)>;
-    // The job for supports going in `slot` with `pending` already in place; a picked one's change is what it adds.
-    using Ranker = std::function<RankJob(int slot, const std::vector<Placement>& pending, const QStringList& names)>;
+    // The job for supports going in `slot` with `pending` already in place, all at base gem level `level`; a picked
+    // one's change is what it adds.
+    using Ranker = std::function<RankJob(int slot, const std::vector<Placement>& pending, const QStringList& names, int level)>;
 
     SkillPicker(const nlohmann::json& skillData, const QString& title, std::vector<Option> options, QWidget* parent = nullptr);
     ~SkillPicker() override;
     // Makes it a support picker.
     void setSupportSlots(SupportSetup setup);
     // Keeps the tiles' DPS changes live (owner, 2026-11-02): worked out again, in the background, for the slot the next
-    // pick goes in and with the picked supports in place. `opened` is the options' changes for `openedSlot` as it is.
+    // pick goes in, with the picked supports in place and at the offered gem level (again when it changes). The options'
+    // changes are for `openedSlot` as it is, at level 20.
     void setRanker(Ranker ranker, int openedSlot);
     // Offers "Remove" (a skill picker on a filled slot).
     void setRemovable(bool removable);

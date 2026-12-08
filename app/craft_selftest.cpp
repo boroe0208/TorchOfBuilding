@@ -2540,7 +2540,8 @@ static void checkResetAndBaseTrait(HeroEditor& page, nlohmann::json& youga, cons
 
 // An active slot's picker (`all`: what it lists) lists actives only. The base gem level (2026-12-08): it offers slot 1's, 1 to 21; picking the same skill at another level
 // changes only "level", in one change (one Undo step), and 20 leaves it unwritten.
-static void checkPickerLevel(SkillsEditor& cards, nlohmann::json& build, const SkillPicker& picker, const QStringList& all) {
+static void checkPickerLevel(SkillsEditor& cards, nlohmann::json& build, const SkillPicker& picker, const QStringList& all,
+                             const nlohmann::json& skills) {
     check(all.contains("Chromatic Shot") && !all.contains("Precise: Frigid Domain") && !all.contains("Spell Tangle"),
           "an active slot's picker lists active skills only");
     nlohmann::json& slot0 = build["skills"]["active"][0];
@@ -2556,6 +2557,33 @@ static void checkPickerLevel(SkillsEditor& cards, nlohmann::json& build, const S
     cards.setSkillAt("active", 0, name, was);
     QObject::disconnect(counter);
     check(at21 && at20 && slot0.value("level", 20) == was, "a picked base gem level is written in one change; 20 is left unwritten");
+    // The main skill's support picker works its DPS changes out at the gem level picked: a listed support with a level
+    // table (the best-ranked) adds less at level 1.
+    cards.selectSkillForTest("active", 0);
+    int open = 0;   // the last slot with a plain support (or none): the picks go there
+    for (int k = 0; k < 5; ++k)
+        if (k >= static_cast<int>(slot0["supports"].size()) || !slot0["supports"][k].is_object() ||
+            slot0["supports"][k].value("name", "").find('(') == std::string::npos)
+            open = k;
+    std::unique_ptr<SkillPicker> supports = cards.supportPicker(open);
+    QString support;
+    double before = 0.0, at1 = std::numeric_limits<double>::quiet_NaN();
+    if (supports) {
+        supports->waitRanksForTest();
+        for (const QString& n : supports->shownForTest()) {
+            const auto card = skills.find(n.toStdString());
+            if (support.isEmpty() && card != skills.end() && !card->value("levels", nlohmann::json::array()).empty() &&
+                !std::isnan(supports->changeForTest(n))) {   // the best-ranked one
+                support = n;
+                before = supports->changeForTest(n);
+            }
+        }
+        supports->offerLevel(1);
+        supports->waitRanksForTest();
+        at1 = supports->changeForTest(support);
+    }
+    std::cout << "    " << support.toStdString() << " at gem level 1: " << at1 << ", at 20: " << before << "\n";
+    check(!support.isEmpty() && !std::isnan(at1) && at1 < before, "the support picker's DPS changes follow its gem level");
 }
 
 int main(int argc, char* argv[]) {
@@ -3961,7 +3989,7 @@ int main(int argc, char* argv[]) {
                 skills->hide();
             }
 
-            checkPickerLevel(cards, gemma, *skills, all);
+            checkPickerLevel(cards, gemma, *skills, all, game.skills);
             // Myth, 2026-11-03: a skill's name on the left only selects its slot; the board's skill hexagon opens the
             // picker for it.
             {
