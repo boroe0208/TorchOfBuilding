@@ -717,10 +717,11 @@ TOB_NOINLINE void addMagusAndFocusRules(std::vector<Rule>& r) {
                          out.push_back(make("BlurRegainAfterLoss", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
-    // Fervor Rating gains (owner, 2026-11-03): a Fervor source for a build that has none; at max Fervor they add
-    // nothing more, and losing it while the skill is unused never happens on the dummy.
+    // Fervor Rating gains are no Fervor source (owner, 2026-12-09; before then they were one, 2026-11-03): they add
+    // Rating only once the build has Fervor, at max Fervor nothing more, and losing it while the skill is unused never
+    // happens on the dummy.
     r.push_back(Rule{re(R"(^gains [\d.]+ (?:points? of )?fervor rating (?:on a critical strike|for non-critical strikes|on critical strikes?)$)"),
-                     [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("FervorSource", out); }});
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("FervorRatingGain", out); }});
     r.push_back(Rule{re(R"(^this unit and nearby allies gain fervor for [\d.]+ ?s when this skill launches a steep strike$)"),
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) { return flagMod("FervorSource", out); }});
     // "The supported skill +5% additional damage every 0.2 s when you have at least 50 Fervor Rating, stacking up to

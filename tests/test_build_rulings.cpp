@@ -417,8 +417,11 @@ TEST_CASE("Owner's rulings of 2026-11-03: fixed values, restrictions, returning 
     // "+30% Attack Speed for 2 s upon hitting an Elite": the dummy is an Elite.
     CHECK(calculateMainSkillDps(run("Test Strike", {"+30% Attack Speed for 2 s upon hitting an Elite. Effect cannot stack"}))
               .castsPerSecond == Approx(1.8 * 1.3));
-    // A Fervor Rating gain is a Fervor source: max Fervor's +200% Critical Strike Rating.
+    // A Fervor Rating gain is no Fervor source (owner, 2026-12-09, reversing 2026-11-03); with one, max Fervor's +200%
+    // Critical Strike Rating.
     CHECK(calculateMainSkillDps(run("Test Strike", {"Gains 3 Fervor Rating on a Critical Strike"})).critChance ==
+          Approx(plain.critChance));
+    CHECK(calculateMainSkillDps(run("Test Strike", {"Have Fervor", "Gains 3 Fervor Rating on a Critical Strike"})).critChance ==
           Approx(plain.critChance * 3));
 
     // Returning Projectiles that hit again: the cast's hits come twice, the returning ones scaled by their own bonus.

@@ -281,7 +281,8 @@ TEST_CASE("Dummy Cold Start: Fervor and Blessings build up from town (owner, 202
     const GameData data = attackData();
     nlohmann::json build = attackBuild(false, false);
     build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"},
-                              {"lines", {"Gains 5 Fervor Rating when this skill hits",
+                              // A Rating gain is no Fervor source (owner, 2026-12-09): "Have Fervor" gives it.
+                              {"lines", {"Have Fervor", "Gains 5 Fervor Rating when this skill hits",
                                          "Gains 1 stack of Focus Blessing upon inflicting damage. Interval: 1 s"}}});
     const SkillDpsResult r = calculateMainSkillDps(loadBuild(data, build));
     const auto fervor = std::ranges::find_if(r.coldRamps, [](const ColdRamp& c) { return c.var == "fervor rating"; });

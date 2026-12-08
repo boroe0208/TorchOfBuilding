@@ -64,6 +64,8 @@ void CalcContext::fervorDistance(bool fervorOn) {
 // "Has 80 point(s) of fixed Fervor Rating": the rating stays at that value whatever the Config says, when the build
 // has Fervor or a way to gain it; on its own it gives none (owner, 2026-10-30). ASSUMED: with two such lines the
 // highest holds.
+// Only "Have Fervor" / "Gains Fervor ..." lines (FervorSource) or the Config give Fervor; "Gains N Fervor Rating when
+// ... hits" (FervorRatingGain, e.g. Attack Focus) adds Rating once Fervor is had, never Fervor itself (owner, 2026-12-09).
 void CalcContext::fervor() {
     fervorDistance(false);
     std::optional<double> fixedFervor;
@@ -82,7 +84,7 @@ void CalcContext::fervor() {
         if (!fixedFervor) {
             double perHit = 0.0;
             for (const Mod& m : db.mods())
-                if (m.stat == "FervorSource" && !m.group.empty() && db.applies(m, ctx)) perHit += std::stod(m.group);
+                if (m.stat == "FervorRatingGain" && !m.group.empty() && db.applies(m, ctx)) perHit += std::stod(m.group);
             const double hits = cfg.varOr("hits per second", 0.0);
             r.coldRamps.push_back({"fervor rating", "Fervor Rating", rating, 100.0, perHit * hits, 10.0});
         }

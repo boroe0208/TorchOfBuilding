@@ -524,7 +524,7 @@ TEST_CASE("Multistrike wordings") {
 }
 
 TEST_CASE("Fervor, Blessing, Blur, Intimidated, Lucky and gained-damage wordings") {
-    CHECK(parseModLine("Gains 10 Fervor Rating when the supported skill hits an enemy").mods.at(0).stat == "FervorSource");
+    CHECK(parseModLine("Gains 10 Fervor Rating when the supported skill hits an enemy").mods.at(0).stat == "FervorRatingGain");
     ParseResult buff = parseModLine("Fervor gains an additional base effect: +3% additional Damage for every 4 Fervor Rating");
     REQUIRE(buff.ok);
     CHECK(buff.playerBuff);
@@ -1928,8 +1928,8 @@ TEST_CASE("Owner's rulings of 2026-11-03: the lines they settle") {
     inert("Gains 5 points of Blur Rating for every 5 m of movement");   // Rating, not Blur: no source (owner, 2026-12-05)
     CHECK(stat("Grants Blur 0.5s after losing Blur").stat == "BlurRegainAfterLoss");
     CHECK(stat("Weaken Nearby enemies when Blur is removed").stat == "WeakenOnBlurEnd");
-    // 6. Fervor Rating: gains are a source; losing it while the skill is unused never happens.
-    CHECK(stat("Gains 3 points of Fervor Rating for Non-Critical Strikes").stat == "FervorSource");
+    // 6. Fervor Rating: gains are no Fervor source (owner, 2026-12-09); losing it while the skill is unused never happens.
+    CHECK(stat("Gains 3 points of Fervor Rating for Non-Critical Strikes").stat == "FervorRatingGain");
     inert("If the supported skill is not used within 1 s, lose 10 Fervor Rating every 0.1s");
     const Mod building = stat("The supported skill +5% additional damage every 0.2 s when you have at least 50 Fervor Rating, "
                               "stacking up to 10 time(s)");
