@@ -132,6 +132,7 @@ private:
     // The Summary tab (SummaryPage.h): the first editing tab, the one a build opens on; its titles open their tabs.
     void addSummaryTab(QTabWidget* edits, const std::function<double(const nlohmann::json&)>& dps);
     void recalculate();
+    void recalculatePending();   // what recalcTimer_ does when it fires, at once
     // Build Loadouts (LoadoutBar.h): the bar above the results panel, its shortcuts, and a switch or an edit of the
     // loadouts applied as one Undo step.
     QWidget* withLoadouts(QWidget* results);
