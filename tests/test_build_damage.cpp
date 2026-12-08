@@ -96,6 +96,22 @@ TEST_CASE("Damage gained as another type is added on top and scaled by both type
           Approx(bolt * 2.0));
 }
 
+TEST_CASE("Damage gained from Physical reads it before conversion") {
+    // Owner, 2026-12-09 (Physical to Fire's ~50% on the game's support tooltip, a Double Thrusts dummy run): a full
+    // conversion to Cold still leaves the whole Physical to gain Fire from. The gained Fire was Physical, never Cold:
+    // Cold lines miss it. Both meet resistance and non-physical armor (0.7 x 0.7).
+    const double plain = withLines({}).hitDps;
+    CHECK(withLines({"Converts 100% of Physical Damage to Cold Damage", "Adds 50% of Physical Damage as Fire Damage"}).hitDps ==
+          Approx(plain * (0.49 + 0.5 * 0.49) / 0.5));
+    CHECK(withLines({"Converts 100% of Physical Damage to Cold Damage", "Adds 50% of Physical Damage as Fire Damage",
+                     "+100% additional Cold Damage"}).hitDps == Approx(plain * (2 * 0.49 + 0.5 * 0.49) / 0.5));
+    CHECK(withLines({"Converts 100% of Physical Damage to Cold Damage", "Adds 50% of Physical Damage as Fire Damage",
+                     "+100% additional Physical Damage"}).hitDps == Approx(plain * 2 * (0.49 + 0.5 * 0.49) / 0.5));
+    // Cold gained from converted Cold is still read after conversion: a Cold spell's own Cold (nothing converted).
+    const double bolt = skillWith("Test Bolt", {}).hitDps;
+    CHECK(skillWith("Test Bolt", {"Adds 50% of Cold Damage as Fire Damage"}).hitDps == Approx(bolt * 1.5));
+}
+
 TEST_CASE("Conversions from gear and talents apply to attacks and spells") {
     // Physical attack converted to cold: resistance and non-physical armor (0.7 x 0.7) instead of 50% armor.
     const double plain = withLines({}).hitDps;

@@ -55,6 +55,21 @@ std::vector<DamagePortion> applyConversions(const DamageByType& raw, const std::
     return portions;
 }
 
+void addGainedDamage(std::vector<DamagePortion>& portions, std::size_t original, DamageTypeMask from, DamageType to, double share) {
+    const bool fromPhysical = (from & bit(DamageType::Physical)) != 0;
+    for (std::size_t i = 0; i < original; ++i) {
+        const DamagePortion p = portions[i];
+        DamageTypeMask history;
+        if (fromPhysical && p.origin == DamageType::Physical)
+            history = static_cast<DamageTypeMask>(bit(DamageType::Physical) | bit(to));   // before conversion
+        else if (bit(p.type) & from)
+            history = static_cast<DamageTypeMask>(p.history | bit(to));
+        else
+            continue;
+        portions.push_back({to, history, {p.damage.min * share, p.damage.max * share}, p.origin});
+    }
+}
+
 CalcResult calculateHit(const CalcInput& in) {
     static const ModDB kEmptyDb;
     const ModDB& db = in.mods ? *in.mods : kEmptyDb;

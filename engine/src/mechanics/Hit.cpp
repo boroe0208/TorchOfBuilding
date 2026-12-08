@@ -150,8 +150,9 @@ double CalcContext::rollAverage(double min, double max, const EvalContext& c) {
     return lo + (hi - lo) * rollShare(c, true);
 }
 
-// "Adds X% of Physical Damage as Fire Damage": from what is left of that type after conversion, so fully converted
-// Physical adds nothing (owner, 2026-11-26: Physical to Fire on Grosa2_11_26's Thunder Spike, "after, as now").
+// "Adds X% of Physical Damage as Fire Damage": Physical is read before conversion, so it adds on top of a full
+// conversion (owner, 2026-12-09, replacing 2026-11-26's "after": Physical to Fire's ~50% on the game's support tooltip
+// and a 1 min dummy run of a Double Thrusts build); other types after it (addGainedDamage, Calc.cpp).
 TOB_NOINLINE std::vector<DamagePortion> CalcContext::withGained(std::vector<DamagePortion> portions) {
     const std::size_t original = portions.size();
     for (const Mod& m : db.mods()) {
@@ -161,13 +162,8 @@ TOB_NOINLINE std::vector<DamagePortion> CalcContext::withGained(std::vector<Dama
         const auto to = damageTypeMaskFromString(m.group.substr(sep + 1));
         if (!from || !to) continue;
         const double share = db.effectiveValue(m, ctx) / 100.0;
-        for (DamageType t : kAllDamageTypeList) {
-            if (bit(t) != *to) continue;
-            for (std::size_t i = 0; i < original; ++i)
-                if (bit(portions[i].type) & *from)
-                    portions.push_back({t, static_cast<DamageTypeMask>(portions[i].history | *to),
-                                        {portions[i].damage.min * share, portions[i].damage.max * share}, portions[i].origin});
-        }
+        for (DamageType t : kAllDamageTypeList)
+            if (bit(t) == *to) addGainedDamage(portions, original, *from, t, share);
     }
     // "You can only deal Cold Damage": what is left of any other type is lost, after conversion and gains.
     for (const Mod& m : db.mods()) {

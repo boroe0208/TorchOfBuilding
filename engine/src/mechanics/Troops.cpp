@@ -627,13 +627,8 @@ void CalcContext::troopHits() {
             const auto to = damageTypeMaskFromString(m.group.substr(sep + 1));
             if (!from || !to) continue;
             const double share = own.effectiveValue(m, mc) / 100.0;
-            for (DamageType t : kAllDamageTypeList) {
-                if (bit(t) != *to) continue;
-                for (std::size_t k = 0; k < original; ++k)
-                    if (bit(portions[k].type) & *from)
-                        portions.push_back({t, static_cast<DamageTypeMask>(portions[k].history | *to),
-                                            {portions[k].damage.min * share, portions[k].damage.max * share}, portions[k].origin});
-            }
+            for (DamageType t : kAllDamageTypeList)
+                if (bit(t) == *to) addGainedDamage(portions, original, *from, t, share);
         }
         for (const Mod& m : own.mods())
             if (m.stat == "MinionOnlyDealDamage" && own.applies(m, mc))

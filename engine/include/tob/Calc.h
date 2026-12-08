@@ -115,6 +115,12 @@ struct DamagePortion {
 // Splits raw damage into portions after conversions (over-conversion is scaled down to 100%).
 std::vector<DamagePortion> applyConversions(const DamageByType& raw, const std::vector<Conversion>& conversions);
 
+// "Adds X% of <from> Damage as <to> Damage": appends `share` of the first `original` portions (applyConversions' own)
+// as slices of `to`. Physical is read before conversion (owner, 2026-12-09: Physical to Fire's gain on top of its 100%
+// conversion, matching the game's support tooltip and a dummy run): every slice that started as Physical, as if still
+// Physical (history Physical + `to`). Other types are read after conversion, as before.
+void addGainedDamage(std::vector<DamagePortion>& portions, std::size_t original, DamageTypeMask from, DamageType to, double share);
+
 // Hit DPS of a single skill. DoT, ailments, Spell Burst, Multistrike etc. come later.
 CalcResult calculateHit(const CalcInput& in);
 
