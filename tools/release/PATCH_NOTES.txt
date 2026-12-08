@@ -1,6 +1,29 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.5-alpha
+------------
+Skills and Hero tabs
+- The skill and support pickers offer the base gem level, 1 to 21 (an active skill at 21 counts as level 20 with
+  +1 level).
+- Click the hero's base trait to switch it off and on: its lines, the picked traits' lines and the tree's own
+  effects stop counting while it is off (your picks stay saved).
+
+Config
+- "Recently moved" is on by default when a line reads it (Rushed, gear), and "used a mobility skill recently" when
+  a hand-cast Mobility skill is in an active slot. Your own setting still wins.
+
+Skills
+- Serpent Beam is a Combo (Starter 1, Starter 2, Finisher), with Torrent, Twin Blaze and Barrage.
+- Spell Burst: a burst of N charges casts N + 1 times, a hand-cast burst takes two cast times, and Burst
+  Activation triggers on whole frames.
+- Whirlwind Blade's flying hit and ticks, with Unsheath, Swift Slash, Sharpen and Circling.
+- Canvas supports: Fire Burst, Crescent Slash's Flash, Tidewell's Undertow, Icebound Beam (Frostbitten, Chilling
+  Spike, Ring Blade), Path of Flames, Lightning Storm, Voltaic Ripple (Afterwave, Turmoil), Blazing Bullet,
+  Tangle, Precise: Selfless, Focused Shot's Snipe, Thunder Slash's Flurry, Wilting Beam, Acuteness Focus, Savage
+  Charge's Infuriate, Fallen Star's Starfall, Storm Field's Conduction and Frost Terra's Winter's Bite.
+- Also: Inexhaustible Barrage, Landslide, Bombard's waves and Chain Lightning's Web of Lightning with Merge.
+
 0.12.4-alpha
 ------------
 Skills
