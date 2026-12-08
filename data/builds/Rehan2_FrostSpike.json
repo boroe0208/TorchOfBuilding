@@ -6,7 +6,9 @@
    "exclude icy blade"
   ],
   "flags_off": [
-   "moved recently"
+   "moved recently",
+   "recently moved more than 5 m",
+   "used mobility skill recently"
   ],
   "vars": {
    "pure heart stacks": 0.0

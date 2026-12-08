@@ -789,10 +789,10 @@ TEST_CASE("Canvas supports carry their card's fixed lines at every star (owner's
     CHECK(additional == Approx(-4.0));
 }
 
-TEST_CASE("Blitz Strike's Blinks are movement: Rushed and 'moved recently' are on (owner, 2026-12-03)") {
-    // Rushed ("+30% additional damage if you have recently moved more than 5 m") is off by default (the owner's
-    // standing-still runs matched without it); Blitz Strike's Blink every ~3 s turns it on (21.9M run against 22.31M).
-    auto load = [](bool blitz) {
+TEST_CASE("Rushed is on by default (player feedback, 2026-12-08); Blitz Strike's Blinks keep 'moved recently' on (owner, 2026-12-03)") {
+    // Rushed ("+30% additional damage if you have recently moved more than 5 m"): a build that carries it moves enough
+    // for it. Blitz Strike's Blink every ~3 s is movement, so "moved recently" is on too (21.9M run against 22.31M).
+    auto load = [](bool blitz, nlohmann::json config = nlohmann::json::object()) {
         nlohmann::json build = nlohmann::json::object();
         build["skills"]["main"] = "Corrosive Throw";
         nlohmann::json supports = nlohmann::json::array();
@@ -802,9 +802,13 @@ TEST_CASE("Blitz Strike's Blinks are movement: Rushed and 'moved recently' are o
         build["skills"]["active"] = nlohmann::json::array({{{"name", "Corrosive Throw"}, {"supports", supports}}});
         build["items"] = nlohmann::json::array(
             {{{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+30% additional damage if you have recently moved more than 5 m"}}}});
+        build["config"] = std::move(config);
         return loadBuild(gameData(), build);
     };
-    CHECK_FALSE(load(false).config.flag("recently moved more than 5 m"));
+    CHECK(load(false).config.flag("recently moved more than 5 m"));
+    // The user's setting wins: a build saved with Rushed's switch off keeps it off, with Blitz Strike too.
+    CHECK_FALSE(load(false, {{"flags_off", {"recently moved more than 5 m"}}}).config.flag("recently moved more than 5 m"));
+    CHECK_FALSE(load(true, {{"flags_off", {"recently moved more than 5 m"}}}).config.flag("recently moved more than 5 m"));
     const BuildState with = load(true);
     CHECK(with.config.flag("recently moved more than 5 m"));
     CHECK(with.config.flag("moved recently"));
@@ -910,13 +914,14 @@ TEST_CASE("Mobility Skills: cast every 4 s for their effects, the cast time take
         nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
         for (const char* l : lines) ring["lines"].push_back(l);
         build["items"].push_back(ring);
-        if (used) build["config"]["flags"].push_back("used mobility skill recently");
+        // Off is said in the Config: an equipped Mobility Skill turns the switch on by default (player feedback, 2026-12-08).
+        build["config"][used ? "flags" : "flags_off"].push_back("used mobility skill recently");
         return calculateMainSkillDps(loadBuild(attackData(), build));
     };
     const SkillDpsResult plain = run("Test Strike", {}, false, false);
     const double aps = plain.castsPerSecond;
     const double share = 1.0 - 1.0 / aps / 4.0;   // one Leap (at the same speed) every 4 s
-    // Nothing happens without the switch; with it the Leap costs its cast time.
+    // Nothing happens with the switch off; with it the Leap costs its cast time.
     CHECK(run("Test Strike", {}, true, false).hitDps == Approx(plain.hitDps));
     CHECK(run("Test Strike", {}, true, true).hitDps == Approx(plain.hitDps * share));
     // "+10% additional damage for 4s after using Mobility Skills" stays up.
@@ -945,6 +950,25 @@ TEST_CASE("Mobility Skills: cast every 4 s for their effects, the cast time take
     alone["skills"]["active"][0]["name"] = "Test Strike";
     alone["skills"]["active"][0]["supports"] = {{{"name", "Activation Medium: Start"}}};
     CHECK(calculateMainSkillDps(state).hitDps == Approx(calculateMainSkillDps(loadBuild(attackData(), alone)).hitDps));
+}
+
+TEST_CASE("An equipped Mobility Skill turns 'used mobility skill recently' on by default (player feedback, 2026-12-08)") {
+    auto load = [](bool leap, nlohmann::json config) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Test Strike";
+        build["skills"]["active"][0]["name"] = "Test Strike";
+        if (leap) build["skills"]["active"].push_back({{"name", "Test Leap"}});
+        build["config"] = std::move(config);
+        return loadBuild(attackData(), build);
+    };
+    CHECK_FALSE(load(false, nlohmann::json::object()).config.flag("used mobility skill recently"));
+    CHECK(load(true, nlohmann::json::object()).config.flag("used mobility skill recently"));
+    // The user's setting wins: a build saved with the switch off keeps it off, and the DPS has no Leap in it.
+    const BuildState off = load(true, {{"flags_off", {"used mobility skill recently"}}});
+    CHECK_FALSE(off.config.flag("used mobility skill recently"));
+    CHECK(calculateMainSkillDps(off).hitDps == Approx(calculateMainSkillDps(load(false, nlohmann::json::object())).hitDps));
+    CHECK(calculateMainSkillDps(load(true, nlohmann::json::object())).hitDps <
+          calculateMainSkillDps(off).hitDps);   // the Leap's cast time comes off the main skill
 }
 
 TEST_CASE("Hand Cast box off: the main skill only by triggers, a Mobility skill cast by hand all the time (owner, 2026-12-04)") {

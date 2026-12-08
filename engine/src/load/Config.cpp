@@ -111,14 +111,16 @@ void LoadContext::situationFlags() {
         }))
         b.config.flags.try_emplace("stalker active", true);
     // Blitz Strike's Blinks are movement (owner, 2026-12-03: its "Multistrike will not be interrupted" is there for that):
-    // one every ~3 s keeps "moved recently" and "recently moved more than N m" (Rushed) on. Rushed is otherwise off by
-    // default (owner: the standing-still runs matched without it), unlike "moved recently".
-    if (hasStat("BlitzInterval")) {
-        b.config.flags.try_emplace("moved recently", true);
-        for (const Mod& m : b.mods.mods())
-            for (const Condition& c : m.conditions)
-                if (c.flag.starts_with("recently moved more than")) b.config.flags.try_emplace(c.flag, true);
-    }
+    // one every ~3 s keeps "moved recently" on.
+    if (hasStat("BlitzInterval")) b.config.flags.try_emplace("moved recently", true);
+    // Rushed (owner, 2026-12-08, from player feedback): "recently moved more than N m" is on by default when a line reads
+    // it (Rushed, gear); the owner's standing-still pinned builds save it off. Likewise a hand-cast Mobility Skill in an
+    // active slot turns "used mobility skill recently" on (a Mobility main skill already sets it, Speed.cpp); those
+    // pinned builds save it off too. The Config turns either off.
+    for (const Mod& m : b.mods.mods())
+        for (const Condition& c : m.conditions)
+            if (c.flag.starts_with("recently moved more than")) b.config.flags.try_emplace(c.flag, true);
+    if (b.mobility) b.config.flags.try_emplace("used mobility skill recently", true);
     const bool readsMoving = std::ranges::any_of(b.mods.mods(), [](const Mod& m) {
         return (m.per && m.per->var == "metres moved recently") ||
                std::ranges::any_of(m.conditions, [](const Condition& c) { return c.flag == "moved recently"; });

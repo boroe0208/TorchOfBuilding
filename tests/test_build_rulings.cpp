@@ -524,6 +524,8 @@ TEST_CASE("Set 2 rulings: Focus supports, Transcendence, Melting Strike (owner, 
         build["skills"]["passive"][3] = {{"name", focus}, {"supports", supports}};
         for (const char* l : extra) build["extra_lines"].push_back(l);
         build["config"]["vars"]["metres moved per second"] = 8.0;   // Thunder Focus: 20 Pts a second
+        // The owner's runs of these rulings: no Mobility Skill cast (it is on by default with one equipped since 2026-12-08).
+        build["config"]["flags_off"].push_back("used mobility skill recently");
         return calculateMainSkillDps(loadBuild(gameData(), build));
     };
     auto said = [](const SkillDpsResult& r, const std::string& text) {

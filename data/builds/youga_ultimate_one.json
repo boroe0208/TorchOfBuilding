@@ -12,6 +12,10 @@
    "selves of all realms active",
    "dual wielding"
   ],
+  "flags_off": [
+   "recently moved more than 5 m",
+   "used mobility skill recently"
+  ],
   "vars": {
    "auras": 3
   }
