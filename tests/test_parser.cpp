@@ -484,6 +484,14 @@ TEST_CASE("Spell Burst wordings") {
     CHECK(canvas.mods[1].conditions.at(0).flag == "cast by spell burst");
     // Serpent Beam: Torrent (Noble) lets only the Combo Finisher burst (owner, 2026-12-08; spellCombo in SkillDps.cpp).
     CHECK(parseModLine("The Combo Finisher of the supported skill can burst").mods.at(0).stat == "FinisherCanBurst");
+    // Burst Activation's Movement Speed: always on, added with the rest, while the build has Spell Burst (owner, 2026-12-08).
+    const ParseResult slow = parseModLine("-40% Movement Speed for 2 s when the supported skill activates Spell Burst");
+    REQUIRE(slow.ok);
+    CHECK(slow.mods.at(0).stat == "MovementSpeed");
+    CHECK(slow.mods.at(0).type == ModType::Increased);
+    CHECK(slow.mods.at(0).value == -40.0);
+    CHECK(slow.mods.at(0).conditions.at(0).var == "max spell burst");
+    CHECK(slow.mods.at(0).conditions.at(0).atLeast == 1.0);
 }
 
 TEST_CASE("Ill Omen wordings") {

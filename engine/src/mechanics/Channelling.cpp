@@ -222,19 +222,41 @@ void CalcContext::channelledSpell() {
     }
     if (atMaxPartRounds > 0.0 && s.spellParts.size() >= 2) {
         const bool projectileParts = s.tags & bit(SkillTag::Projectile);
-        const double trips = castsLanding / atMaxPartRounds;
+        double trips = castsLanding / atMaxPartRounds;
+        // Ring Blade (owner, 2026-12-08): a Beam hit on a Frozen enemy fires the same volley again, once per cooldown:
+        // the first Beam hit (one a round) at least the cooldown after the last.
+        const double frozenCd = base("FrozenVolleyCooldown");
+        if (frozenCd > 0.0 && cfg.flag("frozen") && castsLanding > 0.0) {
+            const double volleys = castsLanding / std::max(1.0, std::ceil(frozenCd * castsLanding - 1e-9));
+            trips += volleys;
+            r.breakdown.add("Channelling", std::format("Ring Blade: {:.2f} more volleys/s on the Frozen enemy", volleys));
+        }
         // Icebound Beam: 1 Icy Blade plus Projectile Quantity ("+1" on the card); blades after the first hit the
         // same target at the card's shotgun falloff.
         const double blades = projectileParts ? 1.0 + std::max(0.0, base("ProjectileQuantity")) : 1.0;
-        const double bladeHits = 1.0 + (blades - 1.0) * laterHit;
+        // Chilling Spike: N large blades at X% of the Icy Blade's hit, all after the first blade, so at the falloff
+        // (ASSUMED from the owner's ruling on the normal blades, 2026-12-08). They spread out: 2 of the 4 hit a single
+        // dummy (owner, 2026-12-08), Config "chilling spike large blades hitting" sets it (0 to 4). ASSUMED: Projectile
+        // Quantity adds none.
+        const double generated = projectileParts ? std::max(0.0, base("AtMaxExtraBlades")) : 0.0;
+        const double large = generated > 0.0
+                                 ? std::clamp(cfg.varOr("chilling spike large blades hitting", std::min(2.0, generated)), 0.0, generated)
+                                 : 0.0;
+        // Their "110% of Base Icy Blade Projectile Damage": the whole hit 10% higher, added damage included (owner,
+        // 2026-12-08).
+        const double largeShare = std::max(0.0, base("AtMaxExtraBladeDamage")) / 100.0;
+        const double bladeHits = 1.0 + (blades - 1.0) * laterHit + large * largeShare * laterHit;
         for (std::size_t i = 1; i < s.spellParts.size(); ++i) {
             const auto& p = s.spellParts[i];
             const double ratio = baseAvg > 0.0 ? rollAverage(p.min + addedMin, p.max + addedMax, hitCtx) / baseAvg : 0.0;
             const double hits = projectileParts ? bladeHits : 1.0;
             extraDamage += trips * ratio * hits;
-            extraHits += trips * blades;
+            extraHits += trips * (blades + large);
             extraAilmentHits += trips * hits;
-            r.atMaxPartHitsPerSecond += trips * blades;
+            r.atMaxPartHitsPerSecond += trips * (blades + large);
+            if (large > 0.0)
+                r.breakdown.add("Channelling", std::format("Chilling Spike: {:.0f} large blades at {:.0f}% each trip",
+                                                           large, largeShare * 100.0));
             r.breakdown.add("Channelling", std::format("{}: {:.3f} per s at max, {:.3g}x the {} hit, {:.2f} hits each",
                                                        p.name, trips, ratio, s.spellParts[0].name, hits));
         }

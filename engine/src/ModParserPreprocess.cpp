@@ -97,6 +97,42 @@ std::vector<std::pair<Re, std::string>> followerGearAndSentryRewrites() {
          "crimson shade summoning ratio $1"},
         {re(R"(^max crimson shade quantity is (\d+) ?\. ([+-]?[\d.]+)% additional damage for the terra cast by crimson shade$)"),
          "crimson shades: $1 at most, $2% additional damage"},
+        // Path of Flames: Raging Boil (owner, 2026-12-08): in a real fight its stacks sit at max.
+        {re(R"(^\+?([\d.]+)% additional damage (?:for the supported skill )?for [\d.]+ ?s when passing by an elite while channeling(?: the supported skill)?\. stacks up to (\d+) times?$)"),
+         "raging boil damage $1% at most $2"},
+        // Lightning Storm: Surging Thunder (owner, 2026-12-08): by each storm's own age.
+        {re(R"(^for every ([\d.]+) ?s duration(?: of the supported skill)?, ([\d.]+)% additional damage and [\d.]+% base radius\. stacks up to (\d+) times?(?:\(s\))?$)"),
+         "storm age damage $2% per $1 s, at most $3"},
+        // Voltaic Ripple: Afterwave (owner, 2026-12-08): a second ring, its Voltage a stack of its own.
+        {re(R"(^(?:the supported skill |this skill )?additionally generates an electric ring when terra charge stacks are greater than or equal to (\d+)$)"),
+         "voltaic ripple second ring at $1 terra charges"},
+        // Blazing Bullet: Fiery Blast (owner, 2026-12-08): the explosions' debuff, at its max in a fight.
+        {re(R"(^for every stack of debuff an enemy has, \+?([\d.]+)% additional hit damage dealt to that enemy by (?:the supported skill's|this skill's) explosions$)"),
+         "blazing explosion debuff hit damage $1%"},
+        // Icebound Beam: Ring Blade (owner, 2026-12-08): the volley again on a Frozen enemy, once per cooldown.
+        {re(R"(^when (?:the supported skill's |this skill's )?beam hits a frozen enemy, 1 projectile is fired immediately with a ([\d.]+) ?s cooldown(?: per enemy)?$)"),
+         "icebound beam frozen volley cooldown $1 s"},
+        // Icebound Beam: Frostbitten (owner, 2026-12-08): every Beam hit refreshes all the stacks, so at 8 while it hits.
+        {re(R"(^(?:the supported skill's )?beam inflicts 1 stacks? of debuff that lasts for [\d.]+ ?s on enemies on hit, with each stack of debuff additionally increasing the skill's damage by \+?([\d.]+)% ?\. stacks up to (\d+) times?(?:\(s\))?$)"),
+         "icebound beam debuff damage $1% at most $2"},
+        // Whirlwind Blade: Sharpen and Circling (owner, 2026-12-08); Circling's speed near you changes nothing on the dummy.
+        {re(R"(^for every ([\d.]+) ?s duration(?:'s| of (?:the supported skill's|this skill's)) projectiles, \+?([\d.]+)% additional hit damage, stacking up to (\d+) times?(?:\(s\))?$)"),
+         "blade age hit damage $2% per $1 s, at most $3"},
+        {re(R"(^when the distance between (?:the supported skill's|this skill's) projectile and the character is less than or equal to [\d.]+ ?m, -?[\d.]+% additional projectile speed$)"),
+         "whirlwind blade circling speed"},
+        // Crescent Slash: Flash, Tidewell: Undertow, Lightning Shot: Crossed Lightning (owner, 2026-12-08; rules in
+        // ModParserWholeMinions.cpp, the last inert in ModParserLine.cpp).
+        {re(R"(^the combo finisher(?: of the supported skill)? deals damage (\d+) additional times?(?:\(s\))? for every \+?([\d.]+)% attack speed\. stacks up to (\d+) times?(?:\(s\))?$)"),
+         "combo finisher repeats $1 per $2% attack speed, at most $3"},
+        {re(R"(^\+?(\d+) erupted torrents?(?:\(s\))?(?: for the supported skill)? for every (\d+) stacks? of terra charges? consumed, up to \+?(\d+)$)"),
+         "erupted torrents $1 per $2 terra charges consumed, at most $3"},
+        {re(R"(^\+?\d+ chain lightning quantity(?: for the supported skill)? for every \d+ dexterity, stacking up to \d+ times?(?:\(s\))?$)"),
+         "lightning shot bolts by dexterity"},
+        // Fire Burst: Heart of Flame and Prairie Fire (owner, 2026-12-08; rules in ModParserWholeMinions.cpp).
+        {re(R"(^when the supported skill activates spell burst, skills cast by spell burst deal \+?([\d.]+)% additional hit damage to enemies at the center for every 1 stacks?(?:\(s\))? of spell burst charges? consumed\. stacks up to (\d+) times?(?:\(s\))?$)"),
+         "spell burst center hit damage $1% per charge consumed, at most $2"},
+        {re(R"(^\+?([\d.]+)% additional hit damage for skills cast by spell burst each time spell burst is activated by the supported skill\. stacks up to (\d+) times?(?:\(s\))?$)"),
+         "spell burst chain hit damage $1% per cast, at most $2"},
         {re(R"(^additional hit damage boost per target hit by currents: ([\d.]+)%\. stacks up to (\d+) times?$)"),
          "currents target hit damage boost $1% at most $2 targets"},
         {re(R"(^this skill deals \+?([\d.]+)% additional hit damage to an enemy for every stack of slow that enemy has$)"),

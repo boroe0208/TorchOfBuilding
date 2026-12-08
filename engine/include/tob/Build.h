@@ -107,6 +107,9 @@ struct MainSkill {
         double extraPer = 0.0;    // +1 projectile per this much Projectile Quantity
         int extraCap = 0;
         double shotgunFalloffPct = 0.0;     // later projectiles hitting the same target deal (100 - this)%
+        // Whirlwind Blade: the Projectile stops on the dummy, deals damage every `stayInterval` s and is recalled after
+        // `stayDuration` s (0: not used; mechanics/Projectiles.cpp bladeStay).
+        double stayInterval = 0.0, stayDuration = 0.0;
         double condensationTime = 0.0;      // seconds; > 0 enables the unfired-bolt model
         double condensationCastSpeedEfficiency = 0.0;
         // Forking skills (Forking Thunder): a hit forks into forkProjectiles (+ Projectile Quantity, up to forkQuantityCap),

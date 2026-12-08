@@ -2724,3 +2724,236 @@ TEST_CASE("Serpent Beam: Torrent: only the Finisher bursts, by hand and by Burst
     CHECK(triggered.spellBurstsPerSecond == Approx(30.0 / 62.0));
     CHECK(triggered.dps == Approx(hand.dps * combo / (62.0 / 30.0)));
 }
+
+TEST_CASE("Fire Burst canvases: Heart of Flame per charge, Prairie Fire stacks along the burst (owner, 2026-12-08)") {
+    auto burst = [](std::initializer_list<const char*> lines) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Test Bolt";
+        build["skills"]["active"][0]["name"] = "Test Bolt";
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        return calculateMainSkillDps(loadBuild(attackData(), build));
+    };
+    const double plain = burst({}).hitDps;
+    // 2 casts a second, 2 s charge, a burst every 4 cast times: 1 plain cast a second, 0.5 bursts of N + 1 casts.
+    const char* heart = "When the supported skill activates Spell Burst, skills cast by Spell Burst deal +16% additional Hit Damage to "
+                        "enemies at the center for every 1 stack(s) of Spell Burst Charge consumed. Stacks up to 4 time(s)";
+    CHECK(burst({"+3 Max Spell Burst", heart}).hitDps == Approx(plain * (1.0 + 2.0 * 1.48) / 2.0));
+    CHECK(burst({"+5 Max Spell Burst", heart}).hitDps == Approx(plain * (1.0 + 3.0 * 1.64) / 2.0));   // 4 at most
+    // Prairie Fire (the owner's roll, +26%): the burst's casts hold 0, 1, 2, ... stacks, up to 4, as a Multistrike chain.
+    const char* prairie = "+26% additional Hit Damage for skills cast by Spell Burst each time Spell Burst is activated by the "
+                          "supported skill. Stacks up to 4 time(s)";
+    CHECK(burst({"+3 Max Spell Burst", prairie}).hitDps == Approx(plain * (1.0 + 2.0 * (1.0 + 0.26 * 6.0 / 4.0)) / 2.0));
+    CHECK(burst({"+5 Max Spell Burst", prairie}).hitDps == Approx(plain * (1.0 + 3.0 * (1.0 + 0.26 * 14.0 / 6.0)) / 2.0));
+    CHECK(burst({prairie}).hitDps == Approx(plain));   // no Spell Burst, no stacks
+}
+
+TEST_CASE("Crescent Slash: Flash and Tidewell: Undertow (owner, 2026-12-08)") {
+    // Flash: the Finisher deals damage once more for every whole +40% increased Attack Speed, up to 4 times.
+    const char* flash = "The Combo Finisher of the supported skill deals damage 1 additional time(s) for every +40% Attack Speed. "
+                        "Stacks up to 4 time(s)";
+    auto finisher = [](std::initializer_list<const char*> lines) { return componentDps(skillWith("Test Combo", lines), "combo finisher"); };
+    CHECK(finisher({"+80% Attack Speed", flash}) == Approx(finisher({"+80% Attack Speed"}) * 3.0));
+    CHECK(finisher({"+79% Attack Speed", flash}) == Approx(finisher({"+79% Attack Speed"}) * 2.0));
+    CHECK(finisher({"+300% Attack Speed", flash}) == Approx(finisher({"+300% Attack Speed"}) * 5.0));
+    // Only the increased lines count.
+    CHECK(finisher({"+80% additional Attack Speed", flash}) == Approx(finisher({"+80% additional Attack Speed"})));
+    // Undertow: +1 Torrent an eruption for every 2 Terra Charges consumed, up to +2.
+    const char* undertow = "+1 erupted Torrent(s) for the supported skill for every 2 stacks of Terra Charge consumed, up to +2";
+    auto hits = [&](double charges, bool with) {
+        return skillWith("Test Star", with ? std::initializer_list<const char*>{undertow} : std::initializer_list<const char*>{},
+                         {{"terra charges consumed", charges}}).hitsPerCast;
+    };
+    CHECK(hits(1, true) == Approx(hits(1, false)));
+    CHECK(hits(2, true) > hits(2, false));
+    CHECK(hits(4, true) > hits(2, true));
+    CHECK(hits(6, true) == Approx(hits(4, true)));
+}
+
+TEST_CASE("Whirlwind Blade: the blade stays 5 s, a hit every 8 frames; Unsheath; every blade falls off (owner's clip, 2026-12-08)") {
+    auto run = [](std::initializer_list<const char*> ring, nlohmann::json supports = nlohmann::json::array(),
+                  std::optional<bool> bug = std::nullopt) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Whirlwind Blade";
+        build["skills"]["active"] = {{{"name", "Whirlwind Blade"}, {"supports", supports}}};
+        nlohmann::json lines = nlohmann::json::array();
+        for (const char* l : ring) lines.push_back(l);
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+        BuildState st = loadBuild(gameData(), build);
+        if (bug) st.config.flags["whirlwind blade shotgun bug"] = *bug;
+        return std::pair{st.main, calculateMainSkillDps(st)};
+    };
+    const auto [card, plain] = run({});
+    CHECK(card.projectiles.stayInterval == Approx(0.25));
+    CHECK(card.projectiles.stayDuration == Approx(5.0));
+    // 0.25 s rounds up to 8 frames: 18 ticks in 5 s after the flying hit.
+    CHECK(plain.hitsPerCast == Approx(19.0));
+    // The 5 s stay, then a cast time (1 s here, no Cast Speed); Cast Speed shortens only the cast.
+    CHECK(1.0 / plain.castsPerSecond == Approx(6.0));
+    CHECK(1.0 / run({"+100% Cast Speed"}).second.castsPerSecond == Approx(5.5));
+    // Unsheath: the flying hit only.
+    const nlohmann::json unsheath = {nullptr, nullptr, nullptr, nullptr,
+                                     {{"name", "Whirlwind Blade: Unsheath (Noble)"}, {"stars", 1},
+                                      {"lines", {"+40% additional Hit Damage when the supported skill's Projectiles are flying in the air"}}}};
+    CHECK(run({}, unsheath).second.hitsPerCast == Approx(19.4));
+    // 3 blades: the flying hits 1 + 2 x 25%, every tick 3 x 25% (the clip); without the bug 1 + 2 x 25% a tick.
+    CHECK(run({"+2 Projectile Quantity"}).second.hitsPerCast == Approx(1.5 + 18 * 0.75));
+    CHECK(run({"+2 Projectile Quantity"}, nlohmann::json::array(), false).second.hitsPerCast == Approx(1.5 + 18 * 1.5));
+    // It never bursts.
+    CHECK(run({"+3 Max Spell Burst"}).second.spellBurstsPerSecond == 0.0);
+    auto canvas = [](const char* name, std::initializer_list<const char*> lines) {
+        nlohmann::json l = nlohmann::json::array();
+        for (const char* x : lines) l.push_back(x);
+        return nlohmann::json{nullptr, nullptr, nullptr, nullptr, {{"name", name}, {"stars", 1}, {"lines", l}}};
+    };
+    // Swift Slash: 0.25 + 0.05 s = 9 frames, 16 ticks; with +100% Cast Speed 0.15 s, rounded up to 5 frames: 30 ticks.
+    const nlohmann::json swift = canvas("Whirlwind Blade: Swift Slash (Noble)",
+                                        {"0.05 s Damage Interval for the supported skill's Projectiles",
+                                         "Bonuses and additional bonuses to Cast Speed are also applied to the Damage Interval of the supported skill's Projectiles"});
+    CHECK(run({}, swift).second.hitsPerCast == Approx(17.0));
+    CHECK(run({"+100% Cast Speed"}, swift).second.hitsPerCast == Approx(31.0));
+    // Sharpen: +3.5% for every 0.2 s of the blade's age, its 0.3 s flight counted, up to 25.
+    const nlohmann::json sharpen = canvas("Whirlwind Blade: Sharpen (Noble)",
+                                          {"For every 0.2s duration of the supported skill's Projectiles, +3.5% additional Hit Damage, stacking up to 25 time(s)"});
+    double worth = 1.0 + 0.035 * 1.0;   // the flying hit at 0.3 s: 1 stack
+    for (int j = 1; j <= 18; ++j) worth += 1.0 + 0.035 * std::min(25.0, std::floor((0.3 + j * 8.0 / 30.0) / 0.2 + 1e-9));
+    CHECK(run({}, sharpen).second.hitsPerCast == Approx(worth));
+    // Circling: nothing on the dummy.
+    CHECK(run({}, canvas("Whirlwind Blade: Circling (Noble)",
+                         {"When the distance between the supported skill's Projectile and the character is less than or equal to 10 m, "
+                          "-50% additional Projectile Speed"})).second.hitsPerCast == Approx(19.0));
+}
+
+TEST_CASE("Icebound Beam: Frostbitten holds its 8 stacks while the Beam hits (owner, 2026-12-08)") {
+    auto run = [](bool frostbitten, std::optional<double> stacks = std::nullopt) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Icebound Beam";
+        nlohmann::json supports = nlohmann::json::array();
+        if (frostbitten)
+            supports = {nullptr, nullptr, nullptr, nullptr,
+                        {{"name", "Icebound Beam: Frostbitten (Noble)"}, {"stars", 1},
+                         {"lines", {"The supported skill's Beam inflicts 1 stack of debuff that lasts for 1s on enemies on hit, with each "
+                                    "stack of debuff additionally increasing the skill's damage by +4.3% . Stacks up to 8 times"}}}};
+        build["skills"]["active"] = {{{"name", "Icebound Beam"}, {"supports", supports}}};
+        BuildState st = loadBuild(gameData(), build);
+        if (stacks) st.config.vars["icebound beam debuff stacks"] = *stacks;
+        return calculateMainSkillDps(st);
+    };
+    const double plain = run(false).hitDps;
+    REQUIRE(plain > 0.0);
+    // Its card's other fixed lines aside, the stacks: 8 x 4.3% while the Beam keeps hitting; Config lowers them.
+    const double full = run(true).hitDps, two = run(true, 2.0).hitDps;
+    CHECK(full / two == Approx(1.344 / 1.086));
+    CHECK(run(true, 0.0).hitDps * 1.344 == Approx(full));
+}
+
+TEST_CASE("Icebound Beam: Chilling Spike adds 4 large blades at the falloff (owner, 2026-12-08)") {
+    auto run = [](bool chilling, std::optional<double> hitting = std::nullopt) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Icebound Beam";
+        nlohmann::json supports = nlohmann::json::array();
+        if (chilling)
+            supports = {nullptr, nullptr, nullptr, nullptr,
+                        {{"name", "Icebound Beam: Chilling Spike (Noble)"}, {"stars", 1},
+                         {"lines", {"-14% additional Hit Damage for the supported skill"}}}};
+        build["skills"]["active"] = {{{"name", "Icebound Beam"}, {"supports", supports}}};
+        BuildState st = loadBuild(gameData(), build);
+        if (hitting) st.config.vars["chilling spike large blades hitting"] = *hitting;
+        return calculateMainSkillDps(st);
+    };
+    const auto plain = run(false), spike = run(true);
+    REQUIRE(plain.atMaxPartHitsPerSecond > 0.0);
+    // 2 Icy Blades a trip, 4 with the 2 large ones that hit a single dummy; channelling speed is untouched.
+    CHECK(spike.atMaxPartHitsPerSecond / plain.atMaxPartHitsPerSecond == Approx(2.0));
+    // The card's +20% and -14% aside, the large blades add 2 x 1.1 x falloff Icy Blades a trip: DPS rises past them.
+    CHECK(spike.hitDps > plain.hitDps * 1.2 * 0.86);
+    // Config sets how many hit, at most the 4 made.
+    CHECK(run(true, 0.0).atMaxPartHitsPerSecond == Approx(plain.atMaxPartHitsPerSecond));
+    CHECK(run(true, 9.0).atMaxPartHitsPerSecond / plain.atMaxPartHitsPerSecond == Approx(3.0));
+    CHECK(run(true, 0.0).hitDps < spike.hitDps);
+}
+
+TEST_CASE("Icebound Beam: Ring Blade fires the volley again on a Frozen enemy once a second (owner, 2026-12-08)") {
+    auto run = [](bool ring, bool frozen) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Icebound Beam";
+        nlohmann::json supports = nlohmann::json::array();
+        if (ring)
+            supports = {nullptr, nullptr, nullptr, nullptr,
+                        {{"name", "Icebound Beam: Ring Blade (Noble)"}, {"stars", 1},
+                         {"lines", {"-4% additional damage for the supported skill"}}}};
+        build["skills"]["active"] = {{{"name", "Icebound Beam"}, {"supports", supports}}};
+        // Frozen at 100 Frostbite Rating (the skill's own Frostbite sets the flag from the rating).
+        if (frozen)
+            build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"},
+                                      {"lines", {"Inflicts Frostbite when dealing Hit Cold Damage", "+90 to Max Frostbite Rating"}}});
+        return calculateMainSkillDps(loadBuild(gameData(), build));
+    };
+    const auto plain = run(false, false), ring = run(true, false), ringFrozen = run(true, true);
+    REQUIRE(plain.atMaxPartHitsPerSecond > 0.0);
+    // +1 Projectile Quantity: 3 blades a volley instead of 2.
+    CHECK(ring.atMaxPartHitsPerSecond / plain.atMaxPartHitsPerSecond == Approx(1.5));
+    // Frozen: one more volley a second at most (the first Beam hit past the 1 s cooldown), 3 blades each.
+    const double extraVolleys = (ringFrozen.atMaxPartHitsPerSecond - ring.atMaxPartHitsPerSecond) / 3.0;
+    CHECK(extraVolleys > 0.5);
+    CHECK(extraVolleys <= 1.0 + 1e-9);
+    CHECK(ringFrozen.hitDps > ring.hitDps);
+    // Without the support Frozen adds no volleys.
+    CHECK(run(false, true).atMaxPartHitsPerSecond == Approx(plain.atMaxPartHitsPerSecond));
+}
+
+namespace {
+// One active skill with a canvas support in the fifth slot (its saved lines given), Config vars set after loading.
+SkillDpsResult canvasRun(const char* skill, const char* support, std::vector<std::string> lines,
+                         std::map<std::string, double> vars = {}) {
+    nlohmann::json build = attackBuild(false, false);
+    build["skills"]["main"] = skill;
+    nlohmann::json supports = nlohmann::json::array();
+    if (support) supports = {nullptr, nullptr, nullptr, nullptr, {{"name", support}, {"stars", 1}, {"lines", lines}}};
+    build["skills"]["active"] = {{{"name", skill}, {"supports", supports}}};
+    BuildState st = loadBuild(gameData(), build);
+    for (const auto& [k, v] : vars) st.config.vars[k] = v;
+    return calculateMainSkillDps(st);
+}
+} // namespace
+
+TEST_CASE("Path of Flames: Raging Boil sits at its 8 stacks in a fight (owner, 2026-12-08)") {
+    const char* sup = "Path of Flames: Raging Boil (Noble)";
+    const std::vector<std::string> lines = {
+        "+8.5% additional damage for the supported skill for 2s when passing by an Elite while channeling the supported skill. "
+        "Stacks up to 8 times"};
+    const double full = canvasRun("Path of Flames", sup, lines).dps, two = canvasRun("Path of Flames", sup, lines, {{"raging boil stacks", 2.0}}).dps;
+    CHECK(full / two == Approx(1.68 / 1.17));
+}
+
+TEST_CASE("Lightning Storm: Surging Thunder counts each storm's own age (owner, 2026-12-08)") {
+    const char* sup = "Lightning Storm: Surging Thunder (Magnificent)";
+    const std::vector<std::string> lines = {"The supported skill +8% additional Cooldown Recovery Speed"};
+    const double plain = canvasRun("Lightning Storm", nullptr, {}).hitsPerCast;
+    // A 5 s storm strikes at 0, 0.5, ..., 4.5 s: 0, 2, ..., 18 steps of 0.25 s, 9 on average: +22.5%.
+    CHECK(canvasRun("Lightning Storm", sup, lines).hitsPerCast / plain == Approx(1.225));
+}
+
+TEST_CASE("Voltaic Ripple: Afterwave's second ring adds a second Voltage at 3+ Terra Charges (owner, 2026-12-08)") {
+    const char* sup = "Voltaic Ripple: Afterwave (Noble)";
+    const std::vector<std::string> lines = {"-34% additional damage for the supported skill"};
+    const double three = canvasRun("Voltaic Ripple", nullptr, {}, {{"terra charges consumed", 3.0}}).dps;
+    // The second Voltage worth 70% of one by default (the owner's clips), Config sets it.
+    CHECK(canvasRun("Voltaic Ripple", sup, lines, {{"terra charges consumed", 3.0}}).dps / three == Approx(1.7 * 0.66));
+    CHECK(canvasRun("Voltaic Ripple", sup, lines, {{"terra charges consumed", 3.0}, {"afterwave second voltage share", 1.0}}).dps /
+              three == Approx(2.0 * 0.66));
+    // Under 3 charges no second ring: only the -34%.
+    const double two = canvasRun("Voltaic Ripple", nullptr, {}, {{"terra charges consumed", 2.0}}).dps;
+    CHECK(canvasRun("Voltaic Ripple", sup, lines, {{"terra charges consumed", 2.0}}).dps / two == Approx(0.66));
+}
+
+TEST_CASE("Blazing Bullet: Fiery Blast's debuff on the Blazing Explosion, 8 stacks in a fight (owner, 2026-12-08)") {
+    const char* sup = "Blazing Bullet: Fiery Blast (Magnificent)";
+    const std::vector<std::string> lines = {
+        "-20% additional Projectile Damage for the supported skill",
+        "For every stack of debuff an enemy has, +11.0% additional Hit Damage dealt to that enemy by the supported skill's explosions"};
+    // Bomb and explosion deal the same; the debuff scales the explosion only: (1 + 1.88) / (1 + 1) at 8 stacks.
+    const double none = canvasRun("Blazing Bullet", sup, lines, {{"fiery blast debuff stacks", 0.0}}).dps;
+    CHECK(canvasRun("Blazing Bullet", sup, lines).dps / none == Approx(2.88 / 2.0));
+}

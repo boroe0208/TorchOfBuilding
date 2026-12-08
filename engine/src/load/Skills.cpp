@@ -249,6 +249,17 @@ void loadMainSkillCard(BuildState& b, const nlohmann::json& card) {
         s.sentry.weaponSpeed = std::regex_search(text, kSentryWeapon);
         if (std::regex_search(text, m, kSentryQuantity)) s.sentry.baseQuantity = std::stod(m[1].str());
     }
+    // Whirlwind Blade's level text: "It deals damage once every 0.25s", "Projectiles will be automatically recovered after
+    // 5 s" (owner's clip, 2026-12-08: the blade stops on the dummy and hits until recalled). Not Sentries' interval.
+    if (!(s.tags & bit(SkillTag::Sentry))) {
+        static const std::regex kStay(R"(it deals damage once every (\d+(?:\.\d+)?) ?s)");
+        static const std::regex kRecall(R"(projectiles will be automatically (?:recalled|recovered) after (\d+(?:\.\d+)?) ?s)");
+        std::smatch r;
+        if (std::regex_search(text, m, kStay) && std::regex_search(text, r, kRecall)) {
+            s.projectiles.stayInterval = std::stod(m[1].str());
+            s.projectiles.stayDuration = std::stod(r[1].str());
+        }
+    }
     if (static const std::regex kJumpsRepeat(R"(can jump at the same enemy repetitively)"); std::regex_search(text, kJumpsRepeat))
         s.projectiles.jumpsRepeat = true;
     // Ghost Blade Einherjar: "Upon reaching the max Multistrike Count, this attack causes an explosion": its Explosion

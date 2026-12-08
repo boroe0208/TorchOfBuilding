@@ -79,7 +79,8 @@ void CalcContext::spellBurst() {
     const bool burstBlocked = ((s.cardCooldown > 0.0 || base("SkillCooldownSet") > 0.0 || (s.autoCast && !s.triggerCanBurst) ||
                                 (s.tags & bit(SkillTag::Combo))) &&
                                !flagSet("CanActivateSpellBurst")) ||
-                              (s.tags & bit(SkillTag::Terra));
+                              (s.tags & bit(SkillTag::Terra)) ||
+                              s.projectiles.stayInterval > 0.0;   // Whirlwind Blade never bursts (owner, 2026-12-08)
     bursts = (s.tags & bit(SkillTag::Spell)) && !(s.tags & noBurst) && !tangled && !burstBlocked &&
              base("MaxSpellBurst") >= 1.0 && r.castsPerSecond > 0.0;
 }
@@ -227,10 +228,29 @@ void CalcContext::burstCasts() {
     EvalContext burstCtx = hitCtx;
     burstCtx.config = &burstCfg;
     // A burst cast's own damage lines, and its own roll ("Damage becomes Lucky" when enough charges are consumed).
-    const double burstScale = (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, burstCtx) / 100.0) /
+    double burstScale = (1.0 + db.sum(ModType::Increased, {"Damage", "HitDamage"}, burstCtx) / 100.0) /
                               (1.0 + inc / 100.0) * db.more({"Damage", "HitDamage"}, burstCtx) /
                               db.more({"Damage", "HitDamage"}, hitCtx) *
                               (baseAverage(hitCtx) > 0.0 ? baseAverage(burstCtx) / baseAverage(hitCtx) : 1.0);
+    // Prairie Fire (owner, 2026-12-08; his Fire Burst clips): a burst's casts gain a stack each, as a Multistrike chain:
+    // the first none, then 1, 2, ... up to the cap; averaged over the burst's casts.
+    double chainPer = 0.0, chainCap = 0.0;
+    for (const Mod& m : db.mods())
+        if (m.stat == "BurstChainDamage" && db.applies(m, burstCtx)) {
+            chainPer += m.value;
+            chainCap = std::max(chainCap, m.group.empty() ? 4.0 : std::stod(m.group));
+        }
+    auto chain = [&](double casts) {
+        if (chainPer <= 0.0 || casts < 1.0) return 1.0;
+        double stacks = 0.0;
+        for (int k = 0; k < static_cast<int>(casts); ++k) stacks += std::min<double>(k, chainCap);
+        return 1.0 + chainPer / 100.0 * stacks / std::floor(casts);
+    };
+    const double plainBurstScale = burstScale;
+    burstScale *= chain(r.spellBurstCasts);
+    if (chainPer > 0.0)
+        r.breakdown.add("Spell Burst", std::format("Prairie Fire: +{:g}% a stack, 0 to {:g} stacks along the burst's {:g} casts: x{:.3f} on "
+                                                   "average", chainPer, chainCap, r.spellBurstCasts, chain(r.spellBurstCasts)));
     const double normalCasts = r.castsPerSecond - r.spellBurstsPerSecond;
     castsLanding = normalCasts + r.spellBurstsPerSecond * r.spellBurstCasts;
     castDamage = normalCasts + r.spellBurstsPerSecond * r.spellBurstCasts * burstScale;
@@ -246,9 +266,10 @@ void CalcContext::burstCasts() {
     if (overloadsPerSecond > 0.0) {
         // ASSUMED: its 3x Max Spell Burst charges cast one time more, as a plain burst's do.
         const double overloadCasts = overloadsPerSecond * (kOverloadBurstMultiple * burstCharges + 1.0);
+        const double overloadScale = plainBurstScale * chain(kOverloadBurstMultiple * burstCharges + 1.0);
         castsLanding += overloadCasts;
-        castDamage += overloadCasts * burstScale;
-        if (r.castsPerSecond > 0.0) r.spellBurstExtraPerCast = overloadCasts * burstScale / r.castsPerSecond;
+        castDamage += overloadCasts * overloadScale;
+        if (r.castsPerSecond > 0.0) r.spellBurstExtraPerCast = overloadCasts * overloadScale / r.castsPerSecond;
         r.breakdown.add("Escapist", std::format("Ingenuity Overload: {:.3f} a second x {:g} casts by Spell Burst", overloadsPerSecond,
                                                 kOverloadBurstMultiple * burstCharges + 1.0));
     }

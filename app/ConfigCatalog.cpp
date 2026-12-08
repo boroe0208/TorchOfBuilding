@@ -27,6 +27,10 @@ const Row kRows[] = {
     {"fight duration", "Fight length (s, 0 = endless)", G::General, K::Number},
     {"character level", "Character level", G::General, K::Count},
     {"weakness infiltration minion bug", "Weakness Infiltration minion bug", G::General, K::Flag},
+    {"whirlwind blade shotgun bug", "Whirlwind Blade Shotgun bug (every blade falls off)", G::General, K::Flag},
+    {"whirlwind blade flying time", "Whirlwind Blade flight to the dummy (s)", G::General, K::Number},
+    {"chilling spike large blades hitting", "Chilling Spike large blades hitting the dummy", G::General, K::Count},
+    {"afterwave second voltage share", "Afterwave second Voltage's share of one (0-1)", G::General, K::Number},
     {"cast spread frames", "Frames between Tangle casts", G::General, K::Count, true},
 
     // You, in combat

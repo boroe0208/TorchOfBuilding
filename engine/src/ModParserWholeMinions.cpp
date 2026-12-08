@@ -1167,6 +1167,154 @@ TOB_NOINLINE void addQuickSupportRules2(std::vector<Rule>& r) {
                          out.push_back(make("ChainsMerge", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
+    // Activation Medium: Burst Activation: "-40% Movement Speed for 2 s when the supported skill activates Spell Burst"
+    // (owner, 2026-12-08): always on, added with the other Movement Speed lines, while the build has Spell Burst.
+    r.push_back(Rule{re(R"(^(-?[\d.]+)% movement speed for [\d.]+ ?s when the supported skill activates spell burst$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("MovementSpeed", ModType::Increased, std::stod(m[1].str()));
+                         Condition c;
+                         c.var = "max spell burst";
+                         c.atLeast = 1.0;
+                         mod.conditions.push_back(c);
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Whirlwind Blade: Unsheath: "+40% additional Hit Damage when the supported skill's Projectiles are flying in the air":
+    // the blade's first hit only, before it stops on the dummy (owner, 2026-12-08; bladeStay in Projectiles.cpp).
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% additional hit damage when (?:the supported skill's |this skill's )?projectiles are flying in the air$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("FlyingHitDamage", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Whirlwind Blade: Swift Slash: "0.05 s Damage Interval for the supported skill's Projectiles" adds to the card's
+    // 0.25 s, and "Bonuses and additional bonuses to Cast Speed are also applied to the Damage Interval" (owner, 2026-12-08).
+    r.push_back(Rule{re(R"(^\+?([\d.]+) ?s damage interval(?:'s| for (?:the supported skill's|this skill's)) projectiles$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("BladeIntervalAdd", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^bonuses and additional bonuses to cast speed are also applied to the damage interval(?:'s| of (?:the supported skill's|this skill's)) projectiles$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("BladeIntervalCastSpeed", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // Whirlwind Blade: Sharpen: "+3.5% additional Hit Damage for every 0.2 s duration of the Projectiles, stacking up to 25
+    // times": each hit by the blade's age, its flight counted (owner, 2026-12-08). Step and cap in the group.
+    r.push_back(Rule{re(R"(^blade age hit damage ([\d.]+)% per ([\d.]+) ?s, at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("BladeAgeDamage", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].str() + "/" + m[3].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Icebound Beam: Frostbitten: +X% additional damage a stack, at its max unless Config "icebound beam debuff stacks".
+    r.push_back(Rule{re(R"(^icebound beam debuff damage ([\d.]+)% at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("Damage", ModType::Additional, std::stod(m[1].str()));
+                         PerStat per{"icebound beam debuff stacks", 1.0};
+                         per.maxStacks = std::stod(m[2].str());
+                         per.maxSteps = std::stod(m[2].str());
+                         mod.per = per;
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Path of Flames: Raging Boil: +X% additional damage a stack, at its max unless Config "raging boil stacks".
+    r.push_back(Rule{re(R"(^raging boil damage ([\d.]+)% at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("Damage", ModType::Additional, std::stod(m[1].str()));
+                         PerStat per{"raging boil stacks", 1.0};
+                         per.maxStacks = std::stod(m[2].str());
+                         per.maxSteps = std::stod(m[2].str());
+                         mod.per = per;
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Lightning Storm: Surging Thunder: +X% additional damage per S s of a storm's age, at most N steps
+    // (CalcContext::stormAge).
+    r.push_back(Rule{re(R"(^storm age damage ([\d.]+)% per ([\d.]+) s, at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("StormAgeDamage", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].str() + "/" + m[3].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Voltaic Ripple: Afterwave: a second ring at N+ Terra Charges (CalcContext::secondRing, Ailments.cpp).
+    r.push_back(Rule{re(R"(^voltaic ripple second ring at (\d+) terra charges$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("SecondRingAtCharges", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Blazing Bullet: Fiery Blast: +X% additional Hit Damage for the Blazing Explosion a debuff stack, at its max (8)
+    // unless Config "fiery blast debuff stacks".
+    r.push_back(Rule{re(R"(^blazing explosion debuff hit damage ([\d.]+)%$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("BlazingExplosionDamage", ModType::Additional, std::stod(m[1].str()));
+                         PerStat per{"fiery blast debuff stacks", 1.0};
+                         per.maxStacks = 8.0;
+                         per.maxSteps = 8.0;
+                         mod.per = per;
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Icebound Beam: Ring Blade (owner, 2026-12-08): a Beam hit on a Frozen enemy fires the Icy Blade volley again, at
+    // most once per cooldown; the volley is the at-max one (first blade in full, the rest at the falloff).
+    r.push_back(Rule{re(R"(^icebound beam frozen volley cooldown ([\d.]+) s$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("FrozenVolleyCooldown", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Icebound Beam: Chilling Spike: N more large Icy Blades a trip at X% of the Icy Blade's base damage. ASSUMED: after the first
+    // Icy Blade they take the Shotgun falloff, as the normal blades do (owner, 2026-12-08: the first hits in full).
+    r.push_back(Rule{re(R"(^at max channeled stacks, generates (\d+) additional large icy blade projectiles that always penetrate and deal ([\d.]+)% of base icy blade projectile damage$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("AtMaxExtraBlades", ModType::Base, std::stod(m[1].str())));
+                         out.push_back(make("AtMaxExtraBladeDamage", ModType::Base, std::stod(m[2].str())));
+                         return true;
+                     }});
+    // Crescent Slash: Flash: "The Combo Finisher deals damage 1 additional time for every +40% Attack Speed. Stacks up to 4
+    // times" (owner, 2026-12-08): the increased Attack Speed lines only, in whole 40%s; a repeat, as Soaring's.
+    r.push_back(Rule{re(R"(^combo finisher repeats ([\d.]+) per ([\d.]+)% attack speed, at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("ComboFinisherRepeat", ModType::Base, std::stod(m[1].str()));
+                         PerStat per{"attack speed", std::stod(m[2].str())};
+                         per.maxSteps = std::stod(m[3].str());
+                         mod.per = per;
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Tidewell: Undertow: "+1 erupted Torrent for every 2 stacks of Terra Charge consumed, up to +2" (owner, 2026-12-08:
+    // they hit as the card's Torrents do, with its Shotgun Effect); projectileCount in Projectiles.cpp.
+    r.push_back(Rule{re(R"(^erupted torrents ([\d.]+) per ([\d.]+) terra charges consumed, at most ([\d.]+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("EruptionHitsAdd", ModType::Base, std::stod(m[1].str()));
+                         PerStat per{"terra charges consumed", std::stod(m[2].str())};
+                         per.maxSteps = std::stod(m[3].str()) / std::stod(m[1].str());
+                         mod.per = per;
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Fire Burst: Heart of Flame: "+16% additional Hit Damage to enemies at the center for every 1 stack of Spell Burst
+    // Charge consumed. Stacks up to 4 times", on skills cast by Spell Burst; the dummy is at the center (owner, 2026-12-08).
+    r.push_back(Rule{re(R"(^spell burst center hit damage ([\d.]+)% per charge consumed, at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("HitDamage", ModType::Additional, std::stod(m[1].str()));
+                         PerStat per{"max spell burst", 1.0};
+                         per.maxSteps = std::stod(m[2].str());
+                         mod.per = per;
+                         mod.conditions.push_back({"cast by spell burst"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Fire Burst: Prairie Fire: "+30% additional Hit Damage for skills cast by Spell Burst each time Spell Burst is
+    // activated by the supported skill. Stacks up to 4 times": a stack for each cast of the burst before it, as a
+    // Multistrike chain (owner, 2026-12-08: 0, 1, 2, 3, 4, 4, ...); burstCasts in SpellBurst.cpp. The cap is the group.
+    r.push_back(Rule{re(R"(^spell burst chain hit damage ([\d.]+)% per cast, at most (\d+)$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("BurstChainDamage", ModType::Base, std::stod(m[1].str()));
+                         mod.group = m[2].str();
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Inexhaustible Barrage: Landslide: each wave's chance of one more, which does not repeat (barrageWaveBonus).
     r.push_back(Rule{re(R"(^there is a ([\d.]+)% chance to replenish 1 barrage wave after each barrage wave(?: of the supported skill)?(?: while using a cannon)?(?:\n|\s)?(?:the replenished barrage wave will not trigger this effect)?$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {

@@ -567,6 +567,8 @@ struct CalcContext {
     void projectileCount();
     double multipleDamageNow();   // Double / Triple / Quadruple Damage under the current Config (a combo stage's)
     void projectileHits();
+    void bladeStay();
+    void stormAge();
     double recalledPasses();
     void forkingThunder();
     void moonblades();

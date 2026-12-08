@@ -27,6 +27,16 @@ const std::vector<Re>& inertPatterns() {
            R"(skill cost|minion|minions|barrier|defense|xp|avoid|immune|regenerates|restores|blessing duration|)"
            R"(parabolic|knockback|movement distance|refractions?|blind|slow|max charges|damage over time taken|damage taken|crowd control|ailment duration|)"
            R"(beam length|spirit magi|spirit magi's|harmonious field)\b)"),
+        // Lightning Shot: Crossed Lightning's extra bolts do nothing on the dummy (owner, 2026-12-08).
+        re(R"(^lightning shot bolts by dexterity$)"),
+        re(R"(^whirlwind blade circling speed$)"),
+        // Path of Flames: Raging Boil's interval per Elite; Blazing Bullet: Fiery Blast's debuff itself (its damage line
+        // counts the stacks): nothing more on the dummy (owner, 2026-12-08).
+        re(R"(^the effect has a [\d.]+ ?s interval against the same target\. the interval refreshes immediately when you are [\d.]+ ?m away from the target$)"),
+        re(R"(^when (?:the supported skill's|this skill's) explosions hit, they inflict 1 stack of debuff that lasts for [\d.]+ ?s(?: and)?(?: stacks up to \d+ times?(?:\(s\))?)?$)"),
+        // Icebound Beam: Ring Blade: the at-max Icy Blades fly from the Beam's hit spot instead; the same volley on the
+        // dummy (owner, 2026-12-08).
+        re(R"(^at max channeled stacks, the supported skill fires a circular icy blade projectile at the location where the skill's beam hits an enemy; this blade always penetrates$)"),
         re(R"(^(homing frost bolt:|removes the effect when no longer standing still|)"
            R"(deals \d+-\d+ |generates \d+ additional|base condensation time|cast speed affects|)"
            R"(this skill's shotgun effect|casts the skill|casts this skill|lasts \d|activates the aura|supports |)"

@@ -886,6 +886,18 @@ TOB_NOINLINE void CalcContext::addAilments(double hitsPerSec, double flatAddedAv
         }
         // Damage over time that lasts a while after each cast (Melting Strike's 1 s): up that share of the time.
         if (s.dotDuration > 0.0) v *= std::min(1.0, r.castsPerSecond * s.dotDuration);
+        // Voltaic Ripple: Afterwave (owner, 2026-12-08): a cast consuming N+ Terra Charges makes a second ring, whose
+        // Voltage is a stack of its own with its own duration. It overlaps the first only as far as the ring's movement
+        // lets it: the owner's clips (2026-12-08_2244 plain, _2254 Afterwave) read ~1.1x with the card's -34%, so the
+        // second stack is worth ~70% of a Voltage; Config "afterwave second voltage share" sets it. ASSUMED: by the
+        // average charges consumed a cast.
+        if (const double ringAt = base("SecondRingAtCharges");
+            ringAt > 0.0 && cfg.varOr("terra charges consumed", 0.0) >= ringAt - 1e-9) {
+            const double share = std::clamp(cfg.varOr("afterwave second voltage share", 0.7), 0.0, 1.0);
+            v *= 1.0 + share;
+            r.breakdown.add("Damage over time", std::format("Afterwave: a second ring at {:g}+ Terra Charges, its Voltage "
+                                                            "worth {:.0f}% of one: x{:.2f}", ringAt, share * 100.0, 1.0 + share));
+        }
         if (s.damageType != DamageType::Physical)
             v *= 1.0 - (enemyRes(db, dotCtx)) / 100.0;
         r.ailments.push_back({s.name, v, 1.0, s.dotPerSecond});

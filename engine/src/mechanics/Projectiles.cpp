@@ -22,8 +22,9 @@ void CalcContext::projectileCount() {
     double fired = s.projectiles.base;
     // Eruption skills: the hits of one eruption ("Each wave rains down 3 Comet(s)"). Fallen Star's Comets fall anywhere in
     // the Terra, so 1-3 land on the dummy (owner's clip); Config "projectiles hitting the dummy" lowers it.
+    // Tidewell: Undertow adds Torrents to each eruption (owner, 2026-12-08).
     if (s.terra.eruptionHits > 0.0)
-        fired = s.terra.eruptionHits;
+        fired = s.terra.eruptionHits + std::max(0.0, base("EruptionHitsAdd"));
     else if (s.projectiles.extraPer > 0)
         fired += std::min<double>(s.projectiles.extraCap, std::floor(base("ProjectileQuantity") / s.projectiles.extraPer));
     else if (s.projectiles.quantityApplies || s.projectiles.componentQuantity)
@@ -228,6 +229,75 @@ void CalcContext::starfall() {
     r.hitsPerCast += worth;
     r.breakdown.add("Speed", std::format("Starfall: {:g} Comet hits a wave, a giant Comet (2 hits) every {:g} Charges: +{:.3f} hits' worth",
                                          projectiles, charges, worth));
+}
+
+// Whirlwind Blade (owner's clip, 2026-12-08): each cast's blades hit the dummy once on the way (the cast's hits as worked
+// out, Unsheath's "+X% additional Hit Damage when the Projectiles are flying" on these only), then stop on it and hit every
+// card interval, rounded up to whole 1/30 s frames (0.25 s -> 8 frames: 16 video frames in the clip), until recalled after
+// the card's 5 s; the next cast comes a cast time later. With 2 or more blades every blade's tick takes the Shotgun falloff,
+// the first too (the clip's 3 blades: about 25% each; the owner: maybe a game bug, Config "whirlwind blade shotgun bug").
+// ASSUMED: no hit on the way back.
+// Lightning Storm: Surging Thunder (owner, 2026-12-08): "+X% additional damage for every S s duration, stacks up to N"
+// counts each storm's own age, from 0 at its cast. A storm strikes every 0.5 s for its 5 s (its card), Skill Duration
+// lengthening it; its strikes' bonus is averaged. ASSUMED: the first strike lands at the cast (age 0).
+void CalcContext::stormAge() {
+    if (s.name != "Lightning Storm") return;
+    double per = 0.0, step = 0.0, cap = 0.0;
+    for (const Mod& m : db.mods()) {
+        if (m.stat != "StormAgeDamage" || !db.applies(m, ctx)) continue;
+        const auto slash = m.group.find('/');
+        if (slash == std::string::npos) continue;
+        per += m.value;
+        step = std::stod(m.group.substr(0, slash));
+        cap = std::stod(m.group.substr(slash + 1));
+    }
+    if (per <= 0.0 || step <= 0.0) return;
+    constexpr double kStrikeEvery = 0.5, kLasts = 5.0;
+    const double lasts = kLasts * std::max(0.0, 1.0 + db.sum(ModType::Increased, {"SkillEffectDuration"}, ctx) / 100.0);
+    double sum = 0.0;
+    int strikes = 0;
+    for (double age = 0.0; age < lasts - 1e-9; age += kStrikeEvery, ++strikes)
+        sum += 1.0 + per / 100.0 * std::min(cap, std::floor(age / step + 1e-9));
+    if (strikes == 0) return;
+    const double factor = sum / strikes;
+    r.hitsPerCast *= factor;
+    r.breakdown.add("Hits", std::format("Surging Thunder: x{:.3f}, averaged over a {:.2f} s storm's {} strikes", factor, lasts,
+                                        strikes));
+}
+
+void CalcContext::bladeStay() {
+    const double interval = s.projectiles.stayInterval, stay = s.projectiles.stayDuration;
+    if (interval <= 0.0 || stay <= 0.0 || r.castsPerSecond <= 0.0) return;
+    constexpr double kFrame = 1.0 / 30.0;
+    // Swift Slash (owner, 2026-12-08): its seconds add to the card's interval, then Cast Speed (increased and additional)
+    // shortens it.
+    double raw = interval + std::max(0.0, base("BladeIntervalAdd"));
+    if (flagSet("BladeIntervalCastSpeed")) raw /= (1.0 + castInc / 100.0) * castMore;
+    const double tick = std::max(kFrame, std::ceil(raw / kFrame - 1e-6) * kFrame);
+    const double ticks = std::floor(stay / tick + 1e-9);
+    const bool bug = !cfg.flags.contains("whirlwind blade shotgun bug") || cfg.flag("whirlwind blade shotgun bug");
+    const double perTick = projectiles >= 2.0 && shotgunOn && bug ? projectiles * laterHit : r.hitsPerCast;
+    // Sharpen (owner, 2026-12-08): each hit by the blade's age, its flight counted (Config "whirlwind blade flying time",
+    // 0.3 s from the owner's clip: 15-18 frames from leaving him to the first hit).
+    auto aged = [&](double age) {
+        double bonus = 0.0;
+        for (const Mod& m : db.mods()) {
+            if (m.stat != "BladeAgeDamage" || !db.applies(m, ctx)) continue;
+            const auto slash = m.group.find('/');
+            const double step = std::stod(m.group.substr(0, slash)), cap = std::stod(m.group.substr(slash + 1));
+            bonus += m.value * std::min(cap, std::floor(age / step + 1e-9));
+        }
+        return 1.0 + bonus / 100.0;
+    };
+    const double flight = cfg.varOr("whirlwind blade flying time", 0.3);
+    double tickWorth = 0.0;
+    for (int j = 1; j <= static_cast<int>(ticks); ++j) tickWorth += aged(flight + j * tick);
+    const double flying = r.hitsPerCast * (1.0 + std::max(0.0, base("FlyingHitDamage")) / 100.0) * aged(flight);
+    r.hitsPerCast = flying + tickWorth * perTick;
+    r.castsPerSecond = 1.0 / (stay + 1.0 / r.castsPerSecond);
+    r.breakdown.add("Speed", std::format("Blades stay {:g} s on the dummy, hitting every {:.3f} s: 1 + {:g} hits ({:.3g} worth a tick), a "
+                                         "cast every {:.3f} s",
+                                         stay, tick, ticks, perTick, 1.0 / r.castsPerSecond));
 }
 
 void CalcContext::projectileHits() {

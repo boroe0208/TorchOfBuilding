@@ -981,8 +981,11 @@ void CalcContext::attackParts() {
     // Hammer of Ash: Upheaval: "+X% additional Hit Damage for the explosions of the supported skill's Projectiles", the
     // Embers' explosion part only.
     const double emberExplosion = db.more({"EmberExplosionDamage"}, ctx);
+    // Blazing Bullet: Fiery Blast (owner, 2026-12-08): the debuff's additional Hit Damage, the Blazing Explosion only.
+    const double blazingExplosion = db.more({"BlazingExplosionDamage"}, ctx);
     auto partScale = [&](const std::string& name) {
         if (name == s.chainEndComponent) return detonation;
+        if (name == "blazing explosion") return blazingExplosion;
         if (!slashStrike) return name == "explosion" ? emberExplosion : 1.0;
         // Icy Blade: Quick Freeze (owner, 2026-12-08): "+X% additional Hit Damage" for the explosions while the dummy is Frozen.
         if (name == "explosion") return steepScale * db.more({"SteepExplosionDamage"}, ctx);
