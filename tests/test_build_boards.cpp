@@ -223,6 +223,45 @@ TEST_CASE("A belt's Blending Ritual does not stack with the same core talent") {
     CHECK(calculateMainSkillDps(b).dps == Approx(3.920e12).epsilon(0.005));
 }
 
+// Issue #16: Magnus' Mindflame's "[True Flame] When an enemy is Ignited, ..." line is the True Flame core talent (its
+// text word for word, tlidb), so with True Flame on a talent page it adds nothing and is listed as inactive, as a
+// Blending Ritual (it read 130% of Affliction's bonus before). A Corroded one's joined "+100% Skill Area" stays.
+TEST_CASE("A legendary line labelled with a core talent does not stack with the talent") {
+    const std::string trueFlame = "[True Flame] When an enemy is Ignited, 65% of the additional bonus to Damage Over Time "
+                                  "taken from Affliction is also applied to your Fire Hit Damage";
+    auto load = [&](bool onTree, const std::string& line) {
+        std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Mia_Sage_2.json");
+        nlohmann::json build = nlohmann::json::parse(in);
+        for (auto& page : build["talents"])
+            if (page["board"] == "Warlord") page["core"] = onTree ? nlohmann::json::array({"True Flame"}) : nlohmann::json::array();
+        for (auto& item : build["items"])
+            if (item["slot"] == "Amulet") item["lines"].push_back(line);
+        return loadBuild(gameData(), build);
+    };
+    auto share = [](const BuildState& b) {
+        const EvalContext ctx{0, 0, &b.config, "", nullptr};
+        return b.mods.sum(ModType::Base, {"AfflictionToFireHit"}, ctx);
+    };
+    auto inactive = [](const BuildState& b) {
+        return std::ranges::count_if(b.lines, [](const LineReport& l) {
+            return l.source.starts_with("Gear: Amulet") && l.error == "inactive: core talent True Flame already in effect "
+                                                                      "(core talents do not stack)";
+        });
+    };
+    const BuildState both = load(true, trueFlame);
+    CHECK(share(both) == Approx(65.0));
+    CHECK(inactive(both) == 1);
+    const BuildState gearOnly = load(false, trueFlame);
+    CHECK(share(gearOnly) == Approx(65.0));
+    CHECK(inactive(gearOnly) == 0);
+    const BuildState corroded = load(true, trueFlame + " | +100% Skill Area");
+    CHECK(share(corroded) == Approx(65.0));
+    CHECK(inactive(corroded) == 1);
+    const EvalContext ctx{0, 0, &corroded.config, "", nullptr};
+    CHECK(corroded.mods.sum(ModType::Increased, {"SkillArea"}, ctx) - both.mods.sum(ModType::Increased, {"SkillArea"}, ctx) ==
+          Approx(100.0));
+}
+
 TEST_CASE("Blends and core talents: Very Lucky, Transition, Impermanence, two-handed base damage, Play Safe") {
     // Thrice Lucky (tlidb hover: "Roll damage three times and take the most favorable result"): 0-300 averages 225.
     const double spark = skillWith("Test Spark", {}).averageHit;

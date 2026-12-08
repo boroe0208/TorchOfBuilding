@@ -191,8 +191,10 @@ void LoadContext::wornGear() {
         const std::string blend = item.value("craft", nlohmann::json::object())
                                       .value("blending", nlohmann::json::object())
                                       .value("text", "");
+        std::string blendCore;
         if (blend.starts_with("[") && blend.find(']') != std::string::npos) {
             const std::string core = blend.substr(1, blend.find(']') - 1);
+            blendCore = core;
             const auto& all = arr(item, "lines");
             for (std::size_t i = 0; i < all.size(); ++i)
                 if (all[i].get<std::string>().starts_with("[" + core + "]") && data.coreTalent(core) &&
@@ -227,10 +229,25 @@ void LoadContext::wornGear() {
                 continue;
             }
             ++index;
+            // A legendary line labelled with a core talent and carrying its text ("[True Flame] When an enemy is
+            // Ignited, ..." on Magnus' Mindflame, issue #16) is that core talent, as a belt's Blending Ritual: it drops
+            // out when the talent is already in effect (core talents do not stack). Parts joined on after it (" | ")
+            // are the item's own and stay. A Blending Ritual's labelled line was settled above.
+            std::string labelled = l.get<std::string>();
+            if (labelled.starts_with("[") && labelled.find("] ") != std::string::npos) {
+                const std::string core = labelled.substr(1, labelled.find("] ") - 1);
+                if (core != blendCore && data.coreTalent(core) && !firstCore(b, core, source, false)) {
+                    const std::size_t bar = labelled.find(" | ");
+                    b.lines.push_back({source, labelled.substr(0, bar), true, true,
+                                       "inactive: core talent " + core + " already in effect (core talents do not stack)"});
+                    if (bar == std::string::npos) continue;
+                    labelled = labelled.substr(bar + 3);
+                }
+            }
             // A Corroded Pantheon's Elegy names its Dirge and adds a line after it ("God of War's Dirge +18% additional
             // damage on Critical Strike", as the game log has it): the Dirge's lines, then that line.
             static const std::regex kDirgeAndLine(R"(^(.+?'s Dirge) (.+)$)");
-            const std::string text = l.get<std::string>();
+            const std::string text = labelled;
             std::smatch dm;
             nlohmann::json expanded = nlohmann::json::array();
             if (const nlohmann::json* k = data.keystone(text)) {
@@ -248,7 +265,7 @@ void LoadContext::wornGear() {
                 expanded = *data.keystone(text.substr(0, bar));
                 expanded.push_back(text.substr(bar + 3));
             } else {
-                expanded.push_back(l);
+                expanded.push_back(labelled);
             }
             // "... when equipped in the right Ring slot" (Folklore of Locking Fingers): only in that slot. ASSUMED: Ring 1
             // is the left ring and Ring 2 the right (two plain "Ring" slots: the first is the left).
