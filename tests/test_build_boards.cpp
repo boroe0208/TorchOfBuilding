@@ -223,6 +223,29 @@ TEST_CASE("A belt's Blending Ritual does not stack with the same core talent") {
     CHECK(calculateMainSkillDps(b).dps == Approx(3.920e12).epsilon(0.005));
 }
 
+// Fueling (Warlord core talent, issue #17): "The Fire Resistance of enemies within 10m is fixed at 0", read like Ice
+// to Blaze's "fixed at" (owner, 2026-11-10): the dummy's own resistance and "-X% Resistance" cuts on it do nothing, your
+// own Penetration still lowers it below 0. Mia's Sage build deals Fire.
+TEST_CASE("Fueling fixes the enemy's Fire Resistance at 0; your Penetration still counts") {
+    std::ifstream in(std::string(TOB_DATA_DIR) + "/builds/Mia_Sage_2.json");
+    const nlohmann::json mia = nlohmann::json::parse(in);
+    auto run = [&](bool fueling, double res, std::initializer_list<const char*> lines = {}) {
+        nlohmann::json b = mia;
+        for (auto& page : b["talents"])
+            if (page["board"] == "Warlord" && fueling) page["core"] = {"Fueling"};
+        b["config"]["enemy"]["resistance"] = res;
+        for (const char* l : lines) b["extra_lines"].push_back(l);
+        return calculateMainSkillDps(loadBuild(gameData(), b)).dps;
+    };
+    const double none = run(false, 30), fixed = run(true, 30);
+    CHECK(fixed > none * 1.05);
+    CHECK(run(true, 60) == Approx(fixed));
+    CHECK(run(true, 0) == Approx(fixed));
+    CHECK(run(true, 30, {"-35% Elemental Resistance for enemies within 20m"}) == Approx(fixed));
+    CHECK(run(false, 30, {"-35% Elemental Resistance for enemies within 20m"}) > none);
+    CHECK(run(true, 30, {"+20% Fire Penetration"}) > fixed * 1.05);
+}
+
 TEST_CASE("Blends and core talents: Very Lucky, Transition, Impermanence, two-handed base damage, Play Safe") {
     // Thrice Lucky (tlidb hover: "Roll damage three times and take the most favorable result"): 0-300 averages 225.
     const double spark = skillWith("Test Spark", {}).averageHit;

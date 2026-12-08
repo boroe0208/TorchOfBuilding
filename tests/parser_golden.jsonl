@@ -3524,6 +3524,7 @@
 {"in":"The Combo Finisher of the supported skill can burst","mods":[{"stat":"FinisherCanBurst","type":"Flag","value":1.0}],"ok":true,"supportScoped":true}
 {"in":"The Critical Strike Rating is fixed at 600 for the Weapon","mods":[{"stat":"WeaponFixedCritRating","type":"Base","value":600.0}],"ok":true}
 {"in":"The Effect and Duration of Overload are refreshed when a Minion that already has Overload gains Overload again","inert":true,"ok":true}
+{"in":"The Fire Resistance of enemies within 10m is fixed at 0","mods":[{"damageTypes":2,"stat":"EnemyResistanceFixed","type":"Base","value":0.0}],"ok":true}
 {"in":"The Follower and allies have Spell Aggression","mods":[{"stat":"GainSpellAggression","type":"Flag","value":1.0}],"ok":true}
 {"in":"The Follower and nearby allies gain Hasten for 4s when casting this skill","mods":[{"stat":"Hasten","type":"Flag","value":1.0}],"ok":true}
 {"in":"The Ice Sentry grants Euphoria to the character:","inert":true,"ok":true}
