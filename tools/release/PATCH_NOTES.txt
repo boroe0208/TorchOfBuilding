@@ -1,6 +1,24 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.7-alpha
+------------
+Hero tab
+- Each picked trait's hover card (and the Summary's trait chips) shows the build's DPS change without that trait,
+  taking along the picks that depend on it.
+
+Calculation
+- Fueling (Warlord core talent) fixes the enemy's Fire Resistance at 0: the enemy's resistance and -Resistance
+  cuts do nothing, your Penetration still lowers it.
+- Lines that gain Fervor Rating (Attack Focus and others) add Rating only when the build has Fervor; they no longer
+  give Fervor on their own.
+- A legendary's core talent line (Magnus' Mindflame's True Flame) doesn't stack with the same core talent on a
+  talent page; the repeat is listed as inactive.
+
+Crafter
+- False God's Skin's random lines can roll the same option more than once (2x Dexterity and so on).
+- Options another line already holds (Pantheon's Elegy's Dirges) show greyed out on every theme.
+
 0.12.6-alpha
 ------------
 Calculation
