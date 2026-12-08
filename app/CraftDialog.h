@@ -4,6 +4,8 @@
 #include <QString>
 
 #include <functional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -39,6 +41,11 @@ std::string legendaryLineText(const nlohmann::json& line, int tier);
 // a Scepter's Intelligence T8-T12) to gear_types.json's prefixes and suffixes, by gear type. Rows with "crafted": false
 // (the tiers past T7) stay off the crafting board's ranges and Tier: list.
 void addAffixTiers(nlohmann::json& gearTypes, const nlohmann::json& tiers);
+
+struct CraftData;
+// A worn item's CraftDialog::lineSections, or null when it has no craft block or the Crafter does not give its lines
+// back as saved (an item from elsewhere).
+nlohmann::json craftLineSections(const CraftData& data, const nlohmann::json& item);
 
 struct CraftData {
     nlohmann::json gearTypes;
@@ -98,6 +105,10 @@ class CraftDialog : public QDialog {
 public:
     CraftDialog(const CraftData& data, const QString& slot, nlohmann::json item, QWidget* parent = nullptr);
     nlohmann::json item() const;
+    // One {section, at} per line of item()'s "lines": implicit, legendary, choice, mutation, aember (a legendary's);
+    // base (the base type's own lines), base_affix, prefix, suffix, graft (Vorax); blending, tower. `at` is the entry's
+    // place in the craft block's list of that section, the base type's line for base.
+    nlohmann::json lineSections() const;
 
     // The DPS strip under the board: the build's DPS with the item as edited worn in `slot`, against the build as it is,
     // updated as the item changes (debounced, worked out on a worker thread). Without one (the self-check's standalone
@@ -199,6 +210,7 @@ private:
     void loadCraft(const nlohmann::json& craft);
     nlohmann::json craftJson(bool keepEmptyRows = false) const;
     QStringList resolvedLines() const;
+    std::vector<std::pair<QString, std::pair<std::string, int>>> resolvedParts() const;   // each line with its section
 
     const CraftData& data_;
     QString slot_;

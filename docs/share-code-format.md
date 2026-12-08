@@ -125,7 +125,30 @@ no id, or with several to choose from, is `null` (never a guess). The ids are tl
 | `pactspirits` | One entry per Pactspirit slot: its `id` and `fates`, each Fate's id by point. |
 | `talents` | One entry per page (`null` for an empty page): the board's `id` (the game's career id: gods 1-6, professions god × 10 + 1-4), the chosen `core` talents' ids, and each allocated talent as `[column, row, id]`. The prism's and Inverse Image's own cells and the cells an Inverse Image mirrors are left out. With Prophecy of Revelation, the fourth page's Legendary Medium talents are their Prophecy versions, whose ids end `01`. |
 | `slates` | One entry per slate, in the build's order: `talents`, the ids of a god slate's or Nether King's Divinity's `fixed` then `branded` talents, or of a legendary slate's `mods` then a Pedigree of Gods' `core_talents`. A Sparks slate copies its neighbours' and is `null`. |
-| `items` | Each worn item: its `slot`, its `base` id and, for a legendary, its `legendary` id. A crafted or Vorax item also has `prefixes` and `suffixes`, one id per affix in the order of its `craft` block. A legendary also has `lines`, one id per line of the item's `lines`. |
+| `items` | Each worn item: its `slot`, its `base` id and, for a legendary, its `legendary` id. A crafted or Vorax item also has `prefixes` and `suffixes`, one id per affix in the order of its `craft` block. A legendary also has `lines`, one id per line of the item's `lines`. From the release after 0.12.5, `sections` (below). |
+
+**Where each item line comes from: `sections`.** One `{"section", "at"}` per line of the item's `lines`, in the same
+order, so a reader can place every line without matching text:
+
+| `section` | The line is | `at` |
+|---|---|---|
+| `base` | the base type's own line (`gear_types.json` bases' `lines`), e.g. a weapon's damage, Critical Strike Rating and Attack Speed | the base type's line |
+| `base_affix` | a base affix | its place in `craft.base_affixes` |
+| `prefix`, `suffix` | a crafted or Vorax affix | its place in `craft.prefixes` / `craft.suffixes` |
+| `graft` | a Vorax limb's Organ Graft | its place in `craft.organ.lines` |
+| `implicit` | a legendary's implicit (its base's line) | its place among them |
+| `legendary` | a legendary's fixed line | its place in `craft.legendary.lines` |
+| `choice` | a legendary's random line | its place in `craft.legendary.choices` |
+| `mutation`, `aember` | a Mutation's or First Aember's Corrosion Base line | 0 / its place in `craft.legendary.aember` |
+| `blending`, `tower` | the Blending or TOWER Sequence line | 0 |
+
+An affix that makes several lines (`" \| "` in its text) gives each the same entry. `sections` is `null` for an item
+the app cannot place: one with no `craft` block, or whose `lines` are not what the app's Crafter makes of its `craft`
+block (edited by hand or by another tool).
+
+A weapon's base lines stay out of `craft.base_affixes`, and `values` keeps one number per range of the affix's text:
+both are what the app reads back when it opens the item (base affixes are the ones rolled on the item; a fixed-number
+affix such as T8 "Adds 2 - 2 Cold Damage to the gear" has no range, so no values). `sections` places those lines.
 
 **Gear affix ids.** A crafted affix's id is its `family` × 100 + its tier, with T0+ as 80 (`140320602` is family
 1403206 at T2); tlidb's ids follow this for 9,718 of its 9,731 gear affix rows, and the game log writes the same ids.

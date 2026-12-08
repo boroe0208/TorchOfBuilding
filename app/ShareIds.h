@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -29,6 +30,10 @@ public:
 
     // One loadout's ids (a build as tob::loadoutBuild gives it).
     nlohmann::json loadoutIds(const nlohmann::json& build) const;
+
+    // When set, each item's entry also gets "sections": where each of its lines comes from (the app's Crafter:
+    // craftLineSections), null for an item it cannot place.
+    std::function<nlohmann::json(const nlohmann::json& item)> itemSections;
 
 private:
     void index(const nlohmann::json& itemIds, const nlohmann::json& servants, const nlohmann::json& fates);

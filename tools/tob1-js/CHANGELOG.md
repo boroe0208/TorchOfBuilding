@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.5
+
+- Types: `ReportedIds.items[].sections`: where each of a worn item's lines comes from (`base` for a weapon's base
+  stats, `base_affix`, `prefix`, `suffix`, a legendary's `implicit`, `legendary`, `choice`, ...) and its place in the
+  craft block, which codes made by the TorchOfBuilding release after 0.12.5 carry (docs/share-code-format.md).
+  Decoding is unchanged.
+
 ## 0.2.4
 
 - Types: `ReportedLoadout.ids` (`ReportedIds`): the game's ids of what each loadout holds (hero, traits, skills and

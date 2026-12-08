@@ -382,6 +382,14 @@ export interface ReportedIds extends Open {
     prefixes?: (number | null)[];
     suffixes?: (number | null)[];
     lines?: (number | null)[];
+    /**
+     * Where each of the item's `lines` comes from, in the same order (TorchOfBuilding releases after 0.12.5): `section` is
+     * "implicit", "legendary", "choice", "mutation" or "aember" (a legendary's); "base" (the base type's own lines,
+     * e.g. a weapon's damage, Critical Strike Rating and Attack Speed), "base_affix", "prefix", "suffix" or "graft"
+     * (Vorax); "blending" or "tower". `at` is the entry's place in the craft block's list of that section (for "base",
+     * the base type's line). null when the app cannot place the item's lines (an item it did not make).
+     */
+    sections?: { section: string; at: number }[] | null;
   }[];
 }
 

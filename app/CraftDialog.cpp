@@ -2093,40 +2093,72 @@ void CraftDialog::updateSummary() {
 
 QStringList CraftDialog::resolvedLines() const {
     QStringList out;
-    auto add = [&out](const QString& s) {
+    for (const auto& [line, source] : resolvedParts()) out << line;
+    return out;
+}
+
+// Where each line of `lines` comes from, for a shared build's reported ids (TLI Companion's request, 2026-12-09): the
+// section and the entry's place in the craft block's list of it (prefixes, suffixes, base_affixes, ... as craftJson
+// writes them, empty rows left out). A part of several lines (" | ") gives each the same one.
+nlohmann::json CraftDialog::lineSections() const {
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& [line, source] : resolvedParts()) out.push_back({{"section", source.first}, {"at", source.second}});
+    return out;
+}
+
+std::vector<std::pair<QString, std::pair<std::string, int>>> CraftDialog::resolvedParts() const {
+    std::vector<std::pair<QString, std::pair<std::string, int>>> out;
+    auto add = [&out](const QString& s, const std::string& section, int at) {
         for (const QString& part : s.split(" | "))
-            if (!part.trimmed().isEmpty()) out << part.trimmed();
+            if (!part.trimmed().isEmpty()) out.push_back({part.trimmed(), {section, at}});
+    };
+    // Each kind of filled entry counted as craftJson lists it.
+    auto filled = [&add](const std::vector<RollEditor*>& rolls, const std::string& section) {
+        int at = 0;
+        for (const RollEditor* r : rolls)
+            if (!r->text().isEmpty()) add(r->resolved(), section, at++);
     };
     if (kind_->currentIndex() == 2) {
         // Made from First Aember with Aember Bases, the implicit is gone (aemberDropsImplicit).
         if (!aemberDropsImplicit())
-            for (const RollEditor* r : legendaryImplicit_) add(r->resolved());
-        forEachLegendaryLine([&](std::size_t i) { add(legendaryRolls_[i]->resolved()); },
-                             [&](const ChoiceRow& c) { add(c.roll->resolved()); });
+            for (std::size_t i = 0; i < legendaryImplicit_.size(); ++i)
+                add(legendaryImplicit_[i]->resolved(), "implicit", static_cast<int>(i));
+        int choice = 0;
+        forEachLegendaryLine([&](std::size_t i) { add(legendaryRolls_[i]->resolved(), "legendary", static_cast<int>(i)); },
+                             [&](const ChoiceRow& c) { add(c.roll->resolved(), "choice", choice++); });
         if (corrosion_->currentData().toString() == "mutation" && !legendaryMutationRoll_->text().isEmpty())
-            add(legendaryMutationRoll_->resolved());
-        if (corrosion_->currentData().toString() == "aember")
-            for (const RollEditor* r : aemberRoll_)
-                if (!r->text().isEmpty()) add(r->resolved());
-        if (!blendingRoll_->text().isEmpty()) add(blendingRoll_->resolved());
+            add(legendaryMutationRoll_->resolved(), "mutation", 0);
+        if (corrosion_->currentData().toString() == "aember") filled(aemberRoll_, "aember");
+        if (!blendingRoll_->text().isEmpty()) add(blendingRoll_->resolved(), "blending", 0);
         return out;
     }
     if (const nlohmann::json* t = typeData()) {
         const QString base = base_->currentData().toString();
         for (const auto& b : t->value("bases", nlohmann::json::array()))
-            if (qs(b.value("name", "")) == base)
-                for (const auto& l : b["lines"]) add(qs(l.get<std::string>()));
+            if (qs(b.value("name", "")) == base) {
+                int at = 0;
+                for (const auto& l : b["lines"]) add(qs(l.get<std::string>()), "base", at++);
+            }
     }
-    for (const RollEditor* r : baseAffixes_) add(r->resolved());
-    for (const std::vector<AffixRow>* rows : {&prefixes_, &suffixes_})
+    for (std::size_t i = 0; i < baseAffixes_.size(); ++i) add(baseAffixes_[i]->resolved(), "base_affix", static_cast<int>(i));
+    for (auto [rows, section] : {std::pair{&prefixes_, "prefix"}, std::pair{&suffixes_, "suffix"}}) {
+        int at = 0;
         for (const AffixRow& row : *rows)
-            if (row.family->currentIndex() > 0) add(row.roll->resolved());
-    if (!blendingRoll_->text().isEmpty()) add(blendingRoll_->resolved());
-    if (!towerRoll_->text().isEmpty()) add(towerRoll_->resolved());
-    if (kind_->currentIndex() == 1)
-        for (const RollEditor* r : organRoll_)
-            if (!r->text().isEmpty()) add(r->resolved());
+            if (row.family->currentIndex() > 0) add(row.roll->resolved(), section, at++);
+    }
+    if (!blendingRoll_->text().isEmpty()) add(blendingRoll_->resolved(), "blending", 0);
+    if (!towerRoll_->text().isEmpty()) add(towerRoll_->resolved(), "tower", 0);
+    if (kind_->currentIndex() == 1) filled(std::vector<RollEditor*>(std::begin(organRoll_), std::end(organRoll_)), "graft");
     return out;
+}
+
+nlohmann::json craftLineSections(const CraftData& data, const nlohmann::json& item) {
+    if (!item.is_object() || !item.contains("craft") || !item["craft"].is_object()) return nullptr;
+    const CraftDialog dialog(data, qs(item.value("slot", "")), item);
+    const nlohmann::json again = dialog.item();
+    // Only when the Crafter gives the item's own lines back: else the places could be wrong.
+    if (again.value("lines", nlohmann::json::array()) != item.value("lines", nlohmann::json::array())) return nullptr;
+    return dialog.lineSections();
 }
 
 // A base affix's tier as tlidb marks it (scraper `gear`); a Corrosion Base affix (Mutation) is corroded.

@@ -219,8 +219,28 @@ bool shareCodeNeedsBuildFields() {
 // opening it drops them.
 bool shareCodeIds(const tob::GameData& game, const std::filesystem::path& json);
 
-bool shareCodeReports(const tob::GameData& game, const nlohmann::json& build, const std::filesystem::path& json) {
-    if (!shareCodeIds(game, json)) return false;
+// Each line's section (TLI Companion's request, 2026-12-09): a weapon's base stats are "base", a fixed-number affix
+// (T8 Cold, "Adds 2 - 2 ...", no values) still has its place; an item the Crafter does not give back gets null.
+bool shareCodeSections(const CraftData& data) {
+    const nlohmann::json sword = craft(data, "Main Hand",
+                                       {{"kind", "crafted"}, {"type", "One-Handed Sword"}, {"base", "Rusted Bronze Sword"},
+                                        {"prefixes", {{{"family", 1060602}, {"tier", "8"}, {"values", nlohmann::json::array()}}}},
+                                        {"suffixes", {{{"family", 1100600}, {"tier", "0"}, {"values", {35}}}}}});
+    const auto place = [](const char* section, int at) { return nlohmann::json{{"section", section}, {"at", at}}; };
+    const nlohmann::json want = {place("base", 0), place("base", 1), place("base", 2), place("prefix", 0), place("suffix", 0)};
+    const nlohmann::json amulet = craft(data, "Amulet", {{"kind", "legendary"}, {"legendary", {{"name", "Immolating World"}}}});
+    const nlohmann::json legendary = craftLineSections(data, amulet);
+    nlohmann::json changed = sword;
+    changed["lines"][0] = "7 - 7 Physical Damage";
+    std::printf("    sword sections: %s\n    amulet sections: %s\n", craftLineSections(data, sword).dump().c_str(), legendary.dump().c_str());
+    return sword["lines"].size() == 5 && sword["lines"][3] == "Adds 2 - 2 Cold Damage to the gear" &&
+           craftLineSections(data, sword) == want && legendary.size() == amulet["lines"].size() && !legendary.empty() &&
+           legendary.back()["section"] != "base" && craftLineSections(data, changed).is_null() &&
+           craftLineSections(data, {{"slot", "Ring 1"}, {"lines", {"+1 x"}}}).is_null();
+}
+
+bool shareCodeReports(const CraftData& data, const tob::GameData& game, const nlohmann::json& build, const std::filesystem::path& json) {
+    if (!shareCodeIds(game, json) || !shareCodeSections(data)) return false;
     const QString code = sharecode::encode(sharecode::withReport(game, build, "check"));
     const auto kept = sharecode::decode(code, true);
     const auto opened = sharecode::decode(code);
@@ -3685,7 +3705,7 @@ int main(int argc, char* argv[]) {
         const auto back = sharecode::decode("  " + wrapped + "\n");
         std::printf("    share code: %lld characters (build file %zu)\n", static_cast<long long>(code.size()), myth.dump(1).size());
         check(code.startsWith("TOB1:") && back && *back == myth && !sharecode::decode("TOB1:not-a-build") &&
-                  !sharecode::decode("hello") && shareCodeNeedsBuildFields() && shareCodeReports(game, myth, json),
+                  !sharecode::decode("hello") && shareCodeNeedsBuildFields() && shareCodeReports(data, game, myth, json),
               "share codes round-trip a build and refuse anything else (no build field, a wrong declared length, too long)");
     }
     {

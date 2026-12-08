@@ -406,6 +406,7 @@ nlohmann::json IdIndex::itemIdsOf(const nlohmann::json& build) const {
             }
             entry["lines"] = ids;
         }
+        if (itemSections) entry["sections"] = itemSections(item);
         out.push_back(std::move(entry));
     }
     return out;

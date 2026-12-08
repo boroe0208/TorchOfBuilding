@@ -169,7 +169,8 @@ nlohmann::json sharedBuild(const tob::GameData& data, const CraftData& craft, co
             servants = readJsonFile(owner).value("servants", nlohmann::json::object());
         } catch (const std::exception&) {
         }
-    const shareids::IdIndex ids(data, craft.itemIds, servants, craft.fates);
+    shareids::IdIndex ids(data, craft.itemIds, servants, craft.fates);
+    ids.itemSections = [&craft](const nlohmann::json& item) { return craftLineSections(craft, item); };
     return sharecode::withReport(data, build, TOB_VERSION, &ids);
 }
 
