@@ -15016,7 +15016,8 @@
    "<Random stat buff affix>",
    "<Random stat buff affix>",
    "<Random stat buff affix>"
-  ]
+  ],
+  "random_repeats": true
  },
  "Rat King's Megagon Dice": {
   "slug": "Rat_Kings_Megagon_Dice",

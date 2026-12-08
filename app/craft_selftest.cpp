@@ -24,6 +24,7 @@
 #include "GameLog.h"
 #include "PriceCheck.h"
 #include "LoadoutBar.h"
+#include "Theme.h"
 #include <functional>
 
 #include "tob/Build.h"
@@ -742,8 +743,45 @@ void checkRolllessImport(const CraftData& data, const nlohmann::json& ids) {
           "a log line without its roll is set to the top of its tier, with a note to check the item");
 }
 
+// Issue #15 (owner, 2026-12-09): a False God's Skin can roll one option on several of its random lines ("+3 Dexterity per
+// 4 level(s)" twice or more), so nothing in its lists is greyed, each line takes it and a saved copy opens with all of
+// them. Pantheon's Elegy still greys a Dirge another line holds, in the muted colour (the theme's list colour hid it).
+void checkRandomLineRepeats(const CraftData& data, const nlohmann::json& skin) {
+    CraftDialog dialog(data, "Amulet", skin);
+    const QString dex = "+3 Dexterity per 4 level(s)";
+    const auto lists = dialog.findChildren<QListWidget*>("legendaryChoiceList");
+    bool open = lists.size() == 4;
+    for (QListWidget* l : lists) {
+        for (int r = 0; r < l->count(); ++r) open = open && (l->item(r)->flags() & Qt::ItemIsEnabled);
+        if (const auto at = l->findItems(dex, Qt::MatchExactly); !at.isEmpty()) l->setCurrentItem(at[0]);
+        QApplication::processEvents();
+    }
+    const nlohmann::json made = dialog.item();
+    const auto count = std::count_if(made["lines"].begin(), made["lines"].end(),
+                                     [&](const nlohmann::json& l) { return l.is_string() && l.get<std::string>() == dex.toStdString(); });
+    CraftDialog again(data, "Amulet", made);
+    int kept = 0;
+    for (QListWidget* l : again.findChildren<QListWidget*>("legendaryChoiceList"))
+        if (l->currentItem() && l->currentItem()->text() == dex) ++kept;
+    check(open && count == 4 && kept == 4,
+          "False God's Skin can take +3 Dexterity per 4 level(s) on all four random lines, and keeps them when saved (" +
+              std::to_string(count) + " in the item, " + std::to_string(kept) + " reopened)");
+    const nlohmann::json elegy = {{"slot", "Belt"}, {"name", "Pantheon's Elegy"},
+                                  {"craft", {{"kind", "legendary"}, {"legendary", {{"name", "Pantheon's Elegy"}}}}}};
+    CraftDialog belt(data, "Belt", elegy);
+    QListWidget* gods = nullptr;
+    QListWidget* lesser = nullptr;
+    for (QListWidget* l : belt.findChildren<QListWidget*>("legendaryChoiceList"))
+        (l->count() == 6 ? gods : lesser) = l;
+    bool muted = false;
+    if (gods && lesser && gods->currentItem())
+        if (const auto same = lesser->findItems(gods->currentItem()->text(), Qt::MatchExactly); !same.isEmpty())
+            muted = !(same[0]->flags() & Qt::ItemIsEnabled) && same[0]->foreground().color() == theme::current().muted;
+    check(muted, "Pantheon's Elegy shows a Dirge another line holds in the muted colour, so it looks greyed");
+}
+
 // Issue #9 (2026-12-03): a legendary whose card repeats one random line (False God's Skin's four "<Random stat buff
-// affix>", tlidb) has that many lines in the Crafter, each with its list, no two alike.
+// affix>", tlidb) has that many lines in the Crafter, each with its list, starting on different options.
 void checkRepeatedRandomLines(const CraftData& data) {
     const nlohmann::json skin = {{"slot", "Amulet"}, {"name", "False God's Skin"},
                                  {"craft", {{"kind", "legendary"}, {"legendary", {{"name", "False God's Skin"}}}}}};
@@ -754,8 +792,9 @@ void checkRepeatedRandomLines(const CraftData& data) {
         if (l->currentItem()) picked.insert(l->currentItem()->text());
     const std::size_t lines = dialog.item()["lines"].size();   // +8 Strength, All Stats and the four random lines
     check(lists.size() == 4 && picked.size() == 4 && lines == 6,
-          "False God's Skin has its four random stat buff lines in the Crafter, no two alike (" + std::to_string(lists.size()) +
-              " lists, " + std::to_string(lines) + " lines)");
+          "False God's Skin has its four random stat buff lines in the Crafter, starting on four different options (" +
+              std::to_string(lists.size()) + " lists, " + std::to_string(lines) + " lines)");
+    checkRandomLineRepeats(data, skin);
 }
 
 // Phantom (owner's report, 2026-12-04): tlidb's page also shows Despised Shadow and Frantic Shadow (a Shadow Strike

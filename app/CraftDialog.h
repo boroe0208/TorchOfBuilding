@@ -272,8 +272,10 @@ private:
         QListWidget* list = nullptr;   // the group's options beside the line; picking one sets `pick`
     };
     std::vector<ChoiceRow> legendaryChoices_;
-    // An option one random line holds cannot roll on another (owner, 2026-11-11: Pantheon's Elegy's Dirges).
+    // An option one random line holds cannot roll on another (owner, 2026-11-11: Pantheon's Elegy's Dirges), unless the
+    // legendary has random_repeats (False God's Skin: owner, 2026-12-09).
     void refreshChoiceDuplicates();
+    bool choiceRepeats_ = false;   // the open legendary's random lines may repeat an option (legendaries.json random_repeats)
     void addLegendaryChoice(const nlohmann::json& legendary, const std::string& group, const nlohmann::json& saved);
     // One fixed line's row: its roll, Corroded and, for a line with lower tiers, its tier; saved: {corroded, tier, values}.
     void addLegendaryLine(const nlohmann::json& line, const nlohmann::json& saved);

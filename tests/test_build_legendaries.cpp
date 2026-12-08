@@ -1166,6 +1166,20 @@ TEST_CASE("Sheet: the attributes a line in use reads show on Overall, not only t
     CHECK(dex->sources.size() == 1);
 }
 
+TEST_CASE("False God's Skin: one random line rolled twice counts twice (owner, 2026-12-09, issue #15)") {
+    // Its four random lines can roll the same option more than once; each copy counts. The character is level 100
+    // by default: +75 Dexterity a copy, +5% damage each through "per 15 stats".
+    const char* reader = "+1% damage per 15 stats";
+    const char* perLevel = "+3 Dexterity per 4 level(s)";
+    const double none = skillWith("Test Spark", {reader}).hitDps;
+    CHECK(skillWith("Test Spark", {reader, perLevel}).hitDps == Approx(none * 1.05));
+    CHECK(skillWith("Test Spark", {reader, perLevel, perLevel}).hitDps == Approx(none * 1.10));
+    CHECK(skillWith("Test Spark", {reader, perLevel, perLevel, perLevel}).hitDps == Approx(none * 1.15));
+    const char* lowest = "+1% damage per 16 of the lowest stat";
+    const char* stats = "+160 to All Stats";
+    CHECK(skillWith("Test Spark", {stats, lowest, lowest}).hitDps == Approx(skillWith("Test Spark", {stats}).hitDps * 1.20));
+}
+
 TEST_CASE("Legendary lines that read a value nothing set (2026-11-07)") {
     const double spark = skillWith("Test Spark", {}).hitDps;
 

@@ -529,8 +529,16 @@ def parse_legendary(slug: str, html: str) -> dict:
         entry["random_at"] = random_at
     if len(random_order) > 1:
         entry["random_order"] = random_order
+    if slug in RANDOM_REPEATS:
+        entry["random_repeats"] = True
     pick_one_pair(entry)
     return entry
+
+
+# Legendaries whose random lines can roll the same option more than once (tlidb does not say; owner, 2026-12-09, issue
+# #15: a False God's Skin can have "+3 Dexterity per 4 level(s)" twice or more). Others never repeat one (Pantheon's
+# Elegy, owner 2026-11-11).
+RANDOM_REPEATS = {"False_Gods_Skin"}
 
 
 # Legendaries whose fixed lines tlidb lists are really alternatives: the item rolls one pair of them, with its own
