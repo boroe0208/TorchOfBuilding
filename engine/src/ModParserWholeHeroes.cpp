@@ -859,6 +859,16 @@ TOB_NOINLINE void addSupportAndSentryRules(std::vector<Rule>& r) {
                          out.push_back(make("AfflictionToFireHit", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
+    // Fueling (Warlord core talent, issue #17): "The Fire Resistance of enemies within 10m is fixed at 0", the dummy
+    // always within range. Read like Ice to Blaze's "fixed at" (owner, 2026-11-10; CalcContext::enemyRes): "-X%
+    // Resistance" cuts on the enemy do nothing, your own Penetration still lowers it.
+    r.push_back(Rule{re(R"(^the fire resistance of enemies within [\d.]+ ?m is fixed at ([+-]?[\d.]+)%?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("EnemyResistanceFixed", ModType::Base, std::stod(m[1].str()));
+                         mod.damageTypes = bit(DamageType::Fire);
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Depicted Ward Ring: "Triggers Lv. 20 Timid Curse upon dealing damage to enemies. Cooldown: 0.2 s". The loader
     // loads a triggered curse like a slotted one (group = the skill), renewed on its cooldown as hits come.
     // Evil Heart Armor: "Nearby enemies within 15 m are cursed by Lv. 20 Ominous": the same, the dummy always nearby.
