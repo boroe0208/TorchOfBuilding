@@ -1142,6 +1142,56 @@ TOB_NOINLINE void addQuickSupportRules2(std::vector<Rule>& r) {
                          out.push_back(std::move(taken));
                          return true;
                      }});
+    // Serpent Beam: Twin Blaze: the Fire Snake recasts the Combo Finisher once (spellCombo, SkillDps.cpp; a repeat, as Soaring's).
+    r.push_back(Rule{re(R"(^when casting the combo finisher(?: of the supported skill)?, creates a fire snake at your side that recasts the finisher once$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ComboFinisherRepeat", ModType::Base, 1.0));
+                         return true;
+                     }});
+    // Serpent Beam: Barrage: an extra Finisher beam at the line's chance per extra Beam, past 100% more than one.
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% chance(?: for (?:the )?combo finisher(?: of the supported skill)?)? to fire an additional beam per \+1 beams?(?:\(s\))?(?: \(guaranteed to fire multiple beams when above 100%\))?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("FinisherExtraBeams", ModType::Base, std::stod(m[1].str()));
+                         mod.per = PerStat{"additional beams", 1.0};
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Chain Lightning: Web of Lightning and Merge: only together do the extra chains hit the one dummy (Projectiles.cpp).
+    r.push_back(Rule{re(R"(^for every 1 jump, the supported skill releases 1 additional chain lightning \(does not target the same enemy\)\. each chain lightning can only jump 1 times?(?:\(s\))?$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ChainPerJump", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    r.push_back(Rule{re(R"(^multiple chain lightnings released by the supported skill can target the same enemy, but will prioritize different enemies\. the shotgun effect falloff coefficient(?: of the supported skill)? is ([\d.]+)%$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("ChainsMerge", ModType::Base, std::stod(m[1].str())));
+                         return true;
+                     }});
+    // Inexhaustible Barrage: Landslide: each wave's chance of one more, which does not repeat (barrageWaveBonus).
+    r.push_back(Rule{re(R"(^there is a ([\d.]+)% chance to replenish 1 barrage wave after each barrage wave(?: of the supported skill)?(?: while using a cannon)?(?:\n|\s)?(?:the replenished barrage wave will not trigger this effect)?$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("BarrageReplenishChance", ModType::Base, std::stod(m[1].str()));
+                         mod.conditions.push_back({"wielding a cannon"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Inexhaustible Barrage: Bombard: "+10% damage increase per wave for the supported skill when using a cannon".
+    r.push_back(Rule{re(R"(^\+?([\d.]+)% damage increase per wave(?: for the supported skill)? (?:when using|while wielding) a cannon$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("BarrageWaveDamage", ModType::Increased, std::stod(m[1].str()));
+                         mod.conditions.push_back({"wielding a cannon"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
+    // Inexhaustible Barrage: Bombard (owner, 2026-12-08): with a gun each later wave fires 1 more projectile, growing like
+    // the damage increase per wave (barrageWaveBonus, Channelling.cpp).
+    r.push_back(Rule{re(R"(^for every barrage wave, \+?(\d+) projectile quantity(?: for the supported skill)? (?:when using|while wielding) a gun$)"),
+                     [](const std::smatch& m, std::vector<Mod>& out, std::string&) {
+                         Mod mod = make("ProjectilesPerBarrageWave", ModType::Base, std::stod(m[1].str()));
+                         mod.conditions.push_back({"wielding a gun"});
+                         out.push_back(std::move(mod));
+                         return true;
+                     }});
     // Wilting Beam: Rapid Completion: its max-stack Reaping recovers faster for each extra Beam (the base one not counted).
     r.push_back(Rule{re(R"(^for every \+1 beam(?: the supported skill has)?, \+?([\d.]+)% additional reaping recovery speed for reaping that is triggered when this skill reaches max channeled stacks$)"),
                      [](const std::smatch& m, std::vector<Mod>& out, std::string&) {

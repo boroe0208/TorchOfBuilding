@@ -58,7 +58,7 @@ bool isModelledStat(std::string_view stat) {
         "Penetration", "ArmorPenetration", "DoubleDamageChance", "ExtraHitChance", "Intelligence", "Strength", "Dexterity", "SkillLevel",
         "ProjectileQuantity", "ProjectileSpeed", "SkillEffectDuration", "ConvertDamage", "CooldownRecoverySpeed", "SealedManaCompensation",
         "AuraEffect", "CurseEffect", "FrostbiteEffect", "FrostbiteRating", "ColdInfiltrationEffect",
-        "SpellAggressionEffect", "NightFeatherEffect", "SelvesEffect", "ParalysisEffect", "CrowdControlEffect", "AttackBlock", "SpellBlock", "MaxTangle", "TangleAttach", "FixedFervorRating", "WarcryMinEnemies", "WarcryEffect", "SpellBurstChargeOnCast", "HalveMaxSpellBurst", "CanActivateSpellBurst",
+        "SpellAggressionEffect", "NightFeatherEffect", "SelvesEffect", "ParalysisEffect", "CrowdControlEffect", "AttackBlock", "SpellBlock", "MaxTangle", "TangleAttach", "FixedFervorRating", "WarcryMinEnemies", "WarcryEffect", "SpellBurstChargeOnCast", "HalveMaxSpellBurst", "CanActivateSpellBurst", "FinisherCanBurst",
         "IllOmen", "IllOmenEfficiency", "IllOmenMinStacks", "IllOmenPerStack", "IllOmenExtraStackAt",
         "MaxSentryQuantity", "SentryLimit", "StalkerSource", "MaxStalkerStacks", "SpacetimeIllusion", "IllusionUnlimited", "CannotCastMainSkill", "IllusionCastFrequency", "IllusionFrequencyPerRecovery", "IllusionDamageFromCastSpeed", "IllusionDamagePerFrequency", "SpacetimeIllusionLimit", "SpacetimeIllusionDamage", "TwistedSpacetime", "TormentSource", "TurbulenceRecord", "TurbulenceRecordBonus", "Jumps", "LassoBolts", "SentryDemolisherInterval", "SentryUnbroken", "DetonationDamagePerChance", "MultistrikeInitialCount", "MultistrikeMaxCountChance", "MovementSpeedAttackDamageShare", "MovementSpeedMobilitySpeedShare", "MovementSpeedAttackSpeedShare", "MaxDamageToDot", "TriggeredSkillInterval", "MainSkillTriggerInterval", "ColdPulseInterval", "ColdPulseFrostbiteInterval", "ColdPulseFrostbite", "FrostbiteRatingCap", "FrostbiteRatingPerAffliction", "CondensedFrost", "BardSong", "TideEffect", "TideSource", "UnderseaBallad", "BardMinTwice", "ElectrifySource", "MaxElectrify", "FelineFigure", "FelineFigureNumbs", "FelineNumbedDuration", "FelineCharging", "FelineCanCrit", "NumbedOwnStacks", "ShadowNumbChance", "NumbedPerInterval", "HolyDomainSource", "ChargeCalling", "SelfDestructDamage", "FuelWarEvery", "IgnoreModuleCooldown", "MechanicalPartChance", "DesecrationOnBlessing", "SacrificialPawn", "MountainOfSins", "DepravityTrueDamage", "IncarnationLowLife", "EssentialSpeed", "DesperationStacks", "NoGuardSource", "NoGuardEffect", "NoGuardEffectSelf", "MurderousIntentRegen", "MurderousIntentRestoration", "NumbedFromAgility", "NumbedPerFocus", "ConsumesNumbed", "FelineCritNumbed", "CondensedFrostEffect", "InflictWeaken", "InflictSlow", "InflictBlind", "InflictTaunt", "DormantEntanglement", "TangleOnMinions", "LosesFervor", "MinionAilmentBase", "MinionAilmentChance", "EnemyArmor", "DeemEnemyLowLife", "NonFullLifeIsLow", "SpellTangle", "MainStatDamageRatio", "BarrageWaveDamage", "BarrageExtraWaves", "BarrageBaseWaves", "BarrageTotalWaves", "NoBarrageWaveBonus", "DropSpeedFromCastSpeed", "BarrageWavesTogether", "BarrageAllLastWave", "EruptionInterval", "EruptedFireBombs", "EruptionNoCastSpeed", "BlitzInterval", "BlitzDuration", "ShotgunWhileBlitz", "ProjectilesPerMultistrikeCount", "ProjectilesPerMultistrikeCountMax", "MultistrikeBuffDamage", "MultistrikeBuffAttackSpeed", "NoCastingAction", "DebuffsTakeEmpowerEffect", "SkillCooldownSet", "SkillCooldownAdd", "AttackSpeedFixed", "MaxAfflictionDotDamage", "MaxAfflictionResistanceCut", "FollowerReapSource", "ProjectileQuantityCap", "MagusDoubleCastChance", "MagusTripleCastChance", "MagusCastingCritDamage", "CritRetrigger", "CritDoublesProjectiles", "DoubleDamageDoublesProjectiles", "HaresAgilityStacks", "FinisherMaxMultistrike", "SweepingFuryRing", "MiraculousGain", "WarcryDurationPerEnemy", "LifeConsumedPerCast", "LifeConsumedPerSecond", "ManaConsumedPerCast", "TormentOnReap", "TormentEffect", "BlurRatingPerSecond", "FixedBlurRating", "DoubleMaxWarcryStacks", "ErosionToDeterioration", "FocusSpeedMovementSpeedShare", "MovementSpeed", "SkillBuffMaxStacksBonus", "BaseProjectileQuantity", "SentriesPerCast", "SentryCastFrequency", "CastSpeedToSentryFrequency",
         "AttackSpeedToSentryFrequency", "SentrySpellBurst", "SentryMultistrike", "SentryMultistrikeLockout", "MultistrikeExtraDamage",
@@ -83,7 +83,7 @@ bool isModelledStat(std::string_view stat) {
         "InflictIntimidated", "IntimidatingEffect", "LuckyDamage", "VeryLuckyDamage", "OffHandMerge", "ReplaceMainSkill", "SupportMainSkill", "HitDamageTaken", "DotDamageTaken", "AilmentDoubleChance", "AilmentDamageOnCrit", "ElementalPenToErosion", "MainHandToSpells", "MainHandCritToSpells", "AilmentDamagePerChance", "BlessingEffect", "WarcryInstant", "AfflictionExtraTaken", "AfflictionInitial", "AfflictionToFireHit", "TriggeredSkill", "MaxCurses", "MysticSpread", "CastSpeedToBurstCharge", "ElixirEffect", "ElixirDuration", "ElixirChargingProgress", "ElixirEffectFromLife", "ScentBottleSlot", "PreparesSkill", "PreparedEffectShare", "PrepareInterval", "MaxDamage", "MinDamage", "GainAs",
         "ComboFinisherAmplification", "ComboPointsPerStarter", "ComboFinisherCharges", "MaxEnergy", "ClonesPerEnemy", "ClonesPerEnemyMax",
         "SteepStrikeAfterMoving", "SteepTriggerPerExcess", "SteepTriggerDamage", "BladesAtOnce", "MaxBladesPerQuantity", "MaxBladesFromQuantity",
-        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "SplitQuantity", "SplitQuantityMax", "SplitDoublingInterval", "InflictDebuff", "CannotSplit", "SplitPieceDamage", "SingleShell", "ExtraShells", "MaxSummonableFixed", "MaxSpiritMagiWhileOut", "MagusEmpowerDuration", "MagusTriggerInterval", "MagusTriggersUltimate", "MagusTriggerIntervalAdd", "MagusTriggerCastSpeed", "SwampMoveDotPerCharge", "SwampMoveDot", "SplatterInterval", "SplatterDamage", "StillWater", "SkillDotDamage", "JumpOffGround", "PermafrostInterval", "PermafrostDuration", "FrostTerraStacks", "TerraQuantity", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks", "MarkTriggerOnCrit", "MarkTriggerTrueDamage", "RainfallRelease", "AttackSpeedToHitDamage", "DebuffSeconds", "DebuffHitDamageTaken", "SentryMaxCountChance", "SteepExplosionDamage", "ThunderstrikeHitsAgain", "ProjectilesReturnToSky", "ExplosionsHitProjectileTargets", "AuraEffectReceived", "DistanceCritRating", "MultistrikeAlwaysMax", "MultistrikeMaxCount", "AttackSpeedToDemolisher", "StarfallCharges", "StarfallDamage", "DotRollMin", "DotRollMax", "CurrentsMaxTargets", "CurrentsTargetBoost", "WinterBiteTaken",
+        "WarcryEffectPerCastBuff", "MirroredShadeInterval", "FervorDistanceDamage", "FireTorrentsPerArea", "AshPerHitAtJumps", "AshExtraDetonations", "AshExplosionsPerQuantity", "ForkCountLucky", "LandsDispersed", "LandsTogether", "SubsequentExplosionDamage", "PulseDamage", "PulseSource", "ImpaleOnHit", "VolleyFangs", "MassiveFangWindow", "NoAutoMassiveFang", "MassiveFangDamage", "SplitQuantity", "SplitQuantityMax", "SplitDoublingInterval", "InflictDebuff", "CannotSplit", "SplitPieceDamage", "SingleShell", "ExtraShells", "MaxSummonableFixed", "MaxSpiritMagiWhileOut", "MagusEmpowerDuration", "MagusTriggerInterval", "MagusTriggersUltimate", "MagusTriggerIntervalAdd", "MagusTriggerCastSpeed", "SwampMoveDotPerCharge", "SwampMoveDot", "SplatterInterval", "SplatterDamage", "StillWater", "SkillDotDamage", "JumpOffGround", "PermafrostInterval", "PermafrostDuration", "FrostTerraStacks", "TerraQuantity", "IngredientEffect", "MaxMirroredShadeStacks", "CastBuffSeconds", "CastBuffMaxStacks", "MarkTriggerOnCrit", "MarkTriggerTrueDamage", "RainfallRelease", "AttackSpeedToHitDamage", "DebuffSeconds", "DebuffHitDamageTaken", "SentryMaxCountChance", "SteepExplosionDamage", "ThunderstrikeHitsAgain", "ProjectilesReturnToSky", "ExplosionsHitProjectileTargets", "AuraEffectReceived", "DistanceCritRating", "MultistrikeAlwaysMax", "MultistrikeMaxCount", "AttackSpeedToDemolisher", "StarfallCharges", "StarfallDamage", "DotRollMin", "DotRollMax", "CurrentsMaxTargets", "CurrentsTargetBoost", "WinterBiteTaken", "ChainPerJump", "FinisherExtraBeams", "ProjectilesPerBarrageWave", "ChainsMerge", "BarrageReplenishChance",
         "EmpowerEffect", "OriginEffect", "MaxCharges", "InflictEnhancedMark", "InflictNumbedOnLightningHit",
         "FocusBlessingSourceTangle", "FocusBlessingSourceSpellBurst",
         // Defences (Defence.cpp), read by "for every 100 Max Mana" style lines.
@@ -1808,7 +1808,135 @@ static SkillDpsResult mainSkillDpsAt(const BuildState& build);
 
 // Numbed coming and going on a trigger's beat (owner, 2026-11-25; CalcContext::numbCycle): the DPS, after the damage cap,
 // averaged over the counts the dummy holds. The first pass holds the count held the longest; its other numbers are kept.
+// Spell Combo skills (Serpent Beam; owner, 2026-12-08: it works as the attack Combos do, comboAttack in Attacks.cpp):
+// Starter 1, Starter 2 and the Finisher over and over. Each stage is a pass of its own with its stage flags set (its
+// "Combo Finisher" lines, the Finisher's -33% additional Cast Speed) and its card part's damage, and the passes are mixed
+// by the time each takes. Each Starter gains 1 Combo Point (+ "Combo Points gained from Combo Starters"); the Finisher
+// consumes them all, x(1 + Combo Finisher Amplification x points). Twin Blaze's Fire Snake recasts the Finisher (a
+// repeat, as Soaring's) and Barrage's extra beams hit the dummy in full, the Snake's recast firing them too (owner).
+// ASSUMED: each stage hits the dummy once (Starter 2's refractions and Serpent Bind's spread need other enemies).
+static bool isSpellCombo(const BuildState& build) {
+    const MainSkill& s = build.main;
+    if (!(s.tags & bit(SkillTag::Combo)) || !(s.tags & bit(SkillTag::Spell)) || !s.attackComponents.empty()) return false;
+    return std::ranges::any_of(s.spellParts, [](const MainSkill::SpellPart& p) { return p.name == "combo finisher"; });
+}
+
+// Serpent Beam: Torrent (Noble), "The Combo Finisher of the supported skill can burst" (owner, 2026-12-08): the Starters
+// never burst. By hand, Starter 1, Starter 2, then the Finisher, which spends a full Spell Burst and is cast Max Spell
+// Burst + 1 times, each cast by Spell Burst (its "cast by Spell Burst" lines). With Burst Activation every trigger casts both
+// Starters, as plain casts, and the Finisher's whole burst (the owner's clips: the 40% additional damage for skills cast
+// by Spell Burst reached the Finishers only). Its triggers come 2 frames (1/30 s) later than burstTiming's whole-frame
+// charge: 68, 57 and 62 frames for charges of 2.195, 1.83 and 2.00 s in the owner's clips, where Ice Lances' 1.32 s
+// came every 40. The owner's reading: Burst Activation tries to trigger the skill every frame while Spell Burst is full,
+// so it casts Starter 1, then Starter 2, then the Finisher, which spends the charge; charging starts again a frame per
+// Starter later. By hand the burst takes one Finisher cast time more (a hand burst takes two cast times, spellBurstTiming
+// in SpellBurst.cpp).
+struct FinisherBursts {
+    double cycle = 0.0;        // s from one Starter 1 to the next, on average
+    double multiplier = 1.0;   // the Finisher's damage a cycle over one plain cast
+    double every = 1.0;        // Finishers a burst
+    double casts = 0.0, scale = 1.0, recharge = 0.0;
+};
+
+TOB_NOINLINE static FinisherBursts finisherBursts(const BuildState& finisher, double cycle, double finisherTime, int starters) {
+    FinisherBursts out;
+    out.cycle = cycle;
+    BuildState probe = finisher;
+    probe.mods.add(calc::builtin("CanActivateSpellBurst", ModType::Flag, 1.0, "The Combo Finisher can burst"));
+    const SkillDpsResult p = mainSkillDpsOnce(probe);
+    if (p.spellBurstsPerSecond <= 0.0 || p.spellBurstCasts < 1.0 || p.spellBurstRecharge <= 0.0 || cycle <= 0.0) return out;
+    out.casts = p.spellBurstCasts;
+    out.scale = p.spellBurstScale;
+    out.recharge = p.spellBurstRecharge;
+    if (finisher.main.triggerCanBurst) {
+        out.cycle = p.spellBurstRecharge + starters / 30.0;
+        out.multiplier = out.casts * out.scale;
+    } else {
+        // Charging starts again at the burst, which holds the next Starter back by a Finisher cast time; the first
+        // Finisher after a full charge bursts.
+        out.every = std::max(1.0, std::ceil((p.spellBurstRecharge - finisherTime) / cycle - 1e-9));
+        out.multiplier = (out.every - 1.0 + out.casts * out.scale) / out.every;
+        out.cycle = cycle + finisherTime / out.every;
+    }
+    return out;
+}
+
+TOB_NOINLINE static SkillDpsResult spellCombo(const BuildState& build) {
+    std::vector<const MainSkill::SpellPart*> stages;
+    int starters = 0;
+    for (const MainSkill::SpellPart& p : build.main.spellParts)
+        if (p.name.starts_with("combo starter") || p.name == "combo finisher") {
+            stages.push_back(&p);
+            starters += p.name.starts_with("combo starter") ? 1 : 0;
+        }
+    const EvalContext ctx{build.main.tags, 0, &build.config, build.main.name, nullptr};
+    const double points = starters * (1.0 + build.mods.sum(ModType::Base, {"ComboPointsPerStarter"}, ctx));
+    std::vector<SkillDpsResult> results;
+    std::vector<double> times, factors;
+    std::optional<BuildState> burstingFinisher;
+    std::size_t finisherAt = 0;
+    for (const MainSkill::SpellPart* p : stages) {
+        const bool starter = p->name.starts_with("combo starter");
+        BuildState b = build;
+        b.config.flags[starter ? "combo starter" : "combo finisher"] = true;
+        b.config.flags[p->name] = true;
+        b.config.vars.try_emplace("combo points consumed", points);
+        b.config.vars.try_emplace("additional beams", std::max(0.0, build.mods.sum(ModType::Base, {"Beams"}, ctx)));
+        b.main.baseMin = p->min;
+        b.main.baseMax = p->max;
+        double factor = 1.0;
+        if (!starter) {
+            const EvalContext fctx{b.main.tags, 0, &b.config, b.main.name, nullptr};
+            if (const double amp = b.mods.sum(ModType::Base, {"ComboFinisherAmplification"}, fctx) * points; amp != 0.0)
+                b.mods.add(calc::builtin("HitDamage", ModType::Additional, amp, "Combo Finisher Amplification"));
+            factor = (1.0 + b.mods.sum(ModType::Base, {"ComboFinisherRepeat"}, fctx)) *
+                     (1.0 + std::max(0.0, b.mods.sum(ModType::Base, {"FinisherExtraBeams"}, fctx)) / 100.0);
+            if (b.mods.flag("FinisherCanBurst", fctx)) {
+                burstingFinisher = b;
+                finisherAt = results.size();
+            }
+        }
+        results.push_back(mainSkillDpsOnce(b));
+        times.push_back(results.back().castsPerSecond > 0.0 ? 1.0 / results.back().castsPerSecond : 0.0);
+        factors.push_back(factor);
+    }
+    double total = 0.0;
+    for (double t : times) total += t;
+    if (total <= 0.0) return results.front();
+    FinisherBursts bursts;
+    bursts.cycle = total;
+    if (burstingFinisher) {
+        bursts = finisherBursts(*burstingFinisher, total, times[finisherAt], starters);
+        factors[finisherAt] *= bursts.multiplier;
+    }
+    std::vector<MixPart> parts;
+    for (std::size_t i = 0; i < results.size(); ++i) parts.push_back({times[i] / bursts.cycle, factors[i], &results[i]});
+    SkillDpsResult out = mixResults(parts);
+    out.spellBurstsPerSecond = 0.0;
+    out.castsPerBurst = 0.0;
+    out.spellBurstScale = 1.0;
+    if (bursts.casts >= 1.0) {
+        out.spellBurstsPerSecond = 1.0 / (bursts.cycle * bursts.every);
+        out.spellBurstCasts = bursts.casts;
+        out.spellBurstRecharge = bursts.recharge;
+        out.breakdown.add("Spell Burst", std::format("The Combo Finisher bursts: every {:g} Finisher(s), {:g} casts by Spell Burst at x{:.3f}; "
+                                                     "a combo every {:.3f} s ({:.3f} s recharge)",
+                                                     bursts.every, bursts.casts, bursts.scale, bursts.cycle, bursts.recharge));
+    }
+    out.components.clear();
+    for (std::size_t i = 0; i < results.size(); ++i) {
+        const double dps = times[i] / bursts.cycle * factors[i] * results[i].dps;
+        out.components.push_back({stages[i]->name, dps, true});
+        out.breakdown.add("Combo", std::format("{}: {:.3f} s, {:.4g} per cast x{:g}{} -> {:.4g} DPS", stages[i]->name, times[i],
+                                               results[i].averageHit * results[i].hitsPerCast, factors[i],
+                                               stages[i]->name == "combo finisher" ? std::format(", {:g} points consumed", points) : "",
+                                               dps));
+    }
+    return out;
+}
+
 static SkillDpsResult mainSkillDpsOnce(const BuildState& build) {
+    if (isSpellCombo(build) && !build.config.flag("combo starter") && !build.config.flag("combo finisher")) return spellCombo(build);
     SkillDpsResult r = mainSkillDpsAt(build);
     if (r.numbedCycle.steps.empty()) return r;
     const std::vector<std::pair<double, double>> shares = calc::numbedShares(r.numbedCycle);

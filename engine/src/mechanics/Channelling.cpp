@@ -10,6 +10,7 @@ namespace tob::calc {
 
 namespace {
 constexpr double kImmolateRounds = 3.0;   // Scorching Beam: Immolate, "1 explosion for every 3 channeled stack(s)"
+constexpr double kBarrageWaveStacks = 5.0;   // Inexhaustible Barrage: its card's 5 stacks are the most that add waves (owner)
 }
 
 // Channelling (tlidb manual, owner): channelled without a break on the dummy; one cast (at the skill's cast or attack
@@ -37,7 +38,8 @@ void CalcContext::channelling() {
     // Barrage waves (owner, 2026-11-01): Inexhaustible Barrage drops 1 wave plus one per channeled stack on release, and
     // "+1 to Barrage Skill Total Waves" at its chance; "damage increase per wave" by the Barrage rule (barrageWaveBonus).
     if (channelled && s.name == "Inexhaustible Barrage") {
-        barrageWaveBonus(1.0 + cfg.varOr("channeled stacks", maxChannel));
+        // Stacks past the card's 5 add no waves (owner, 2026-12-08).
+        barrageWaveBonus(1.0 + std::min(kBarrageWaveStacks, cfg.varOr("channeled stacks", maxChannel)));
         r.breakdown.add("DPS", std::format("{:.3g} Barrage waves per release", barrageWaves));
     }
     // Fallen Star (owner, 2026-11-01): each wave of Comets is a fresh wave, so the per-wave increase does not build up;
@@ -73,6 +75,11 @@ void CalcContext::channelling() {
 // with a small area, 1 with a large one. Config "barrage waves hitting the dummy" (all by default) sets how many land;
 // the bonus still counts every wave dropped. Sets barrageWaves (the waves landing, on average) and adds the average
 // wave's multiplier over every combination of chance waves.
+// Inexhaustible Barrage: Landslide (owner, 2026-12-08): each wave dropped has the chance of one more right after it (not
+// repeating), so a use's waves are n plus a binomial count of extra ones, all later waves that take the per-wave bonus.
+// Bombard with a gun (owner, 2026-12-08): "+1 Projectile Quantity for every Barrage wave" grows like the damage
+// increase, the Nth wave firing N - 1 more; the damage increase is then averaged over the projectiles, not the waves
+// (barrageProjectiles, read by attackParts).
 void CalcContext::barrageWaveBonus(double fixed) {
     std::vector<std::pair<double, double>> chances;   // (chance, waves)
     for (const Mod& m : db.mods())
@@ -84,6 +91,9 @@ void CalcContext::barrageWaveBonus(double fixed) {
     const bool lastWave = flagSet("BarrageAllLastWave");
     const auto cap = cfg.var("barrage waves hitting the dummy");
     double meanLanding = 0.0, meanSize = 0.0, meanDropped = 0.0;   // waves landing, their sizes' total, waves dropped
+    const double step = std::max(0.0, base("ProjectilesPerBarrageWave"));   // more projectiles each later wave
+    const double perWaveShots = 1.0 + std::max(0.0, base("ProjectileQuantity"));
+    double meanShots = 0.0, meanShotSize = 0.0;   // projectiles landing, their sizes' total
     for (std::size_t mask = 0; mask < (std::size_t{1} << chances.size()); ++mask) {
         double weight = 1.0, n = fixed;
         for (std::size_t i = 0; i < chances.size(); ++i) {
@@ -91,10 +101,25 @@ void CalcContext::barrageWaveBonus(double fixed) {
             weight *= on ? chances[i].first : 1.0 - chances[i].first;
             if (on) n += chances[i].second;
         }
-        const double k = cap ? std::clamp(std::floor(*cap), 0.0, n) : n;
-        meanLanding += weight * k;
-        meanDropped += weight * n;
-        meanSize += weight * (lastWave ? k * (1.0 + b * (n - 1.0)) : k + b * k * (k - 1.0) / 2.0);
+        // Landslide's extra waves: j of the floor(n) waves' chances come up, with the binomial chance.
+        const double replenish = std::clamp(base("BarrageReplenishChance") / 100.0, 0.0, 1.0);
+        const int tries = replenish > 0.0 ? static_cast<int>(std::floor(n + 1e-9)) : 0;
+        double choose = 1.0;   // C(tries, j)
+        for (int j = 0; j <= tries; ++j) {
+            if (j > 0) choose = choose * (tries - j + 1) / j;
+            const double w = weight * (replenish > 0.0 ? choose * std::pow(replenish, j) * std::pow(1.0 - replenish, tries - j) : 1.0);
+            const double all = n + j;
+            const double k = cap ? std::clamp(std::floor(*cap), 0.0, all) : all;
+            meanLanding += w * k;
+            meanDropped += w * all;
+            meanSize += w * (lastWave ? k * (1.0 + b * (all - 1.0)) : k + b * k * (k - 1.0) / 2.0);
+            // Waves 1..k with perWaveShots + step (N - 1) projectiles at x(1 + b (N - 1)): sums of m and m^2 for m < k.
+            const double shots = k * perWaveShots + step * k * (k - 1.0) / 2.0;
+            meanShots += w * shots;
+            meanShotSize += w * (lastWave ? shots * (1.0 + b * (all - 1.0))
+                                          : shots + perWaveShots * b * k * (k - 1.0) / 2.0 +
+                                                step * b * (k - 1.0) * k * (2.0 * k - 1.0) / 6.0);
+        }
     }
     barrageWaves = meanLanding;
     // Numbing Cold (owner's clips, 2026-12-02, 1 star): "+6% Cold Penetration for every Barrage wave" counts every wave
@@ -105,7 +130,12 @@ void CalcContext::barrageWaveBonus(double fixed) {
     r.barrageWaves.chances = chances;
     r.barrageWaves.lastWave = lastWave;
     r.barrageWaves.landing = cap ? std::max(0.0, std::floor(*cap)) : 0.0;
-    const double average = meanLanding > 0.0 ? (meanSize / meanLanding - 1.0) * 100.0 : 0.0;   // % on an average wave
+    barrageProjectiles = step > 0.0 ? meanShots : 0.0;
+    if (step > 0.0)
+        r.breakdown.add("DPS", std::format("Bombard: +{:g} projectiles each later wave, {:.3g} projectiles per release", step, meanShots));
+    const double average = step > 0.0   ? (meanShots > 0.0 ? (meanShotSize / meanShots - 1.0) * 100.0 : 0.0)
+                           : meanLanding > 0.0 ? (meanSize / meanLanding - 1.0) * 100.0
+                                               : 0.0;   // % on an average wave (projectile)
     if (cap) r.breakdown.add("DPS", std::format("{:g} of the Barrage waves hit the dummy (Config)", r.barrageWaves.landing));
     if (std::abs(average) < 1e-9) return;
     db.add(builtin("Damage", ModType::Additional, average, "Damage increase per wave"));

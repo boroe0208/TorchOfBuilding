@@ -344,7 +344,7 @@ TEST_CASE("Released channels and Demolisher Charge") {
           Approx(per100 * 2.0 * (1.0 + 1.0 / 8.0)));
 }
 
-TEST_CASE("Spell Burst: full recharge in 2 s, fires on the next cast, casts Max Spell Burst times") {
+TEST_CASE("Spell Burst: full recharge in 2 s, fires on the next cast, casts Max Spell Burst + 1 times") {
     auto burst = [](std::initializer_list<const char*> lines) {
         nlohmann::json build = attackBuild(false, false);
         build["skills"]["main"] = "Test Bolt";
@@ -357,38 +357,44 @@ TEST_CASE("Spell Burst: full recharge in 2 s, fires on the next cast, casts Max 
     const SkillDpsResult plain = burst({});
     CHECK(plain.spellBurstsPerSecond == 0.0);
 
-    // 2 casts/s, 2 s recharge: every 4th cast bursts 3 times -> 1.5 normal + 1.5 burst casts/s.
+    // A burst casts one time more than its charges, every cast by Spell Burst (owner, 2026-12-08, clip
+    // 2026-12-08_1945_burst-activation_two-spell-burst-three-casts: 2 Spell Burst, 3 hits).
+    // By hand a burst takes two cast times (owner's clips, 2026-12-08). 2 casts/s, 2 s recharge: a burst every 4 cast
+    // times, casting 4 times; one time lost -> 1 normal + 2 burst casts/s.
     const SkillDpsResult three = burst({"+3 Max Spell Burst"});
     CHECK(three.spellBurstsPerSecond == Approx(0.5));
+    CHECK(three.spellBurstCasts == 4.0);
+    CHECK(three.castsPerSecond == Approx(1.5));
+    CHECK(three.castsPerBurst == Approx(3.0));
     CHECK(three.hitDps == Approx(plain.hitDps * 1.5));
 
-    // Recharge 1 s: every 2nd cast bursts.
+    // Recharge 1 s: every burst's two cast times refill it, so every cast bursts.
     CHECK(burst({"+3 Max Spell Burst", "+100% Spell Burst Charge Speed"}).hitDps == Approx(plain.hitDps * 2.0));
     // Recharge 1.33 s is not a whole number of casts: the burst waits for the 3rd cast.
     CHECK(burst({"+3 Max Spell Burst", "+50% Spell Burst Charge Speed"}).spellBurstsPerSecond == Approx(2.0 / 3.0));
-    // Casting slower than the recharge bursts on every cast.
-    CHECK(burst({"+3 Max Spell Burst", "-75% Cast Speed"}).hitDps == Approx(plain.hitDps * 0.25 * 3));
+    // Casting slower than the recharge bursts on every cast, each burst two cast times: 0.25 bursts/s.
+    CHECK(burst({"+3 Max Spell Burst", "-75% Cast Speed"}).hitDps == Approx(plain.hitDps * 0.25 * 4 / 2));
 
-    // Burst-only hit damage scales the burst casts alone: 1.5 + 1.5 x 1.5 = 3.75 of 2 casts.
+    // Burst-only hit damage scales the burst casts alone, the activating one too: 1 + 2 x 1.5 = 4 of 2 casts.
     CHECK(burst({"+3 Max Spell Burst", "+50% additional Hit Damage for skills cast by Spell Burst"}).hitDps ==
-          Approx(plain.hitDps * 3.75 / 2));
+          Approx(plain.hitDps * 4.0 / 2));
 
     // Burst casts roll ailments too: 3 casts/s x 1.5 s Wilt = 4.5 stacks.
     CHECK(ailmentDps(burst({"+3 Max Spell Burst", "Adds 10 - 30 Base Wilt Damage", "+100% Wilt chance"}), "wilt") ==
           Approx(20 * 4.5 * 0.7));
 
     // Owner, 2026-10-30. Lucky for casts by Spell Burst once a burst consumes at least 4 charges (the game's Chinese
-    // text): with 0-300 added, a roll averages 250, Lucky 300. At +4: 1.5 normal + 2 burst casts a second.
+    // text): with 0-300 added, a roll averages 250, Lucky 300. At +4: 1 normal + 2.5 burst casts a second.
     const char* lucky = "Damage becomes Lucky and at least 4 stack(s) of Spell Burst Charge is consumed when Spell Burst is activated";
     const double four = burst({"+4 Max Spell Burst", "Adds 0 - 300 Cold Damage"}).hitDps;
-    CHECK(burst({"+4 Max Spell Burst", "Adds 0 - 300 Cold Damage", lucky}).hitDps == Approx(four * (1.5 + 2 * 1.2) / 3.5));
+    CHECK(burst({"+4 Max Spell Burst", "Adds 0 - 300 Cold Damage", lucky}).hitDps == Approx(four * (1.0 + 2.5 * 1.2) / 3.5));
     CHECK(burst({"+3 Max Spell Burst", "Adds 0 - 300 Cold Damage", lucky}).hitDps ==
           Approx(burst({"+3 Max Spell Burst", "Adds 0 - 300 Cold Damage"}).hitDps));
     // Charge on each cast adds to the recharge: 3 / (3 / 2 s + 0.5 x 2 casts/s) = 1.2 s, so every 3rd cast bursts.
     CHECK(burst({"+3 Max Spell Burst", "+50% chance to immediately gain 1 stack(s) of Spell Burst Charge when using a skill. Interval: 0.03s"})
               .spellBurstsPerSecond == Approx(2.0 / 3.0));
     // "For each time it was cast recently" (Forking Thunder: Swift Bolt): the casts of the last 4 s, Spell Burst's
-    // included (owner, 2026-11-11): 2 casts/s alone, 1.5 + 1.5 with 3 Max Spell Burst.
+    // included (owner, 2026-11-11): 2 casts/s alone, 1 + 2 with 3 Max Spell Burst.
     const char* recent = "+1% additional damage for each time it was cast recently, up to 20 time(s)";
     CHECK(burst({recent}).hitDps == Approx(plain.hitDps * 1.08));
     CHECK(burst({"+3 Max Spell Burst", recent}).hitDps == Approx(three.hitDps * 1.12));
@@ -410,15 +416,15 @@ TEST_CASE("Spell Burst: full recharge in 2 s, fires on the next cast, casts Max 
     }
     // Squidnova (Squiddle; owner, 2026-11-11): bursting with at least 4 Max Spell Burst grants it, +16% additional Hit
     // Damage for skills cast by Spell Burst for 10 s, scaled by Squidnova Effect; its "when having Squidnova" lines count.
-    // +4: 1.5 normal + 2 burst casts a second; the bursts come every 2 s, so it is always up.
+    // +4: 1 normal + 2.5 burst casts a second; the bursts come every 2 s, so it is always up.
     const char* squid = "Consuming Spell Burst with at least 4 stack(s) of Max Spell Burst grants 1 stack of Squidnova";
     const SkillDpsResult fourBurst = burst({"+4 Max Spell Burst"});
-    CHECK(burst({"+4 Max Spell Burst", squid}).hitDps == Approx(fourBurst.hitDps * (1.5 + 2 * 1.16) / 3.5));
-    CHECK(burst({"+4 Max Spell Burst", squid, "+50% Squidnova Effect"}).hitDps == Approx(fourBurst.hitDps * (1.5 + 2 * 1.24) / 3.5));
+    CHECK(burst({"+4 Max Spell Burst", squid}).hitDps == Approx(fourBurst.hitDps * (1.0 + 2.5 * 1.16) / 3.5));
+    CHECK(burst({"+4 Max Spell Burst", squid, "+50% Squidnova Effect"}).hitDps == Approx(fourBurst.hitDps * (1.0 + 2.5 * 1.24) / 3.5));
     CHECK(burst({"+3 Max Spell Burst", squid}).hitDps == Approx(three.hitDps));   // too few to grant it
-    CHECK(burst({"+4 Max Spell Burst", squid, "+1 to Max Spell Burst when having Squidnova"}).spellBurstCasts == 5.0);
-    CHECK(burst({"+4 Max Spell Burst", "+1 to Max Spell Burst when having Squidnova"}).spellBurstCasts == 4.0);
-    // Halves the upper limit (ASSUMED: rounding down): 5 -> 2 casts a burst.
+    CHECK(burst({"+4 Max Spell Burst", squid, "+1 to Max Spell Burst when having Squidnova"}).spellBurstCasts == 6.0);
+    CHECK(burst({"+4 Max Spell Burst", "+1 to Max Spell Burst when having Squidnova"}).spellBurstCasts == 5.0);
+    // Halves the upper limit (ASSUMED: rounding down): 5 -> 2 charges, 3 casts a burst: 1 + 1.5 casts a second.
     CHECK(burst({"+5 Max Spell Burst", "Halves Spell Burst Upper Limit"}).hitDps == Approx(plain.hitDps * 2.5 / 2));
     // One crit stack per charge consumed, for 10 s, up to 10: 0.5 bursts/s x 3 charges x 10 s = 15 -> 10 (+400%);
     // 1 charge a burst: 5 stacks (+200%). Spells start at 5%.
@@ -451,13 +457,13 @@ TEST_CASE("Spell Burst: full recharge in 2 s, fires on the next cast, casts Max 
     }
     // Triggered by Activation Medium: Burst Activation, it still bursts; Activation Medium: Spell Burst only triggers
     // the skill when Spell Burst activates (owner).
-    // Burst Activation casts only when Spell Burst is full, and every cast bursts: 3 casts per 2 s recharge = 1.5 burst
+    // Burst Activation casts only when Spell Burst is full, and every cast bursts: 4 casts per 2 s recharge = 2 burst
     // casts a second against 2 hand casts; Cast Speed does not count, Spell Burst Charge Speed does.
     auto medium = +[](BuildState& st) { st.main.autoCast = st.main.triggerCanBurst = true; };
     const SkillDpsResult triggered = blocked({"+3 Max Spell Burst"}, medium);
     CHECK(triggered.spellBurstsPerSecond == Approx(0.5));
     CHECK(triggered.castsPerSecond == Approx(0.5));
-    CHECK(triggered.hitDps == Approx(plain.hitDps * 0.75));
+    CHECK(triggered.hitDps == Approx(plain.hitDps * 1.0));
     CHECK(blocked({"+3 Max Spell Burst", "+100% Cast Speed"}, medium).hitDps == Approx(triggered.hitDps));
     CHECK(blocked({"+3 Max Spell Burst", "+100% Spell Burst Charge Speed"}, medium).hitDps == Approx(triggered.hitDps * 2));
     CHECK(blocked({"+3 Max Spell Burst", "+50% additional Hit Damage for skills cast by Spell Burst"}, medium).hitDps ==
@@ -2583,4 +2589,138 @@ TEST_CASE("Frost Terra: Winter's Bite, +13% Cold Damage taken, +85% a Terra Char
     // 1 Charge a cast: its own +26% goes, the debuff gives 13 x 1.85 = 24.05%.
     CHECK(ailmentDps(bitten, "Frost Terra") == Approx(ailmentDps(plain, "Frost Terra") / 1.26 * 1.2405));
     CHECK(breakdownHas(bitten, "Enemy debuffs", "+24.05% additional Cold Damage taken"));
+}
+
+TEST_CASE("Inexhaustible Barrage: 5 stacks at most add waves; Landslide and Bombard (owner, 2026-12-08)") {
+    auto run = [](std::initializer_list<const char*> lines, const char* weapon = nullptr) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Inexhaustible Barrage";
+        build["skills"]["active"][0]["name"] = "Inexhaustible Barrage";
+        nlohmann::json ring = {{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}};
+        for (const char* l : lines) ring["lines"].push_back(l);
+        build["items"].push_back(ring);
+        if (weapon) build["config"]["flags"] = nlohmann::json::array({weapon});
+        return calculateMainSkillDps(loadBuild(attackData(), build));
+    };
+    const double plain = run({}).hitDps;   // 1 + 5 waves of 6 projectiles every 6 attacks
+    // Stacks past 5 add no waves: 7 stacks, 8 attacks a cycle, still 6 waves.
+    CHECK(run({"+2 Max Channeled Stacks"}).hitDps == Approx(plain * 6.0 / 8.0));
+    // Landslide: each wave a 25% chance of one more after it, with a cannon only: 6 + 1.5 waves on average.
+    const char* landslide = "There is a 25% chance to replenish 1 barrage wave after each barrage wave of the supported skill while using a cannon";
+    CHECK(run({landslide}).hitDps == Approx(plain));
+    CHECK(run({landslide}, "wielding a cannon").hitDps == Approx(plain * 7.5 / 6.0));
+    // The extra waves come after the others and take the per-wave bonus of later waves: x(1 + 0.6 (N - 1)) for the Nth.
+    double total = 0.0;
+    for (int j = 0; j <= 6; ++j) {
+        double choose = 1.0;
+        for (int i = 0; i < j; ++i) choose = choose * (6 - i) / (i + 1);
+        const double k = 6.0 + j;
+        total += choose * std::pow(0.25, j) * std::pow(0.75, 6 - j) * (k + 0.6 * k * (k - 1.0) / 2.0);
+    }
+    CHECK(run({landslide, "Barrage Skills +60% damage increase per wave"}, "wielding a cannon").hitDps == Approx(plain * total / 6.0));
+    // Bombard: with a cannon +10% damage increase per wave (x1.25 over 6 waves); with a gun each later wave fires 1 more
+    // (owner: like the damage increase): 6, 7, ... 11, 51 projectiles.
+    const char* cannon = "+10% damage increase per wave for the supported skill when using a cannon";
+    CHECK(run({cannon}, "wielding a cannon").hitDps == Approx(plain * 1.25));
+    CHECK(run({cannon}).hitDps == Approx(plain));
+    const char* gun = "For every Barrage wave, +1 Projectile Quantity for the supported skill when using a gun";
+    CHECK(run({gun}, "wielding a gun").hitDps == Approx(plain * 51.0 / 36.0));
+    // With "+60% damage increase per wave" each wave's projectiles take its own: sum of (6 + m)(1 + 0.6 m), m = 0..5.
+    double grown = 0.0;
+    for (int m = 0; m < 6; ++m) grown += (6.0 + m) * (1.0 + 0.6 * m);
+    CHECK(run({gun, "Barrage Skills +60% damage increase per wave"}, "wielding a gun").hitDps == Approx(plain * grown / 36.0));
+    CHECK(run({gun}).hitDps == Approx(plain));
+}
+
+TEST_CASE("Chain Lightning: Web of Lightning and Merge together hit the dummy again (owner, 2026-12-08)") {
+    auto run = [](bool web, bool merge) {
+        nlohmann::json build = attackBuild(false, false);
+        nlohmann::json supports = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        if (web) supports[2] = {{"name", "Chain Lightning: Web of Lightning (Magnificent)"}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+        if (merge) supports[4] = {{"name", "Chain Lightning: Merge (Noble)"}, {"stars", 1}, {"lines", nlohmann::json::array()}};
+        build["skills"]["main"] = "Chain Lightning";
+        build["skills"]["active"] = {{{"name", "Chain Lightning"}, {"supports", supports}}};
+        return calculateMainSkillDps(loadBuild(gameData(), build));
+    };
+    CHECK(run(false, false).hitsPerCast == Approx(1.0));
+    CHECK(run(true, false).hitsPerCast == Approx(1.0));
+    CHECK(run(false, true).hitsPerCast == Approx(1.0));
+    // 2 Jumps: 2 more chains, each at Merge's 80% falloff.
+    CHECK(run(true, true).hitsPerCast == Approx(1.4));
+}
+
+TEST_CASE("Serpent Beam: a spell Combo, as the attack Combos; Twin Blaze and Barrage (owner, 2026-12-08)") {
+    auto run = [](nlohmann::json supports, std::initializer_list<const char*> ring = {}) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Serpent Beam";
+        build["skills"]["active"] = {{{"name", "Serpent Beam"}, {"supports", supports}}};
+        nlohmann::json lines = nlohmann::json::array();
+        for (const char* l : ring) lines.push_back(l);
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+        return calculateMainSkillDps(loadBuild(gameData(), build));
+    };
+    const nlohmann::json none = nlohmann::json::array();
+    const SkillDpsResult plain = run(none);
+    const double s1 = componentDps(plain, "combo starter 1"), s2 = componentDps(plain, "combo starter 2"),
+                 fin = componentDps(plain, "combo finisher");
+    REQUIRE(s1 > 0.0);
+    CHECK(s2 == Approx(s1));
+    // 2 Starters, 2 Combo Points: the Finisher x(1 + 30% x 2); each stage's DPS share is its damage over the combo's time.
+    CHECK(fin == Approx(s1 * 1.6));
+    CHECK(plain.dps == Approx(s1 + s2 + fin));
+    // Its -33% additional Cast Speed: the combo takes 2 + 1/0.67 casts' time.
+    CHECK(plain.castsPerSecond == Approx(3.0 / (2.0 + 1.0 / 0.67) * 1.54));
+    // Twin Blaze: the Fire Snake recasts the Finisher.
+    const nlohmann::json twin = {{"name", "Serpent Beam: Twin Blaze (Noble)"}, {"stars", 1}, {"lines", none}};
+    const SkillDpsResult blaze = run({nullptr, nullptr, nullptr, nullptr, twin});
+    CHECK(componentDps(blaze, "combo finisher") == Approx(componentDps(blaze, "combo starter 1") * 3.2));
+    // Barrage: +100% chance per +1 Beam with one extra Beam: one more Finisher beam, in full; the Snake fires it too.
+    const nlohmann::json barrage = {{"name", "Serpent Beam: Barrage (Magnificent)"}, {"stars", 1},
+                                    {"lines", {"+100.0% chance for the Combo Finisher of the supported skill to fire an additional "
+                                               "beam per +1 Beam(s) (guaranteed to fire multiple beams when above 100%)"}}};
+    const SkillDpsResult beams = run({nullptr, nullptr, barrage, nullptr, nullptr}, {"+1 Beams"});
+    CHECK(componentDps(beams, "combo finisher") == Approx(componentDps(beams, "combo starter 1") * 3.2));
+    const SkillDpsResult both = run({nullptr, nullptr, barrage, nullptr, twin}, {"+1 Beams"});
+    CHECK(componentDps(both, "combo finisher") == Approx(componentDps(both, "combo starter 1") * 6.4));
+    CHECK(componentDps(run({nullptr, nullptr, barrage, nullptr, nullptr}), "combo finisher") ==
+          Approx(componentDps(run({nullptr, nullptr, barrage, nullptr, nullptr}), "combo starter 1") * 1.6));
+}
+
+TEST_CASE("Serpent Beam: Torrent: only the Finisher bursts, by hand and by Burst Activation (owner, 2026-12-08)") {
+    auto run = [](std::initializer_list<const char*> ring, bool medium = false) {
+        nlohmann::json build = attackBuild(false, false);
+        build["skills"]["main"] = "Serpent Beam";
+        const nlohmann::json torrent = {{"name", "Serpent Beam: Torrent (Noble)"}, {"stars", 1},
+                                        {"lines", {"-25.0% additional Hit Damage for the Combo Finisher of the supported skill"}}};
+        build["skills"]["active"] = {{{"name", "Serpent Beam"}, {"supports", {nullptr, nullptr, nullptr, nullptr, torrent}}}};
+        nlohmann::json lines = nlohmann::json::array();
+        for (const char* l : ring) lines.push_back(l);
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", lines}});
+        BuildState st = loadBuild(gameData(), build);
+        if (medium) st.main.autoCast = st.main.triggerCanBurst = true;
+        return calculateMainSkillDps(st);
+    };
+    auto ratio = [](const SkillDpsResult& r) { return componentDps(r, "combo finisher") / componentDps(r, "combo starter 1"); };
+    // No Spell Burst: the Finisher x1.6 (2 Combo Points) x0.75.
+    CHECK(ratio(run({})) == Approx(1.2));
+    // By hand, +2 Max Spell Burst: a combo takes (2 + 1/0.67) / 1.54 = 2.27 s, longer than the 2 s charge, so every
+    // Finisher bursts, 3 casts, and the burst holds the next Starter back by one Finisher cast time (1/0.67 / 1.54 s).
+    const SkillDpsResult hand = run({"+2 Max Spell Burst"});
+    const double finisher = 1.0 / 0.67 / 1.54, combo = 2.0 / 1.54 + finisher + finisher;
+    CHECK(ratio(hand) == Approx(1.2 * 3.0));
+    CHECK(hand.spellBurstsPerSecond == Approx(1.0 / combo));
+    CHECK(hand.castsPerSecond == Approx(3.0 / combo));
+    // A 4 s charge: the next Finisher (2.27 + 0.97 s after) is short of it, the one after bursts: every second
+    // Finisher, (1 + 3) / 2 on average.
+    CHECK(ratio(run({"+2 Max Spell Burst", "-50% Spell Burst Charge Speed"})) == Approx(1.2 * 2.0));
+    // Lines for skills cast by Spell Burst reach the Finisher's burst casts only.
+    const SkillDpsResult more = run({"+2 Max Spell Burst", "+50% additional Hit Damage for skills cast by Spell Burst"});
+    CHECK(ratio(more) == Approx(1.2 * 3.0 * 1.5));
+    CHECK(componentDps(more, "combo starter 1") == Approx(componentDps(hand, "combo starter 1")));
+    // Burst Activation: both Starters and the Finisher's burst every 60 + 2 frames.
+    const SkillDpsResult triggered = run({"+2 Max Spell Burst"}, true);
+    CHECK(ratio(triggered) == Approx(1.2 * 3.0));
+    CHECK(triggered.castsPerSecond == Approx(3.0 / (62.0 / 30.0)));
+    CHECK(triggered.spellBurstsPerSecond == Approx(30.0 / 62.0));
+    CHECK(triggered.dps == Approx(hand.dps * combo / (62.0 / 30.0)));
 }

@@ -922,7 +922,9 @@ void CalcContext::attackParts() {
             if (name == "charge") return channelRounds / cycleAttacks;
             if (name == "savage strike") return charged / cycleAttacks;
             if (name == "inexhaustible barrage")
-                return barrageWaves * (1.0 + std::max(0.0, base("ProjectileQuantity"))) / cycleAttacks;
+                return (barrageProjectiles > 0.0 ? barrageProjectiles
+                                                 : barrageWaves * (1.0 + std::max(0.0, base("ProjectileQuantity")))) /
+                       cycleAttacks;
             if (name == "pummel")
                 return (1.0 - demoShare + demoShare * demoScale *
                                               (1.0 + base("PummelDemolisherDamage") / 100.0 * releaseStacks)) /

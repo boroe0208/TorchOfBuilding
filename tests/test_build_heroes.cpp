@@ -42,31 +42,31 @@ TEST_CASE("Escapist: Whimsy Signal, Mind Domain and Ingenuity Overload (owner, 2
     CHECK(bing({essence, signal, genius, "Effect of Whimsy Signal enhanced to: +85% additional Spell Damage taken"}).hitDps ==
           Approx(plain * 2.19));
 
-    // 2 casts a second; +3 Max Spell Burst: 1.5 normal + 1.5 burst casts. A Whimsy Explosion every 5 s gives 25
-    // Ingenuity: an Overload every 20 s, 9 casts by Spell Burst each (3x Max Spell Burst).
+    // 2 casts a second; +3 Max Spell Burst: 1 normal + 2 burst casts (a burst casts its charges + 1 and takes two cast times). A Whimsy Explosion every 5 s gives 25
+    // Ingenuity: an Overload every 20 s, 10 casts by Spell Burst each (3x Max Spell Burst + 1, ASSUMED).
     const SkillDpsResult base = bing({essence, signal, overload, "+3 Max Spell Burst"});
-    CHECK(base.hitDps == Approx(plain * 1.2 * (3.0 + 0.05 * 9) / 2));
+    CHECK(base.hitDps == Approx(plain * 1.2 * (3.0 + 0.05 * 10) / 2));
     // Without the Trait Skill's Overload, only the bursts.
     CHECK(bing({essence, signal, "+3 Max Spell Burst"}).hitDps == Approx(plain * 1.2 * 3.0 / 2));
     // Ingenious Chaos Principle: +20% per Max Spell Burst (+60%); Law of Ingenuity: 45% to keep it (cost 55).
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst", "+20% Ingenuity Essence restoration per Max Spell Burst"}).hitDps ==
-          Approx(plain * 1.2 * (3.0 + 0.08 * 9) / 2));
+          Approx(plain * 1.2 * (3.0 + 0.08 * 10) / 2));
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst", "Ingenuity Overload has a 45% chance to not consume Ingenuity Essence"}).hitDps ==
-          Approx(plain * 1.2 * (3.0 + 5.0 / 55.0 * 9) / 2));
+          Approx(plain * 1.2 * (3.0 + 5.0 / 55.0 * 10) / 2));
     // Auto-Ingenuity Program's Whimsy Essence Recovery Speed: 23 a second.
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst", "+15% Whimsy Essence Recovery Speed"}).hitDps ==
-          Approx(plain * 1.2 * (3.0 + 0.23 / 4 * 9) / 2));
+          Approx(plain * 1.2 * (3.0 + 0.23 / 4 * 10) / 2));
     // Flash of Brilliance: after 2.5 s, a 40% roll on each of 2 casts a second: one more Explosion every 3.75 s.
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst",
                 "Casting a Main Skill has a 40% chance to trigger Whimsy Explosion without consuming Whimsy Essence. Interval: 2.5 s"})
-              .hitDps == Approx(plain * 1.2 * (3.0 + (0.2 + 1.0 / 3.75) / 4 * 9) / 2));
+              .hitDps == Approx(plain * 1.2 * (3.0 + (0.2 + 1.0 / 3.75) / 4 * 10) / 2));
     // Inspiration Overflow: 5 + 6 per 2 charges on each activation (11 a burst, 29 an Overload), at most once a second:
     // Overloads O = (20 + 0.5 x 11 + 29 O) / 400.
     const double o = 25.5 / 371.0;
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst",
                 "Instantly restores 5 Whimsy Essence when activating Spell Burst, and restores 6 additional Whimsy Essence for every 2 "
                 "stacks of Spell Burst Charge consumed. Interval: 1s"})
-              .hitDps == Approx(plain * 1.2 * (3.0 + o * 9) / 2));
+              .hitDps == Approx(plain * 1.2 * (3.0 + o * 10) / 2));
     // Hyper-Resonance: +35% for 10 s after each Overload. With +60% restoration and Law of Ingenuity, an Overload every
     // 6.9 s keeps it up: recharge 2 / 1.35 = 1.48 s, a burst every 3rd cast.
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst", "+20% Ingenuity Essence restoration per Max Spell Burst",
@@ -77,14 +77,14 @@ TEST_CASE("Escapist: Whimsy Signal, Mind Domain and Ingenuity Overload (owner, 2
     // Interval whatever the skill's own rate (2 a second here), plain casts.
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst",
                 "Summons 3 Contingency Inspiration Machines when casting Ingenuity Overload. Their Skill Interval: 0.4 s"})
-              .hitDps == Approx(plain * 1.2 * (3.0 + 0.45 + 3 / 0.4 * 0.25) / 2));
+              .hitDps == Approx(plain * 1.2 * (3.0 + 0.5 + 3 / 0.4 * 0.25) / 2));
     CHECK(bing({essence, signal, overload, "+3 Max Spell Burst",
                 "Summons 3 Contingency Inspiration Machines when casting Ingenuity Overload. Their Skill Interval: 0.9 s"})
-              .hitDps == Approx(plain * 1.2 * (3.0 + 0.45 + 3 / 0.9 * 0.25) / 2));
+              .hitDps == Approx(plain * 1.2 * (3.0 + 0.5 + 3 / 0.9 * 0.25) / 2));
     // Multi-Coupling Equation: +1 Max Spell Burst for every 2 Empower or Defensive skills, up to 3.
     const char* coupling = "For every 2 Empower or Defensive Skill(s) affecting you, +1 Max Spell Burst. Stacks up to 3 time(s)";
-    CHECK(bing({"+3 Max Spell Burst", coupling}, {{"empower or defensive skills affecting you", 5}}).spellBurstCasts == 5.0);
-    CHECK(bing({"+3 Max Spell Burst", coupling}, {{"empower or defensive skills affecting you", 9}}).spellBurstCasts == 6.0);
+    CHECK(bing({"+3 Max Spell Burst", coupling}, {{"empower or defensive skills affecting you", 5}}).spellBurstCasts == 6.0);
+    CHECK(bing({"+3 Max Spell Burst", coupling}, {{"empower or defensive skills affecting you", 9}}).spellBurstCasts == 7.0);
     // Counted from the skill slots (an Empower skill there affects you); a switched-off skill does not count.
     nlohmann::json withAim = attackBuild(false, false);
     withAim["skills"]["active"].push_back({{"name", "Test Aim"}});

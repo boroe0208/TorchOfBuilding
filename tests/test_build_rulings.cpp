@@ -617,6 +617,9 @@ TEST_CASE("Set 2 rulings: granted buffs, Triple and Quadruple Damage, Spell Burs
     nlohmann::json boltBuild = attackBuild(false, false);
     boltBuild["skills"]["main"] = "Test Bolt";
     boltBuild["skills"]["active"][0]["name"] = "Test Bolt";
+    // The Bolt bursts too, with the same ring: the casts it makes, a burst taking two cast times.
+    boltBuild["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines",
+        {"+3 Max Spell Burst", "+50% chance to immediately gain 1 stack(s) of Spell Burst Charge when using a skill"}}});
     const double bolt = calculateMainSkillDps(loadBuild(attackData(), boltBuild)).castsPerSecond;
     REQUIRE(bolt > 0.0);
     const double terra = (alone.hitDps / jet * 210.0 - 10.0) / 200.0 - 1.0;   // the share the Terra recasts alone give, x 3

@@ -246,6 +246,7 @@ struct CalcContext {
     bool bursts{};
     double burstRecharge = 0.0;
     double castsPerBurst = 0.0;
+    double burstCharges = 0.0;   // Spell Burst charges a burst consumes (Max Spell Burst); it casts one time more
     void halveSpellBurst();
     void waveBursts();
     void spellBurst();
@@ -419,6 +420,7 @@ struct CalcContext {
     double channelRounds{};
     double atMaxPartRounds{};   // rounds per at-max part (Fire Explosion, Icy Blade); 0 for none
     double barrageWaves = 0.0;
+    double barrageProjectiles = 0.0;   // Bombard with a gun: a release's projectiles, waves growing (barrageWaveBonus)
     double firstHits{};
     double extraDamage = 0.0;   // other parts, in first-part hits per second
     double extraHits = 0.0;   // their hits per second

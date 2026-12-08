@@ -197,6 +197,9 @@ const std::unordered_map<std::string, std::string>& flagLines() {
         {"enemies can gain ill omen", "IllOmen"},
         {"cursed enemies can gain ill omen", "IllOmen"},
         {"the supported skill can activate spell burst", "CanActivateSpellBurst"},
+        // Serpent Beam: Torrent (Noble): only the Finisher bursts (spellCombo in SkillDps.cpp).
+        {"the combo finisher can burst", "FinisherCanBurst"},
+        {"the combo finisher of the supported skill can burst", "FinisherCanBurst"},
         {"inflicts fire infiltration on hit", "InflictFireInfiltration"},
         {"inflicts fire infiltration when this skill hits", "InflictFireInfiltration"},
         {"inflicts lightning infiltration on hit", "InflictLightningInfiltration"},

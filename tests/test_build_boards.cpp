@@ -276,7 +276,7 @@ TEST_CASE("Blends and core talents: Very Lucky, Transition, Impermanence, two-ha
     CHECK(burstsPerSecond({"+3 Max Spell Burst", "+100% Cast Speed", playSafe}) == Approx(1.0));
     CHECK(burstsPerSecond({"+3 Max Spell Burst", "+100% additional Cast Speed", playSafe}) == Approx(1.0));
     // Cast Speed for the main skill only (Quick Decision) does not count (owner's in-game test): 4 casts/s, 2 s
-    // recharge -> every 8th cast.
+    // recharge -> a burst every 8 cast times, which takes two of them: 3.5 casts made a second.
     {
         nlohmann::json build = attackBuild(false, false);
         build["skills"]["main"] = "Test Bolt";
@@ -288,7 +288,7 @@ TEST_CASE("Blends and core talents: Very Lucky, Transition, Impermanence, two-ha
             st.mods.add(m);
         }
         const SkillDpsResult quick = calculateMainSkillDps(st);
-        CHECK(quick.castsPerSecond == Approx(4.0));
+        CHECK(quick.castsPerSecond == Approx(3.5));
         CHECK(quick.spellBurstsPerSecond == Approx(0.5));
     }
 }

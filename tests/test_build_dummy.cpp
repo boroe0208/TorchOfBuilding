@@ -1228,13 +1228,13 @@ TEST_CASE("Dummy: Spell Burst's casts land 0.15 s apart (ASSUMED), every castsPe
     build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", {"+3 Max Spell Burst", "+100% Cast Speed"}}});
     const SkillDpsResult r = calculateMainSkillDps(loadBuild(attackData(), build));
     REQUIRE(r.castsPerBurst >= 2.0);
-    CHECK(r.spellBurstCasts == 3.0);
+    CHECK(r.spellBurstCasts == 4.0);   // its 3 charges + 1 (owner, 2026-12-08)
     CHECK(r.actionsPerSecond > r.castsPerSecond);
     DummySettings s;
     s.seconds = 30.0;
     s.runs = 60;
-    // Every cast lands in a frame of its own, a burst's two extra casts 0.15 s (4.5 frames) after each other: about
-    // as many frames with damage as casts of every kind, and none holds a whole burst (about 3x a cast).
+    // Every cast lands in a frame of its own, a burst's three extra casts 0.15 s (4.5 frames) after each other: about
+    // as many frames with damage as casts of every kind, and none holds a whole burst (about 4x a cast).
     const DummyRun run = simulateDummyRun(preBuffedPlan({r}), s, 0);
     std::vector<double> hit;
     for (double v : run.frames)
@@ -1247,7 +1247,7 @@ TEST_CASE("Dummy: Spell Burst's casts land 0.15 s apart (ASSUMED), every castsPe
     // Many runs still average the app's DPS.
     CHECK(simulateDummy(preBuffedPlan({r}), s).span.mean == Approx(r.dps).epsilon(0.02));
     // Cold Start: the charge is full from town, so the first cast bursts: one cast's damage in its frame, then the
-    // burst's other two 4 and 9 frames later (0.15 and 0.3 s).
+    // burst's others 4, 9 and 13 frames later (0.15, 0.3 and 0.45 s).
     DummyPlan cold = preBuffedPlan({r});
     cold.coldStart = true;
     const DummyRun first = simulateDummyRun(cold, s, 0);

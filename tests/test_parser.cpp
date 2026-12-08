@@ -482,8 +482,8 @@ TEST_CASE("Spell Burst wordings") {
     CHECK(canvas.mods[0].stat == "CanActivateSpellBurst");
     CHECK(canvas.mods[1].stat == "HitDamage");
     CHECK(canvas.mods[1].conditions.at(0).flag == "cast by spell burst");
-    // Serpent Beam: Torrent (Noble) lets only the Combo Finisher burst, which is not modelled (owner, 2026-10-30).
-    CHECK_FALSE(parseModLine("The Combo Finisher of the supported skill can burst").ok);
+    // Serpent Beam: Torrent (Noble) lets only the Combo Finisher burst (owner, 2026-12-08; spellCombo in SkillDps.cpp).
+    CHECK(parseModLine("The Combo Finisher of the supported skill can burst").mods.at(0).stat == "FinisherCanBurst");
 }
 
 TEST_CASE("Ill Omen wordings") {

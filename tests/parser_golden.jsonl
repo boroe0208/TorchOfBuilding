@@ -3521,7 +3521,7 @@
 {"in":"Test Wither Beam:","inert":true,"ok":true}
 {"in":"The Base Sentry Cast Frequency is equal to 100% of average Weapon Attack Speed.","inert":true,"ok":true}
 {"in":"The Beams fired by the skill are not affected by beam quantity bonuses.","inert":true,"ok":true}
-{"error":"no matching pattern for 'the combo finisher can burst'","in":"The Combo Finisher of the supported skill can burst","ok":false,"supportScoped":true}
+{"in":"The Combo Finisher of the supported skill can burst","mods":[{"stat":"FinisherCanBurst","type":"Flag","value":1.0}],"ok":true,"supportScoped":true}
 {"in":"The Critical Strike Rating is fixed at 600 for the Weapon","mods":[{"stat":"WeaponFixedCritRating","type":"Base","value":600.0}],"ok":true}
 {"in":"The Effect and Duration of Overload are refreshed when a Minion that already has Overload gains Overload again","inert":true,"ok":true}
 {"in":"The Follower and allies have Spell Aggression","mods":[{"stat":"GainSpellAggression","type":"Flag","value":1.0}],"ok":true}

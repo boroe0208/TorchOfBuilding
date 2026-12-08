@@ -235,6 +235,14 @@ void CalcContext::projectileHits() {
     explosionBonuses();
     sweepingFury();
     starfall();
+    // Chain Lightning: Web of Lightning with Merge (owner, 2026-12-08): a chain for each Jump, all of them on the one dummy,
+    // the first in full and the rest at Merge's falloff. Either alone changes nothing on one dummy, and the skill's own
+    // Jumps never hit it again.
+    if (const double merge = base("ChainsMerge"); merge > 0.0 && flagSet("ChainPerJump") && jumps > 0.0) {
+        r.hitsPerCast += jumps * (1.0 - merge / 100.0);
+        r.breakdown.add("Speed", std::format("Web of Lightning and Merge: {:g} more chains on the dummy, x{:.2f} each", jumps,
+                                             1.0 - merge / 100.0));
+    }
     // Thunder Core (owner, 2026-10-30): with the player by its Sentry each Jump hits the dummy again, at the card's
     // Shotgun falloff; Lightning Lasso fires its bolts instead (2, +1 at the dummy while it is Numbed, up to its cap),
     // all on the dummy.

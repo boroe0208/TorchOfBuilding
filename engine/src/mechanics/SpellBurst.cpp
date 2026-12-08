@@ -65,7 +65,7 @@ double CalcContext::waveBurstFor(std::string part) {
 // tlidb's Chinese manual: skills with a cooldown, triggered skills (cast by an Activation Medium here) and Combo
 // skills cannot activate it either, unless a line lets them ("The supported skill can activate Spell Burst").
 // Canvas supports can lift it too: Serpent Beam: Torrent (Noble)'s "The Combo Finisher of the supported skill can
-// burst" (owner, 2026-10-30). Only the Finisher bursts there, which is not modelled; that line stays unsupported.
+// burst" (owner, 2026-10-30). Only the Finisher bursts there (spellCombo in SkillDps.cpp, owner 2026-12-08).
 // Worked out before the hit, for lines that count charges consumed.
 void CalcContext::spellBurst() {
     const TagMask noBurst = bit(SkillTag::Channeled) | bit(SkillTag::Summon) |
@@ -118,24 +118,33 @@ TOB_NOINLINE std::pair<double, double> CalcContext::burstTiming(double extraMore
     const double perCast = base("SpellBurstChargeOnCast");
     if (s.triggerCanBurst) {
         // Activation Medium: Burst Activation (owner, 2026-10-30): the skill is only cast when Spell Burst is full,
-        // and that cast bursts, so it casts Max Spell Burst times per recharge and Cast Speed does not count.
+        // and that cast bursts, so it casts Max Spell Burst + 1 times per recharge and Cast Speed does not count.
         // ASSUMED: the triggered cast is one of the burst casts (as by hand), the attempt always bursts on a dummy,
         // and charge on cast rolls once per trigger: N charges a trigger = N / recharge + chance x stacks x triggers.
         // When that alone would refill it, the rate is unknown and the plain recharge stands.
-        const double burstSize = r.spellBurstCasts;
+        // The charge in whole frames of 1/30 s: the owner's Ice Lances clip (2026-12-08, a 1.32 s charge) triggers every 40
+        // frames, steady, and rounds up: with a 1.74 s charge (52.2 frames) and 4 Max Spell Burst, every 53 frames (the
+        // 2026-12-08 20:25 clip; rounding to nearest would give 52). Serpent Beam with Torrent comes 2 frames later each
+        // time (spellCombo in SkillDps.cpp).
+        constexpr double kFrame = 1.0 / 30.0;
+        const double burstSize = burstCharges;
         const double triggers = perCast < burstSize ? (burstSize / recharge) / (burstSize - perCast) : 1.0 / recharge;
-        recharge = 1.0 / triggers;
-        casts = triggers;
+        recharge = std::ceil(1.0 / triggers / kFrame - 1e-6) * kFrame;
+        casts = 1.0 / recharge;
     } else if (perCast > 0.0) {
         // The other Full DPS skills' casts roll it too (owner, 2026-11-03).
         const double uses = r.castsPerSecond + otherUses();
-        recharge = r.spellBurstCasts / (r.spellBurstCasts / recharge + perCast * uses);
+        recharge = burstCharges / (burstCharges / recharge + perCast * uses);
     }
     return std::pair{recharge, casts};
 }
 
+// A burst consumes its Max Spell Burst charges and casts the skill one time more than that, every cast counting as cast by
+// Spell Burst, the activating one too (owner, 2026-12-08: with 2 Spell Burst the spell casts 3 times; this replaces the
+// 2026-10-30 reading of 3 casts for 3 charges).
 void CalcContext::spellBurstTiming() {
-    r.spellBurstCasts = std::floor(base("MaxSpellBurst"));
+    burstCharges = std::floor(base("MaxSpellBurst"));
+    r.spellBurstCasts = burstCharges >= 1.0 ? burstCharges + 1.0 : 0.0;
     if (flagSet("IngenuityOverload")) {
         const auto [hyper, hyperGroup] = groupOf("HyperResonance");
         const double hyperSeconds = std::atof(hyperGroup.c_str());
@@ -160,9 +169,21 @@ void CalcContext::spellBurstTiming() {
     }
     const auto [recharge, casts] = burstTiming(1.0);
     burstRecharge = recharge;
-    r.castsPerSecond = casts;
-    castsPerBurst = std::max(1.0, std::ceil(burstRecharge * r.castsPerSecond - 1e-9));
-    r.spellBurstsPerSecond = r.castsPerSecond / castsPerBurst;
+    r.spellBurstRecharge = recharge;
+    if (s.autoCast) {
+        r.castsPerSecond = casts;
+        castsPerBurst = std::max(1.0, std::ceil(burstRecharge * r.castsPerSecond - 1e-9));
+        r.spellBurstsPerSecond = r.castsPerSecond / castsPerBurst;
+        return;
+    }
+    // By hand a burst takes two cast times, whatever Max Spell Burst (owner's Ice Lances clips, 2026-12-08: at 2.09
+    // casts a second the next cast comes 57 frames after a burst's first, with 2 and with 4 Max Spell Burst; a cast
+    // pressed during a burst does nothing). Charging starts at the burst's first cast, so a burst every
+    // max(2, ceil(recharge / cast time)) cast times, one of them lost: the casts you make are one fewer.
+    const double slots = std::max(2.0, std::ceil(burstRecharge * casts - 1e-9));
+    r.castsPerSecond = casts * (slots - 1.0) / slots;
+    castsPerBurst = slots - 1.0;
+    r.spellBurstsPerSecond = casts / slots;
 }
 
 // Squidnova (Squiddle; owner, 2026-11-11): consuming Spell Burst with at least N Max Spell Burst grants it, a 10 s buff
@@ -196,7 +217,7 @@ void CalcContext::squidnovaBuff() {
 void CalcContext::burstCritRating() {
     for (const Mod& m : db.mods())
         if (m.per && m.per->var.starts_with("spell burst charges consumed in "))
-            cfg.vars[m.per->var] = r.spellBurstsPerSecond * r.spellBurstCasts *
+            cfg.vars[m.per->var] = r.spellBurstsPerSecond * burstCharges *
                                    std::atof(m.per->var.substr(std::string("spell burst charges consumed in ").size()).c_str());
 }
 
@@ -223,12 +244,13 @@ void CalcContext::burstCasts() {
                                                burstScale));
     // Ingenuity Overload (Escapist, owner 2026-11-07): one extra Spell Burst at 3x Max Spell Burst each.
     if (overloadsPerSecond > 0.0) {
-        const double overloadCasts = overloadsPerSecond * kOverloadBurstMultiple * r.spellBurstCasts;
+        // ASSUMED: its 3x Max Spell Burst charges cast one time more, as a plain burst's do.
+        const double overloadCasts = overloadsPerSecond * (kOverloadBurstMultiple * burstCharges + 1.0);
         castsLanding += overloadCasts;
         castDamage += overloadCasts * burstScale;
         if (r.castsPerSecond > 0.0) r.spellBurstExtraPerCast = overloadCasts * burstScale / r.castsPerSecond;
         r.breakdown.add("Escapist", std::format("Ingenuity Overload: {:.3f} a second x {:g} casts by Spell Burst", overloadsPerSecond,
-                                                kOverloadBurstMultiple * r.spellBurstCasts));
+                                                kOverloadBurstMultiple * burstCharges + 1.0));
     }
 }
 
