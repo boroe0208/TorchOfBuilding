@@ -1,6 +1,23 @@
 TorchOfBuilding - patch notes
 =============================
 
+0.12.6-alpha
+------------
+Calculation
+- Stalker: during Stalker at 100% Multistrike chance or more, the chain's first attack takes the "during
+  Multistrike" damage too, for every skill that Multistrikes, Combo skills included. Combo chains also take the
+  "during Multistrike" multiplier itself.
+- A hand-cast Mobility skill used beside the main skill reads its own card's Movement Speed share for its cast time
+  (Spiral Strike's Attack Speed from Movement Speed).
+
+Skills tab
+- The support picker's DPS changes follow its Gem level box instead of always level 20.
+
+Sharing
+- A build shared right after Import from Game carries its new DPS, not the DPS from before the import.
+- Share codes say where each item line comes from (base, prefix, suffix, legendary, Blending, ...), for tools
+  that read them.
+
 0.12.5-alpha
 ------------
 Skills and Hero tabs
