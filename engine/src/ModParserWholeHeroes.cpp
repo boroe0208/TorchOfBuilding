@@ -548,9 +548,15 @@ TOB_NOINLINE void addVendettaAndRehanRules(std::vector<Rule>& r) {
                          out.push_back(make("TangleAttach", ModType::Base, std::stod(m[1].str())));
                          return true;
                      }});
-    r.push_back(Rule{re(R"(^(?:\+?[\d.]+% chance to gain \d+ fervor rating on hit|gains fervor when there are enemies nearby)$)"),
+    r.push_back(Rule{re(R"(^gains fervor when there are enemies nearby$)"),
                      [](const std::smatch&, std::vector<Mod>& out, std::string&) {
                          out.push_back(make("FervorSource", ModType::Flag, 1.0));
+                         return true;
+                     }});
+    // A chance to gain Fervor Rating is no Fervor source (owner, 2026-12-09): it adds Rating once Fervor is had.
+    r.push_back(Rule{re(R"(^\+?[\d.]+% chance to gain \d+ fervor rating on hit$)"),
+                     [](const std::smatch&, std::vector<Mod>& out, std::string&) {
+                         out.push_back(make("FervorRatingGain", ModType::Flag, 1.0));
                          return true;
                      }});
     // Thrice Lucky: "Very Lucky Damage" (tlidb hover: "Roll damage three times and take the most favorable result").

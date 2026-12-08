@@ -298,7 +298,7 @@ TEST_CASE("Blends and core talents: Fervor sources, Origin, inert lines and line
         const ParseResult r = parseModLine(line, "test");
         return r.ok && !r.mods.empty() ? r.mods[0].stat : std::string();
     };
-    CHECK(stat("[Ambition] +100% chance to gain 10 Fervor rating on hit") == "FervorSource");
+    CHECK(stat("[Ambition] +100% chance to gain 10 Fervor rating on hit") == "FervorRatingGain");   // owner, 2026-12-09
     CHECK(stat("Gains Fervor when there are enemies Nearby") == "FervorSource");
     CHECK(stat("+30% additional Origin of Spirit Magus Effect") == "OriginEffect");
     CHECK(stat("[Joined Force] Adds 60% of the damage of the Off-Hand Weapon to the final damage of the Main-Hand Weapon") ==

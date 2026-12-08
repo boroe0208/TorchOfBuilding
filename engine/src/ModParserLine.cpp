@@ -860,7 +860,9 @@ TOB_NOINLINE bool readLeadingClauses(std::string& s, ParseResult& result, const 
     static const Re kFervorGain = re(R"(^gains (\d+) fervor rating when .*hits?(?: an enemy)?$)");
     static const Re kIntimidateNear = re(R"(^enemies within \d+ ?m are intimidated$)");
     static const Re kDivineBlessing = re(R"(^gain a divine blessing every [\d.]+ ?s in the following order: .*$)");
-    for (auto [pattern, flags] : {std::pair{&kFervorGain, std::vector<std::string>{"FervorSource"}},
+    // "Gains N Fervor Rating when ... hits" is not a Fervor source (owner, 2026-12-09): it adds Rating only once the build
+    // has Fervor from a "Have Fervor" / "Gains Fervor" line or the Config.
+    for (auto [pattern, flags] : {std::pair{&kFervorGain, std::vector<std::string>{"FervorRatingGain"}},
                                   std::pair{&kIntimidateNear, std::vector<std::string>{"InflictIntimidated"}},
                                   std::pair{&kDivineBlessing, std::vector<std::string>{"FocusBlessingSource", "AgilityBlessingSource", "TenacityBlessingSource"}}}) {
         std::smatch gain;

@@ -321,6 +321,36 @@ TEST_CASE("Fervor: +2% crit rating per point at 100; Fervor Effect scales its ba
                   .hitDps == Approx(at130 * 1.32));   // 32 whole steps of 4
 }
 
+TEST_CASE("Attack Focus gains Fervor Rating only once the build has Fervor (owner, 2026-12-09)") {
+    // "Gains 2 Fervor Rating when the supported skill hits an enemy" is no Fervor source: with no "Have Fervor" line
+    // and no Config Fervor, its "for every 10 Fervor Rating" lines count 0 Rating.
+    GameData data = attackData();
+    data.skills["Attack Focus"] = *gameData().skill("Attack Focus");
+    auto strike = [&](bool focus, std::initializer_list<const char*> lines, bool configFervor = false) {
+        nlohmann::json build = attackBuild(false, false);
+        if (focus) build["skills"]["active"][0]["supports"] = {{{"name", "Attack Focus"}, {"level", 20}}};
+        build["items"].push_back({{"slot", "Ring 1"}, {"name", "Test Ring"}, {"lines", nlohmann::json::array()}});
+        for (const char* l : lines) build["items"].back()["lines"].push_back(l);
+        if (configFervor) build["config"]["flags"] = {"fervor"};
+        return calculateMainSkillDps(loadBuild(data, build));
+    };
+    const SkillDpsResult plain = strike(false, {});
+    const SkillDpsResult alone = strike(true, {});
+    REQUIRE(plain.dps > 0);
+    CHECK(alone.critChance == Approx(plain.critChance));
+    CHECK(alone.hitDps == Approx(plain.hitDps));
+    // With a source the build sits at 100 Fervor Rating: Fervor's +200% Crit Rating, Attack Focus's +30% and
+    // its 2.35% additional damage for every 10 Rating (level 20).
+    const SkillDpsResult fervor = strike(false, {"Have Fervor"});
+    const SkillDpsResult focused = strike(true, {"Have Fervor"});
+    CHECK(fervor.critChance == Approx(0.075 * 3.0));
+    CHECK(focused.critChance == Approx(0.075 * 3.3));
+    CHECK(focused.hitDps > fervor.hitDps * 1.2);
+    // Fervor set in the Config counts as a source too.
+    const SkillDpsResult configured = strike(true, {}, true);
+    CHECK(configured.hitDps == Approx(focused.hitDps));
+}
+
 TEST_CASE("Focused Slash with Behead gains Fervor from its card; a fixed Fervor Rating then holds it there (owner)") {
     auto slash = [](std::initializer_list<const char*> lines) {
         nlohmann::json build = attackBuild(false, false);
@@ -343,7 +373,8 @@ TEST_CASE("Focused Slash with Behead gains Fervor from its card; a fixed Fervor 
     CHECK(fixed.critChance == Approx(0.075 * 2.6));
     // Card lines ending "when this skill hits" are read whole (a follower rule had cut that ending off).
     CHECK(parseModLine("Gains Fervor when this skill hits").mods.at(0).stat == "FervorSource");
-    CHECK(parseModLine("Gains 5 Fervor Rating when this skill hits").mods.at(0).stat == "FervorSource");
+    // Gaining Fervor Rating is not a Fervor source (owner, 2026-12-09).
+    CHECK(parseModLine("Gains 5 Fervor Rating when this skill hits").mods.at(0).stat == "FervorRatingGain");
     CHECK(parseModLine("Inflicts Fire Infiltration when this skill hits").mods.at(0).stat == "InflictFireInfiltration");
     CHECK(parseModLine("Reaps 1 s of all Damage Over Time when this skill hits").mods.at(0).stat == "ReapSource");
     const ParseResult target = parseModLine("The target takes +12% additional Spell Damage when this skill hits");

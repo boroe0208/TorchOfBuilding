@@ -3010,22 +3010,22 @@
 {"in":"Gains 1 stack(s) of Tenacity Blessing, Agility Blessing, and Focus Blessing in turn. Interval: 2s","interval":2.0,"mods":[{"stat":"TenacityBlessingSource","type":"Flag","value":1.0},{"stat":"AgilityBlessingSource","type":"Flag","value":1.0},{"stat":"FocusBlessingSource","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 1 stack(s) of buff for every 20% of Max Life lost to damage","inert":true,"ok":true}
 {"in":"Gains 1 stack(s) of buffs upon defeating an enemy. +40% chance to gain 5 stack(s) of buffs when hitting an Elite","mods":[{"group":"5","stat":"AuraBuffGain","type":"Base","value":2.0}],"ok":true}
-{"in":"Gains 10 Fervor Rating when the supported skill hits an enemy","mods":[{"group":"10","stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 10 Fervor Rating when the supported skill hits an enemy","mods":[{"group":"10","stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 10% - 10% of the added Flat Damage's Base value as Ailment Damage","mods":[{"group":"ignite","stat":"AilmentFromFlatMin","type":"Base","value":10.0},{"group":"ignite","stat":"AilmentFromFlatMax","type":"Base","value":10.0},{"group":"wilt","stat":"AilmentFromFlatMin","type":"Base","value":10.0},{"group":"wilt","stat":"AilmentFromFlatMax","type":"Base","value":10.0},{"group":"trauma","stat":"AilmentFromFlatMin","type":"Base","value":10.0},{"group":"trauma","stat":"AilmentFromFlatMax","type":"Base","value":10.0}],"ok":true}
 {"in":"Gains 10% - 20% of the added Flat Damage's value as Base Ignite Damage","mods":[{"group":"ignite","stat":"AilmentFromFlatMin","type":"Base","value":10.0},{"group":"ignite","stat":"AilmentFromFlatMax","type":"Base","value":20.0}],"ok":true}
 {"in":"Gains 17.5 Command","mods":[{"stat":"CommandBurst","type":"Base","value":17.5}],"ok":true}
 {"in":"Gains 19.5 Command","mods":[{"stat":"CommandBurst","type":"Base","value":19.5}],"ok":true}
-{"in":"Gains 2 Fervor Rating when the supported skill hits an enemy","mods":[{"group":"2","stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 2 Fervor Rating when the supported skill hits an enemy","mods":[{"group":"2","stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 2 Inspiration Machines that can be powered by Whimsy Essence and Ingenuity Essence respectively. Starts with 0 Whimsy Essence and Ingenuity Essence with an upper limit of 100. Restores 20 Whimsy Essence per second","mods":[{"stat":"WhimsyEssenceRegen","type":"Base","value":20.0}],"ok":true}
 {"in":"Gains 2 stacks of Meditate per second while standing still","mods":[{"conditions":[{"atLeast":0.0,"flag":"standing still while attacking","negate":false,"var":""}],"stat":"MultistrikeIncrement","type":"Base","value":50.0}],"ok":true}
 {"in":"Gains 2 stacks of Throne every 0.5 s when channeling, up to 10 stacks","mods":[{"requiredTags":256,"stat":"Damage","type":"Additional","value":10.0}],"ok":true}
-{"in":"Gains 3 Fervor Rating on a Critical Strike","mods":[{"stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
-{"in":"Gains 3 points of Fervor Rating for Non-Critical Strikes","mods":[{"stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 3 Fervor Rating on a Critical Strike","mods":[{"stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 3 points of Fervor Rating for Non-Critical Strikes","mods":[{"stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 3 stack(s) of a random Blessing when consuming Spell Burst","mods":[{"stat":"FocusBlessingSourceSpellBurst","type":"Flag","value":1.0},{"stat":"AgilityBlessingSourceSpellBurst","type":"Flag","value":1.0},{"stat":"TenacityBlessingSourceSpellBurst","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 30 Focus Pts when dealing damage to Frostbitten enemies. Interval: 0.4 s.","inert":true,"interval":0.4,"ok":true}
 {"in":"Gains 4 Command every second for 3 s when Minions land a Critical Strike","mods":[{"group":"combat","stat":"CommandPerSecond","type":"Base","value":4.0}],"ok":true}
 {"in":"Gains 4 Mercury Pts upon defeating an enemy within Realm of Mercury","inert":true,"ok":true}
-{"in":"Gains 5 Fervor Rating when this skill hits","mods":[{"group":"5","stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"Gains 5 Fervor Rating when this skill hits","mods":[{"group":"5","stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
 {"in":"Gains 5 Growth for 25s when Minions land a Critical Strike, up to 50.","mods":[{"stat":"MagusGrowth","type":"Base","value":50.0}],"ok":true}
 {"in":"Gains 5 points of Blur Rating for every 5 m of movement","inert":true,"ok":true}
 {"in":"Gains 7 Focus Pts for each enemy defeated","inert":true,"ok":true}
@@ -3932,7 +3932,7 @@
 {"in":"Your Multistrike Count will not be interrupted during Stalker","inert":true,"ok":true}
 {"in":"Your and Minions' damage gains Lucky","mods":[{"stat":"LuckyDamage","type":"Flag","value":1.0}],"ok":true}
 {"in":"[Affliction] +30 Affliction inflicted per second","mods":[{"stat":"AfflictionPerSecond","type":"Base","value":30.0}],"ok":true}
-{"in":"[Ambition] +100% chance to gain 10 Fervor rating on hit","mods":[{"stat":"FervorSource","type":"Flag","value":1.0}],"ok":true}
+{"in":"[Ambition] +100% chance to gain 10 Fervor rating on hit","mods":[{"stat":"FervorRatingGain","type":"Flag","value":1.0}],"ok":true}
 {"in":"[Arcane] Converts 100% of Mana Cost to Life Cost","mods":[{"stat":"ManaCostToLife","type":"Flag","value":1.0}],"ok":true}
 {"in":"[Beacon] +2 Max Spell Burst","mods":[{"stat":"MaxSpellBurst","type":"Base","value":2.0}],"ok":true}
 {"in":"[Bing's Big Bang Pack] When bombs deal damage, they can generate 3 additional Spare Bomb(s), with a chance equal to 35% of the bomb's Critical Strike Chance. -60% additional Spare Bomb Damage","mods":[{"conditions":[{"atLeast":0.0,"flag":"throws bombs","negate":false,"var":""}],"group":"35|-60","stat":"SpareBombs","type":"Base","value":3.0}],"ok":true}
