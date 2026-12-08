@@ -765,6 +765,26 @@ TEST_CASE("Rumbling Thunder: increased Movement Speed as additional Attack Speed
               .castsPerSecond == Approx(plain * (1.0 + 0.75 * 0.30)));
 }
 
+TEST_CASE("A Mobility skill cast beside the main skill takes its own card's Movement Speed share (Spiral Strike)") {
+    // Spiral Strike's "75% of the bonuses for Movement Speed is also applied to the additional Attack Speed of the
+    // skill, up to +60%": cast every 4 s beside Thunder Spike, it takes as long as one of its attacks as the main skill
+    // (a shared Erika build, 2026-12-09: 0.484 s was timed without it, 0.364 s with).
+    nlohmann::json build = attackBuild(false, false);
+    build["items"][0]["lines"] = {"10 - 10 Physical Damage", "500 Critical Strike Rating", "1.5 Attack Speed", "+40% Movement Speed"};
+    build["items"][0]["slot"] = "Main Hand";
+    build["skills"]["main"] = "Thunder Spike";
+    build["skills"]["active"] = {{{"name", "Thunder Spike"}, {"level", 20}}, {{"name", "Spiral Strike"}, {"level", 20}}};
+    const SkillDpsResult spike = calculateMainSkillDps(loadBuild(gameData(), build));
+    std::string line;
+    for (const std::string& l : spike.breakdown.sections.at("Speed"))
+        if (l.starts_with("Spiral Strike cast every 4 s")) line = l;
+    REQUIRE_FALSE(line.empty());
+    build["skills"]["main"] = "Spiral Strike";
+    const SkillDpsResult spiral = calculateMainSkillDps(loadBuild(gameData(), build));
+    REQUIRE(spiral.castsPerSecond > 0.0);
+    CHECK(line.find(std::format("{:.3f} s each", 1.0 / spiral.castsPerSecond)) != std::string::npos);
+}
+
 TEST_CASE("Gale Slash: Mobility falloff, damage per Attack Speed, Wind Wake and its supports (owner, 2026-11-20)") {
     const double t = 1.0 / 1.8;
     const char* falloff = "This skill's Attack Speed bonus falls off at a rate equal to that of a normal Mobility Skill";

@@ -1026,6 +1026,14 @@ void LoadContext::activeSkillCards() {
             BuildState::MobilitySkill m{name, tags, 1.0};
             const auto stats = card ? card->value("stats", nlohmann::json::object()) : nlohmann::json::object();
             if (stats.contains("Cast Speed")) m.castSpeed = std::stod(stats["Cast Speed"].get<std::string>());
+            // Its own Movement Speed share line, which the main-skill path reads from the card's lines (BonusShares.cpp).
+            if (card)
+                for (const auto& l : levelText(*card, std::clamp(level, 1, kBaseSkillLevel)))
+                    for (const Mod& mod : parseModLine(l.get<std::string>()).mods)
+                        if (mod.stat == "MovementSpeedAttackSpeedShare") {
+                            m.movementSpeedShare = mod.value;
+                            m.movementSpeedShareCap = mod.group.empty() ? 0.0 : std::stod(mod.group);
+                        }
             b.mobility = m;
         }
 

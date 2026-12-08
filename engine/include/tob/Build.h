@@ -296,6 +296,10 @@ struct BuildState {
         std::string name;
         TagMask tags = 0;
         double castSpeed = 1.0;   // the card's Cast Speed (spells)
+        // The card's "N% of the bonuses for Movement Speed is also applied to the additional Attack Speed of the skill,
+        // up to +M%" (Spiral Strike): N and M, for its cast time beside the main skill.
+        double movementSpeedShare = 0.0;
+        double movementSpeedShareCap = 0.0;
     };
     std::optional<MobilitySkill> mobility;
     // Elixir skills (Sage): each is cast whenever a charge is ready and its Elixir Effect is up for its duration; the

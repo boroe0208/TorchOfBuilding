@@ -151,8 +151,12 @@ void CalcContext::mobilitySkills() {
             // An attack's increased bonus falls off (Attack Mobility Skill), unless the skill says it no longer does.
             const bool fallsOff = attack && !db.flag("NoAttackSpeedFalloff", mctx);
             const Falloff falloff = falloffOf(db, mctx);
+            // Its card's Movement Speed share as additional Attack Speed (Spiral Strike), as when it is the main skill.
+            const double shared = attack ? std::min(m.movementSpeedShareCap, m.movementSpeedShare / 100.0 *
+                                                                                 db.sum(ModType::Increased, {"MovementSpeed"}, mctx))
+                                         : 0.0;
             speed = (fallsOff ? fallenOffSpeed(speed, factor, falloff.unhastened) : speed * factor) *
-                    db.more({attack ? "AttackSpeed" : "CastSpeed", "Speed"}, mctx);
+                    db.more({attack ? "AttackSpeed" : "CastSpeed", "Speed"}, mctx) * (1.0 + std::max(0.0, shared) / 100.0);
             if (fallsOff) speed = withFixedTime(speed, falloff.fixed);
             castTime = speed > 0.0 ? 1.0 / speed : 0.0;
             if (fallsOff && speed > 0.0 && db.flag("WrathfulVaultJump", mctx)) castTime = vaultJumpFrames(speed) / kFramesPerSecond;
