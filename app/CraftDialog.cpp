@@ -1855,19 +1855,24 @@ void CraftDialog::addLegendaryChoice(const nlohmann::json& legendary, const std:
     legendaryChoices_.push_back(choice);
 }
 
-// Greys each option another random line holds, in that line's list and box (an item never rolls one twice).
+// Greys each option another random line holds, in that line's list and box (Pantheon's Elegy never rolls one Dirge
+// twice). A legendary with random_repeats (False God's Skin: owner, 2026-12-09, issue #15) can roll one option on
+// several lines, so nothing is greyed. The theme gives lists one text colour, which hides a disabled item: a greyed
+// one gets the muted colour too.
 void CraftDialog::refreshChoiceDuplicates() {
     for (const ChoiceRow& c : legendaryChoices_) {
         auto* model = qobject_cast<QStandardItemModel*>(c.pick->model());
         for (int o = 0; o < c.pick->count(); ++o) {
             const QString option = c.pick->itemText(o);
-            const bool held = std::any_of(legendaryChoices_.begin(), legendaryChoices_.end(), [&](const ChoiceRow& other) {
-                return other.pick != c.pick && other.pick->currentText() == option;
-            });
+            const bool held = !choiceRepeats_ &&
+                              std::any_of(legendaryChoices_.begin(), legendaryChoices_.end(), [&](const ChoiceRow& other) {
+                                  return other.pick != c.pick && other.pick->currentText() == option;
+                              });
             if (model && model->item(o)) model->item(o)->setEnabled(!held);
             if (QListWidgetItem* item = c.list->item(o)) {
                 item->setFlags(held ? item->flags() & ~Qt::ItemIsEnabled : item->flags() | Qt::ItemIsEnabled);
-                item->setToolTip(held ? "Already on another line of this item: an item never rolls one twice" : QString());
+                item->setForeground(held ? QBrush(theme::current().muted) : QBrush());
+                item->setToolTip(held ? "Already on another line of this item: it never rolls one twice" : QString());
             }
         }
     }
@@ -1932,6 +1937,7 @@ void CraftDialog::fillLegendaryLines(const nlohmann::json& saved) {
     legendaryTier_.clear();
     legendaryLineData_ = nlohmann::json::array();
     const nlohmann::json* l = legendaryData(ss(legendary_->itemText(legendary_->currentIndex())));
+    choiceRepeats_ = l && l->value("random_repeats", false);
     nlohmann::json lines = saved.is_object() ? saved.value("lines", nlohmann::json::array()) : nlohmann::json::array();
     if (l) {
         for (const auto& text : l->value("implicit", nlohmann::json::array())) {
